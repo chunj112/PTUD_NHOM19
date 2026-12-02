@@ -80,3 +80,28 @@ Chỉ sửa GUI/GiaoDienChung, thêm PhongCachLichHen, JAR/.classpath và test/t
 Build toàn bộ 102 source PASS; test UI mới headless 27 PASS, bộ native gồm thêm 5 test = 32 PASS; hồi quy 44 GUI/quy tắc + 82 SQL tạm PASS, hash dữ liệu thật khớp. Đã quan sát cửa sổ Swing thật và dialog qua Computer Use; ảnh native và render 1366/1920 tại docs/ui-redesign/images. Không coi render 1920 là test trên màn hình vật lý 1920; DPI 150% và thao tác GUI với DB thật chưa thực hiện.
 
 Lỗi đã sửa/test lại: hover style chưa khởi tạo, FlatButtonBorder, constructor shadow BUS, danh sách immutable, isDisplayable trước setVisible, vị trí dialog. Bàn giao chi tiết: docs/ui-redesign/BAO_CAO_UI_LICH_HEN.md. Không chạy migration thật, không xóa dữ liệu thật, commit/push; giữ nguyên cửa sổ DentaFlow thật đang mở.
+
+## Phác đồ và tái khám V5 — 01/12/2026
+
+- Giai đoạn 1, giá và dữ liệu. Bổ sung SQL 14 và nghiệp vụ báo giá theo đơn vị, lưu giá từng dịch vụ, thỏa thuận riêng cho phát sinh, thu theo đợt và kiểm tra phạm vi qua nhiều lượt. Java 21 và bộ hồi quy Java trước khi nối giao diện đã chạy thành công. SQL 14 trên database thật ở trạng thái PENDING_DB_VALIDATION.
+- SQL Server bảng tạm đã xác minh 186 trường hợp gồm các kịch bản 3/5 răng, phát sinh chờ xác nhận, tái khám gắn đợt, hóa đơn 3.250.000 đ và đối chiếu dữ liệu thật trước/sau. Script 14 chạy hai lần trên bảng tạm.
+- Giai đoạn 2, Swing. Thay form tạo phác đồ bằng form báo giá hai cột, sơ đồ FDI cập nhật giá và phạm vi, mặc định một đợt, không nhập khoảng ngày. Lễ tân xác nhận số đã báo trên màn Tư vấn điều trị. Giao diện lâm sàng biên dịch Java 21 và đạt 45 kiểm tra, gồm render form, nút gửi, màu răng và gợi ý phạm vi còn lại.
+- Giai đoạn 3, tái khám và thu ngân. Rút form đề xuất còn một ngày gợi ý, lý do và đợt tùy chọn. Thêm nguồn lịch vào bảng ngày và form tiếp nhận, nhận diện tái khám ở lịch tuần, tra nhanh đề xuất theo hồ sơ khi tiếp nhận không hẹn. Chạy lại bộ giao diện lịch và phân công gồm 76 kiểm tra, có thao tác cửa sổ Swing native với dữ liệu giả lập.
+- Mốc bàn giao V5. SQL 14 phải chạy sau SQL 13. Các bài SQL dùng bảng tạm và giữ dữ liệu thật khớp trước/sau. Xác minh migration và khóa ngoại trên database thật còn ở trạng thái PENDING_DB_VALIDATION. Hướng dẫn demo tại database/README.md.
+
+## Giá theo nhóm răng, phác đồ nhiều buổi và tái khám — 02/12/2026
+
+- Giá theo nhóm răng trong Quản lý dịch vụ. Sơ đồ FDI tính giá từng răng và lưu đơn giá vào báo giá hoặc phiếu khám. Giá ngoại lệ có lý do và qua Quản lý duyệt trước khi Lễ tân xác nhận. Dịch vụ chính hiển thị theo dòng dịch vụ đầu của đợt đầu tiên.
+- Phác đồ lưu đợt và danh sách buổi trong cùng giao dịch. Có thể gắn phiếu đang khám vào buổi đầu khi xác nhận chi phí. Đợt theo dõi số buổi hoàn thành và các buổi đã liên kết phiếu giữ lịch sử. Chốt đợt khi đủ buổi và phạm vi chuyên môn.
+- Lễ tân mở Đề xuất tái khám để xem hàng chờ, lọc theo SĐT, nha sĩ, ngày tạo và trạng thái. Lịch bị hủy giữ liên kết với buổi. Tiếp nhận lịch mới gắn phiếu vào đúng buổi.
+- SQL Server trên bảng tạm đạt 207 kiểm tra gồm 21 kiểm tra cho migration 15 và một lần đối chiếu hash dữ liệu thật. Migration 15 chạy hai lần trên bảng tạm. Đã kiểm tra giá hỗn hợp 2,9 triệu, giữ đơn giá cũ sau khi đổi danh mục, phân quyền duyệt, rollback buổi ghi dở, đặt lại lịch, hai buổi thu đúng một khoản đợt và khóa thanh toán lặp.
+- Biên dịch bằng Java 21. Bộ giao diện lâm sàng đạt 49 kiểm tra. Bộ lịch hẹn và phân công đạt 79 kiểm tra, gồm dialog Swing native với dữ liệu giả lập. Thao tác liên vai trò trên giao diện với DB nghiệp vụ cần kiểm tra sau khi chạy SQL 15.
+- `PENDING_DB_VALIDATION` cho migration và khóa ngoại trên bảng nghiệp vụ. Không áp dụng migration hay cập nhật bảng giá thật. Xem database/README.md để chạy và demo.
+
+## Form tạo phác đồ ba bước — 02/12/2026
+
+- `BaoGiaPhacDoPanel` dùng CardLayout, header tiến trình và footer dự toán cố định. `SoanBuoiDieuTriPanel` hiển thị buổi dưới dịch vụ từng đợt, dùng menu để sắp xếp hoặc bỏ buổi chưa phát sinh nghiệp vụ. `KhamBenhGUI` và `PhacDoPanel` đưa dữ liệu phiếu hiện tại vào dialog và mở lại chi tiết sau khi lưu.
+- Dữ liệu nhập sống trong form khi chuyển bước. BUS lưu nháp hoặc gửi trong một transaction. Bản nháp dùng đơn giá chưa xác định khi thiếu giá và đọc lại được phạm vi răng. Giá đầy đủ được tính theo từng răng của dịch vụ. Cùng dịch vụ và cùng răng thực hiện nhiều buổi thuộc một đợt. Giá ngoại lệ qua hàng chờ Quản lý trước tư vấn chi phí.
+- Java 21 biên dịch thành công. SQL Server bảng tạm đạt 221 kiểm tra, gồm chạy lại SQL 16, lưu và mở lại bản nháp thiếu giá, chặn gửi hoặc gửi lặp, lựa chọn bắt đầu lần sau, giao dịch rollback và hồi quy tái khám, thu theo đợt. Hash bảng nghiệp vụ khớp trước/sau.
+- Bộ Swing lâm sàng đạt 64 kiểm tra. Đã mở cửa sổ Swing với dữ liệu giả lập và kiểm tra bố cục ba bước theo kích thước 1366×768, 1600×900 và 1920×1080. Đã xem trực tiếp ảnh dựng cho 1366×768. Bộ lịch hẹn và phân công đạt 79 kiểm tra. Ảnh tại `build-kiem-tra/redesign/phac-do-*.png`.
+- SQL 16 cần chạy sau SQL 15 để lưu nháp chưa đủ giá. Migration và kiểm tra trên bảng nghiệp vụ thật ở trạng thái `PENDING_DB_VALIDATION`.

@@ -24,10 +24,14 @@ public class PhieuKhamDAO {
             """;
 
     public List<PhieuKham> layTheoNhaSi(Connection c, String maNhaSi, LocalDate ngay) throws SQLException {
+        return layTheoNhaSi(c,maNhaSi,ngay,false);
+    }
+
+    public List<PhieuKham> layTheoNhaSi(Connection c,String maNhaSi,LocalDate ngay,boolean chiPhieuChuaXong)throws SQLException {
         String sql = TRUY_VAN.formatted("") + """
-                WHERE pk.maNhaSi=? AND pk.ngayKham=?
+                WHERE pk.maNhaSi=? AND pk.ngayKham=? %s
                 ORDER BY CASE pk.trangThaiKham WHEN 'CHO_KHAM' THEN 0 WHEN 'DANG_KHAM' THEN 1 ELSE 2 END,pk.soThuTu
-                """;
+                """.formatted(chiPhieuChuaXong?"AND pk.trangThaiKham IN ('CHO_KHAM','DANG_KHAM')":"");
         List<PhieuKham> ds = new ArrayList<>();
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setString(1, maNhaSi);
@@ -106,6 +110,16 @@ public class PhieuKhamDAO {
         }
     }
 
+    public void luuBanNhap(Connection c, String maPhieu, String maNS, int phienBan, String lamSan, String nhapTay,
+            String chanDoan, String ghiChu) throws SQLException {
+        if (LenhDAO.ghi(c, """
+                UPDATE dbo.PhieuKham SET tinhTrangLamSan=?,chanDoanNhapTay=?,chanDoan=?,ghiChu=?,
+                    phienBanNhap=phienBanNhap+1
+                WHERE maPhieuKham=? AND maNhaSi=? AND trangThaiKham='DANG_KHAM' AND phienBanNhap=?
+                """, lamSan, nhapTay, chanDoan, ghiChu, maPhieu, maNS, phienBan) != 1)
+            throw new IllegalArgumentException("Bản nháp đã thay đổi. Mở lại phiếu trước khi lưu.");
+    }
+
     private PhieuKham docPhieu(ResultSet ketQua) throws SQLException {
         BenhNhan benhNhan = new BenhNhan();
         benhNhan.setMaBN(ketQua.getString("maBN"));
@@ -142,6 +156,10 @@ public class PhieuKhamDAO {
         phieu.setLyDo(ketQua.getString("lyDo"));
         phieu.setTinhTrangLamSan(ketQua.getString("tinhTrangLamSan"));
         phieu.setChanDoan(ketQua.getString("chanDoan"));
+        if (coCot(ketQua, "chanDoanNhapTay")) {
+            phieu.setChanDoanNhapTay(ketQua.getString("chanDoanNhapTay"));
+            phieu.setPhienBanNhap(ketQua.getInt("phienBanNhap"));
+        }
         phieu.setGhiChu(ketQua.getString("ghiChu"));
         return phieu;
     }

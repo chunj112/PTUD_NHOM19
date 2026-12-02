@@ -89,7 +89,13 @@ public class KiemThuGUIPrompt01 {
                 try { cho.await(5, TimeUnit.SECONDS); }
                 catch (InterruptedException loi) { Thread.currentThread().interrupt(); }
             }
-            return sdt.equals("0900000011") ? List.of(benhNhan()) : List.of();
+            if (sdt.equals("09")) {
+                BenhNhan khac = benhNhan();
+                khac.setMaBN("BN-KHAC");
+                khac.setSoDienThoai("0910000012");
+                return List.of(benhNhan(), khac);
+            }
+            return benhNhan().getSoDienThoai().contains(sdt) ? List.of(benhNhan()) : List.of();
         }
         @Override public List<Object[]> layLichSu(String ma) { return List.of(); }
     }
@@ -103,10 +109,16 @@ public class KiemThuGUIPrompt01 {
         JTextField tim = oNhap(g[0], "tim");
         edt(() -> {
             can(bang.getRowCount() == 0 && bus.soLan.get() == 0, "C-GUI1 Mở trang không truy vấn toàn bộ");
-            for (String sai : List.of("Nguyễn Văn A", "BN26110001", "0900")) {
+            for (String sai : List.of("Nguyễn Văn A", "BN26110001", "090-12", "01234567890")) {
                 tim.setText(sai); tim.postActionEvent();
             }
             can(bus.soLan.get() == 0, "C-GUI2 Sai SĐT bị chặn trước BUS");
+            tim.setText("09");
+        });
+        doi(() -> bang.getRowCount() == 2);
+        edt(() -> {
+            can(bang.getValueAt(0, 2).toString().startsWith("09") && bang.getValueAt(1, 2).toString().startsWith("09"),
+                    "C-GUI2b Gõ 09 tự hiện các hồ sơ đúng đầu số");
             tim.setText("0900000011"); tim.postActionEvent();
         });
         doi(() -> bang.getRowCount() == 1);
@@ -121,11 +133,14 @@ public class KiemThuGUIPrompt01 {
         edt(() -> can(bang.getRowCount() == 0, "C-GUI5 SĐT chưa tồn tại trả bảng trống"));
         bus.cho = new CountDownLatch(1);
         edt(() -> { tim.setText("0900000011"); tim.postActionEvent(); });
-        doi(() -> bus.soLan.get() == 3);
+        doi(() -> bus.soLan.get() == 4);
         edt(() -> tim.setText(""));
         bus.cho.countDown();
         Thread.sleep(100);
         edt(() -> can(bang.getRowCount() == 0 && doc(g[0], "chon") == null, "C-GUI6 Phản hồi chậm không khôi phục hồ sơ đã bỏ"));
+        edt(() -> tim.setText("1"));
+        doi(() -> bang.getRowCount() == 1);
+        edt(() -> can(bang.getValueAt(0,2).equals("0900000011"), "C-GUI7 Một chữ số ở cuối SĐT cũng có gợi ý"));
     }
 
     private static class NguonLich extends TiepNhanBUS {
@@ -155,10 +170,10 @@ public class KiemThuGUIPrompt01 {
             h.setTrangThai(TrangThaiLichHen.CHO_XAC_NHAN); lich.add(h);
             return h.getMaLH();
         }
-        @Override public BenhNhan traHoSo(String sdt) {
+        @Override public List<HoSoTraCuu> traCuuHoSo(String ma, String sdt) {
             try { choHoSo.await(5, TimeUnit.SECONDS); }
             catch (InterruptedException loi) { Thread.currentThread().interrupt(); }
-            return benhNhan();
+            return List.of(new HoSoTraCuu(benhNhan(), true));
         }
     }
 
@@ -216,7 +231,8 @@ public class KiemThuGUIPrompt01 {
                 "B-GUI3 Lỗi SQL giữ form và khôi phục nút Lưu"));
         edt(() -> {
             try {
-                gan(g[0], "dangTiepNhan", true);
+                goi(g[0], "moTiepNhan", new Class<?>[] { boolean.class }, true);
+                oNhap(g[0], "txtSDT").setText("0900000011");
                 bus.choHoSo = new CountDownLatch(1);
                 goi(g[0], "capNhatHoSo", new Class<?>[0]);
                 goi(g[0], "xoaFormLich", new Class<?>[0]);

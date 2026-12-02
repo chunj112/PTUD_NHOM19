@@ -11,6 +11,23 @@ import iuh.se.nhom19.entity.enums.*;
 import iuh.se.nhom19.utils.*;
 
 public class ThuNganBUS {
+    public record DongTien(String ten, String nguon, int soLuong, BigDecimal donGia, String viTri) {
+        public DongTien(String ten, String nguon, int soLuong, BigDecimal donGia) {
+            this(ten, nguon, soLuong, donGia, null);
+        }
+
+        public BigDecimal thanhTien() { return donGia.multiply(BigDecimal.valueOf(soLuong)); }
+    }
+    public record KhoanTheoPhieu(PhieuKham phieu, HoaDon hoaDon, String maGoi, String tenGoi, String tenDot,
+            boolean theoDot, boolean choGia, List<DongTien> dongTien) {
+        public BigDecimal tong() { return dongTien.stream().map(DongTien::thanhTien).reduce(BigDecimal.ZERO,BigDecimal::add); }
+        public boolean daThu() { return hoaDon!=null && hoaDon.getTrangThai()==TrangThaiHoaDon.DA_THANH_TOAN; }
+        public String trangThai() {
+            return daThu()?"Đã thanh toán":hoaDon!=null?"Chờ thanh toán":choGia?"Chờ chốt giá":"Chưa lập hóa đơn";
+        }
+        public String loai() { return theoDot?"Theo phác đồ":maGoi!=null?"Dịch vụ ngoài gói":"Khám lẻ"; }
+    }
+    public record ChiTietThu(KhoanTheoPhieu khoan, TaiChinhKeHoachBUS.ChiTietGoi goi, ThanhToan thanhToan) { }
     private final PhienDangNhap phien;
     private final HoaDonDAO dao = new HoaDonDAO();
 
@@ -21,15 +38,91 @@ public class ThuNganBUS {
     public List<PhieuKham> layChoLap() throws SQLException, IOException {
         try (Connection c = ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
+            return layChoLap(c);
+        }
+    }
+
+    private List<PhieuKham> layChoLap(Connection c) throws SQLException {
             List<PhieuKham> ds = GiaoDichDAO.coCot(c,"KhoanThuKeHoach","maKhoanThu")
                     ? new PhieuKhamDAO().layDaKhamChuaHoaDon(c) : new PhieuKhamDAO().layChoLapHoaDon(c);
             for (PhieuKham pk : ds)
                 pk.setDanhSachDichVu(new ChiTietPhieuKhamDAO().layTheoPhieu(c, pk.getMaPhieuKham()));
             var hopLe=new ArrayList<PhieuKham>();
-            for(var p:ds)if(p.getDanhSachDichVu().stream().anyMatch(d->d.isDaThucHien()&&d.getMaKHDTBaoGom()==null)
-                    || !new TaiChinhKeHoachDAO().denHan(c,p,ThoiGian.homNay()).isEmpty())hopLe.add(p);
+            var taiChinh=new TaiChinhKeHoachDAO();
+            for(var p:ds)if(p.getDanhSachDichVu().stream().anyMatch(d->d.isDaThucHien()
+                    && d.getMaKHDTBaoGom()==null && d.tinhThanhTien().signum()>0)
+                    || !taiChinh.denHan(c,p,ThoiGian.homNay()).isEmpty()
+                    || taiChinh.choChotGia(c,p.getMaPhieuKham()))hopLe.add(p);
             return hopLe;
+    }
+
+    public List<KhoanTheoPhieu> danhSachThu() throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c,phien,ChucVu.LE_TAN);
+            var theoPhieu=new LinkedHashMap<String,KhoanTheoPhieu>();
+            for (var p : layChoLap(c)) theoPhieu.put(p.getMaPhieuKham(),docKhoan(c,p,null));
+            for (var h : dao.layDanhSach(c)) theoPhieu.put(h.getMaPhieuKham(),docKhoan(c,h.getPhieuKham(),h));
+            var result=new ArrayList<>(theoPhieu.values());
+            result.sort(Comparator.comparing((KhoanTheoPhieu x)->x.phieu().getNgayKham()).reversed()
+                    .thenComparing(x->x.phieu().getMaPhieuKham(),Comparator.reverseOrder()));
+            return result;
         }
+    }
+
+    public ChiTietThu chiTietThu(String maPhieu) throws SQLException, IOException {
+        try (Connection c=ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c,phien,ChucVu.LE_TAN);
+            var p=new PhieuKhamDAO().timTheoMa(c,maPhieu,false);
+            if (p==null||p.getTrangThaiKham()!=TrangThaiKham.DA_KHAM)
+                throw new IllegalArgumentException("Chỉ xem khoản thu của phiếu đã khám.");
+            p.setDanhSachDichVu(new ChiTietPhieuKhamDAO().layTheoPhieu(c,maPhieu));
+            String ma=LenhDAO.doc(c,"SELECT maHD FROM dbo.HoaDon WHERE maPhieuKham=?",r->r.getString(1),maPhieu)
+                    .stream().findFirst().orElse(null);
+            var h=ma==null?null:dao.tim(c,ma,false);
+            var q=docKhoan(c,p,h);
+            var goi=q.maGoi()==null?null:TaiChinhKeHoachBUS.chiTiet(c,q.maGoi());
+            return new ChiTietThu(q,goi,q.daThu()?new ThanhToanDAO().timDaThu(c,ma):null);
+        }
+    }
+
+    private KhoanTheoPhieu docKhoan(Connection c, PhieuKham p, HoaDon h) throws SQLException {
+        var taiChinh = new TaiChinhKeHoachDAO();
+        var lienKet=new DotDieuTriDAO().theoPhieu(c,p.getMaPhieuKham());
+        String maGoi=lienKet==null?null:lienKet.maKHDT();
+        if(maGoi==null && h!=null && h.getChiTiet().stream().anyMatch(d->d.getMaKhoanThu()!=null))
+            maGoi=LenhDAO.doc(c,"""
+                SELECT q.maKHDT FROM dbo.KhoanThuKeHoach q JOIN dbo.ChiTietHoaDonKeHoach ct
+                  ON ct.maKhoanThu=q.maKhoanThu WHERE ct.maHD=? ORDER BY q.thuTu
+                """,r->r.getString(1),h.getMaHD()).stream().findFirst().orElse(null);
+        String tenGoi=maGoi==null?null:LenhDAO.doc(c,"SELECT ten FROM dbo.KeHoachDieuTri WHERE maKHDT=?",
+                r->r.getString(1),maGoi).stream().findFirst().orElse(null);
+        String tenDot=lienKet==null?null:LenhDAO.doc(c,"SELECT ten FROM dbo.DotDieuTri WHERE maDot=?",
+                r->r.getString(1),lienKet.maDot()).stream().findFirst().orElse(null);
+        String nguon=maGoi==null?"Dịch vụ thực hiện":"Ngoài gói";
+        var dong=new ArrayList<DongTien>();
+        boolean choGia=h==null && taiChinh.choChotGia(c,p.getMaPhieuKham());
+        boolean theoDot=choGia;
+        if(h==null) {
+            var den=taiChinh.denHan(c,p,ThoiGian.homNay());
+            theoDot|=!den.isEmpty();
+            for(var q:den) dong.add(new DongTien(q.ten(),"Khoản theo đợt",1,q.soTien()));
+            for(var d:p.getDanhSachDichVu()) if(d.isDaThucHien()&&d.getMaKHDTBaoGom()==null&&d.tinhThanhTien().signum()>0)
+                dong.add(new DongTien(d.getDichVu().getTenDV(),nguon,d.getSoLuong(),d.getDonGiaApDung(),viTri(d)));
+        } else {
+            var viTriTheoDong = new HashMap<String, String>();
+            for (var d : p.getDanhSachDichVu()) viTriTheoDong.put(d.getMaCTPK(), viTri(d));
+            for(var d:h.getChiTiet()) {
+                theoDot|=d.getMaKhoanThu()!=null;
+                dong.add(new DongTien(d.getTenDichVu(),d.getMaKhoanThu()!=null?"Khoản theo đợt":nguon,
+                        d.getSoLuong(),d.getDonGiaApDung(),viTriTheoDong.get(d.getMaCTPK())));
+            }
+        }
+        return new KhoanTheoPhieu(p,h,maGoi,tenGoi,tenDot,theoDot,choGia,List.copyOf(dong));
+    }
+
+    private static String viTri(ChiTietPhieuKham d) {
+        if (d.getRang().isEmpty()) return d.getPhamViHam();
+        return "Răng " + String.join(", ", d.getRang().stream().sorted().map(String::valueOf).toList());
     }
 
     public List<HoaDon> layHoaDon() throws SQLException, IOException {
@@ -56,11 +149,17 @@ public class ThuNganBUS {
                 if (pkDAO.coHoaDon(c, maPhieu))
                     throw new IllegalArgumentException("Phiếu đã có hóa đơn; không lập lại.");
                 List<ChiTietPhieuKham> ds = new ChiTietPhieuKhamDAO().layTheoPhieu(c, maPhieu);
-                ds.removeIf(ct -> !ct.isDaThucHien() || ct.getMaKHDTBaoGom()!=null);
-                var denHan=new TaiChinhKeHoachDAO().denHan(c,pk,ThoiGian.homNay());
+                ds.removeIf(ct -> !ct.isDaThucHien() || ct.getMaKHDTBaoGom()!=null || ct.tinhThanhTien().signum()<=0);
+                var taiChinh = new TaiChinhKeHoachDAO();
+                if (taiChinh.choChotGia(c,maPhieu))
+                    throw new IllegalArgumentException("Chờ chốt giá và đủ phân bổ của phác đồ trước khi lập hóa đơn.");
+                var denHan=taiChinh.denHan(c,pk,ThoiGian.homNay());
                 if(!denHan.stream().map(KhoanThuKeHoach::maKhoanThu).toList().containsAll(cacMa))throw new IllegalArgumentException("Khoản thu chưa đến hạn, sai lần khám hoặc đã có hóa đơn. Tải lại.");
-                if (ds.isEmpty() && cacMa.isEmpty())
-                    throw new IllegalArgumentException("Phiếu chưa có dịch vụ; cần rà soát phiếu khám.");
+                var ghiKhoan = GiaoDichDAO.coDotNhieuLuot(c) ? denHan.stream().map(KhoanThuKeHoach::maKhoanThu).toList() : cacMa;
+                if (!cacMa.isEmpty() && !new HashSet<>(cacMa).equals(new HashSet<>(ghiKhoan)))
+                    throw new IllegalArgumentException("Lập cùng tất cả các khoản đến hạn của lượt để tránh bỏ sót.");
+                if (ds.isEmpty() && ghiKhoan.isEmpty())
+                    throw new IllegalArgumentException("Phiếu không có khoản phải thu.");
                 HoaDon h = new HoaDon();
                 h.setMaHD("HD" + maPhieu.substring(2));
                 h.setMaPhieuKham(maPhieu);
@@ -81,7 +180,7 @@ public class ThuNganBUS {
                     ThoiGian.kiemTraTien(d.tinhThanhTien());
                     h.getChiTiet().add(d);
                 }
-                for(var q:denHan)if(cacMa.contains(q.maKhoanThu())){
+                for(var q:denHan)if(ghiKhoan.contains(q.maKhoanThu())){
                     ChiTietHoaDon d=new ChiTietHoaDon();d.setMaCTHD("DH"+UUID.randomUUID().toString().replace("-", "").substring(0,18));d.setMaHD(h.getMaHD());d.setMaKhoanThu(q.maKhoanThu());d.setTenDichVu(q.ten());d.setSoLuong(1);d.setDonGiaApDung(q.soTien());h.getChiTiet().add(d);
                 }
                 ThoiGian.kiemTraTien(h.tinhTongTien());

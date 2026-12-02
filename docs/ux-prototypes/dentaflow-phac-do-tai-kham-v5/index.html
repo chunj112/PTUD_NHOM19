@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DentaFlow · Phác đồ và tái khám</title>
+<style>
+:root{color-scheme:light;--ink:#182e39;--muted:#536c78;--line:#dce7ec;--bg:#f3f7f8;--paper:#fff;--teal:#087487;--dark:#054d59;--tint:#e6f3f5;--gold:#fff0bf;--shade:#f5f8f9;--green:#126544;--red:#a73232;--radius:13px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{color:#64777e;border-color:#dbe5e8;background:#e8eef0;cursor:default}
+:focus-visible{outline:2px solid #08889e;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+small,.muted{color:var(--muted)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px 28px;background:var(--paper);border-bottom:1px solid var(--line);min-height:69px}
+.brand{display:flex;align-items:center;gap:11px;min-width:173px;font-size:19px;font-weight:750;letter-spacing:-.35px}
+.brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--teal);color:white;font-weight:700}
+.role{display:flex;gap:3px;padding:4px;border-radius:10px;background:var(--shade)}
+.role button,.nav button{background:transparent;border:1px solid transparent;color:var(--muted);font-weight:650}
+.role button{padding:7px 15px;min-height:37px;border-radius:8px}
+.role button[aria-pressed="true"]{background:white;border-color:var(--line);color:var(--dark)}
+.shell{display:grid;grid-template-columns:207px minmax(0,1fr);min-height:calc(100vh - 69px)}
+.sidebar{padding:26px 14px;background:#fbfdfe;border-right:1px solid var(--line)}
+.side-title{font-size:12px;font-weight:700;color:var(--muted);margin:0 12px 11px}
+.nav{display:grid;gap:5px}
+.nav button{width:100%;padding:10px 11px;text-align:left;border-radius:8px;min-height:42px}
+.nav button[aria-current]{background:var(--tint);color:var(--dark)}
+.nav button:hover,.role button:hover{color:var(--dark);border-color:var(--line)}
+.side-clock{margin:26px 10px 0;padding-top:18px;border-top:1px solid var(--line)}
+.side-clock label{font-size:12px}
+.date-control{position:relative;display:flex;align-items:center;min-height:38px;padding:8px 10px;
+  border:1px solid #cfdfe4;border-radius:8px;background:white;font-size:13px}
+.date-control::after{content:'▾';margin-left:auto;color:var(--muted)}
+.date-control input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.date-control:focus-within{outline:2px solid #08889e;outline-offset:3px}
+main{max-width:1550px;width:100%;margin:0 auto;padding:25px clamp(18px,2.6vw,46px) 40px}
+.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:21px}
+h1{font-size:clamp(26px,2.45vw,36px);font-weight:730;line-height:1.18;letter-spacing:-.9px}
+.heading p{color:var(--muted);margin-top:7px}
+h2{font-size:18px;font-weight:720;letter-spacing:-.25px}
+h3{font-size:15px;font-weight:700}
+.stack{display:grid;gap:15px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.57fr);gap:17px;align-items:start}
+.split.reception{grid-template-columns:minmax(0,1.42fr) minmax(270px,.8fr)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{padding:18px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);min-width:0}
+.soft{background:var(--shade);border:1px solid var(--line);border-radius:10px;padding:12px}
+.between,.actions,.person{display:flex;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.actions{flex-wrap:wrap}
+.person{gap:13px}
+.avatar{flex:0 0 42px;height:42px;display:grid;place-items:center;background:var(--tint);color:var(--dark);border-radius:11px;font-weight:720}
+.person h2{margin-bottom:1px}
+.person small{display:block}
+.badge{display:inline-block;white-space:nowrap;padding:4px 9px;border-radius:20px;background:var(--tint);color:var(--dark);font-size:12px;font-weight:700}
+.badge.wait{background:var(--gold);color:#734604}
+.badge.done{background:#e3f4ec;color:var(--green)}
+.badge.neutral{background:#edf2f4;color:#50646d}
+.btn{border:1px solid #cfdfe4;padding:8px 12px;min-height:38px;border-radius:8px;background:white;color:var(--ink);font-weight:650}
+.btn:not(:disabled):hover{background:#f0f7f8;border-color:#8dbcc2}
+.btn.primary:not(:disabled){background:var(--teal);border-color:var(--teal);color:white}
+.btn.primary:not(:disabled):hover{background:var(--dark);border-color:var(--dark)}
+.btn.danger:not(:disabled){color:var(--red)}
+.btn.full{width:100%}
+label.field{display:grid;gap:5px;font-weight:650;align-content:start}
+input:not([type=checkbox]),select,textarea{width:100%;min-width:0;padding:8px 10px;min-height:38px;border:1px solid #cfdfe4;background:#fff;color:var(--ink);border-radius:8px}
+textarea{resize:vertical}
+input[readonly]{background:var(--shade)}
+input[type=checkbox]{accent-color:var(--teal);width:18px;height:18px;vertical-align:middle}
+.quote{background:#f5fafb;border-color:#cde2e7}
+.quote-total{padding-top:12px;border-top:1px solid var(--line);font-size:26px;font-weight:750;color:var(--dark);letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.number{font-variant-numeric:tabular-nums;white-space:nowrap}
+.phase,.service,.result{padding:12px;border:1px solid var(--line);border-radius:9px;background:white}
+.service{display:grid;gap:9px}
+.service.active{border-color:#69adb8;box-shadow:inset 3px 0 var(--teal)}
+.service select{max-width:300px}
+.service .between{flex-wrap:wrap}
+.range{font-weight:650;color:var(--dark)}
+.odontogram{display:grid;gap:7px;background:#f7fafb;border:1px solid var(--line);border-radius:11px;padding:11px}
+.arch{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.tooth{min-width:0;height:34px;padding:0;border:1px solid #cedde2;border-radius:6px;background:white;color:var(--ink);font-size:12px;font-weight:650}
+.tooth.known{background:var(--gold)}
+.tooth[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);background:var(--tint);color:var(--dark)}
+.tooth.known[aria-pressed=true]{background:var(--gold)}
+.guide{display:flex;gap:13px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;background:#ffd97a}
+.dot.sel{background:white;border:2px solid var(--teal)}
+.rows{display:grid;gap:8px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.metric{padding:9px 10px;background:var(--shade);border-radius:8px}
+.metric strong{display:block;margin-top:2px;font-size:16px}
+.scroll-table{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left}
+td,th{padding:10px;vertical-align:middle;border-bottom:1px solid var(--line)}
+th{background:var(--shade);font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.result{width:100%;text-align:left;color:var(--ink);font:inherit}
+.result:hover,.result[aria-pressed=true]{background:var(--tint);border-color:#accfd5}
+.empty{padding:24px 12px;text-align:center;border:1px dashed #ccdde3;border-radius:10px;color:var(--muted)}
+.error{padding:9px 11px;border-radius:8px;background:#fbefef;color:var(--red);font-weight:650}
+.footer-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+dialog{border:1px solid var(--line);border-radius:15px;padding:0;color:var(--ink);width:min(530px,calc(100vw - 28px));max-height:calc(100vh - 32px)}
+dialog::backdrop{background:#142e3b69}
+.dialog-body{padding:23px}
+.notice{position:fixed;right:20px;bottom:18px;z-index:5;max-width:380px;padding:10px 14px;background:var(--dark);color:white;border-radius:9px;box-shadow:0 8px 22px #152d3a40}
+[hidden]{display:none!important}
+@media(max-width:1100px){.shell{grid-template-columns:174px minmax(0,1fr)}.split,.split.reception{grid-template-columns:minmax(0,1fr) minmax(255px,.63fr)}.arch{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:870px){.top{flex-wrap:wrap;gap:10px;padding:10px 14px}.shell{display:block}.sidebar{padding:10px 15px;border-right:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.side-title{display:none}.nav{display:flex;flex-wrap:wrap}.side-clock{margin:0;padding:0;border:0;min-width:136px}main{padding:16px}.split,.split.reception{grid-template-columns:1fr}}
+@media(max-width:480px){.heading,.between{align-items:flex-start;flex-wrap:wrap}.two,.metrics{grid-template-columns:1fr}.card{padding:12px}.role button{padding-inline:9px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">D</span><span>DentaFlow</span></div>
+  <div class="role" aria-label="Vai trò mô phỏng">
+    <button data-action="role" data-id="dentist">Nha sĩ</button>
+    <button data-action="role" data-id="reception">Lễ tân</button>
+    <button data-action="role" data-id="cashier">Thu ngân</button>
+  </div>
+  <button class="btn" data-action="reset">Đặt lại demo</button>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <div><p class="side-title" id="role-label"></p><nav class="nav" id="nav" aria-label="Màn hình"></nav></div>
+    <div class="side-clock"><label class="field">Ngày demo<span class="date-control"><span id="demo-date-text" aria-hidden="true"></span>
+      <input id="demo-date" type="date" value="2026-12-01"></span></label></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<div class="notice" id="notice" role="status" hidden></div>
+<script>
+'use strict';
+const catalog = {
+  root:{name:'Điều trị tủy', unit:'răng', price:1000000, minutes:90},
+  fill:{name:'Trám răng', unit:'răng', price:450000, minutes:30},
+  scale:{name:'Lấy cao răng', unit:'lần', price:250000, minutes:30},
+  exam:{name:'Khám răng', unit:'lần', price:150000, minutes:15}
+};
+const people = [
+  {id:'AN',name:'Trần Minh An',phone:'0900000048', code:'BN26110048',initials:'MA'},
+  {id:'VY',name:'Nguyễn Thảo Vy',phone:'0912480072',code:'BN26110072',initials:'TV'}
+];
+const arches = [[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28],
+  [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38]];
+const sessionDate = '2026-12-01';
+const dentist = 'Nguyễn Minh Khang';
+const $ = id => document.getElementById(id);
+const money = n => Number(n).toLocaleString('vi-VN') + ' đ';
+const dateText = day => day.split('-').reverse().join('/');
+const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const person = id => people.find(p=>p.id===id);
+const teethText = list => list.length ? 'Răng ' + [...list].sort((a,b)=>a-b).join(', ') : 'Chưa chọn răng';
+const sum = values => values.reduce((a,b)=>a+b,0);
+const action = (title,key,id='',kind='') =>
+  `<button type="button" class="btn ${kind}" data-action="${key}"${id?' data-id="'+esc(id)+'"':''}>${esc(title)}</button>`;
+const badge = (label,kind='') => `<span class="badge ${kind}">${esc(label)}</span>`;
+const field = (label,control) => `<label class="field">${label}${control}</label>`;
+const select = (name,options,current,extra='') => `<select name="${name}" ${extra}>${options.map(([key,label])=>
+  `<option value="${esc(key)}"${String(key)===String(current)?' selected':''}>${esc(label)}</option>`).join('')}</select>`;
+const card = (body,kind='') => `<section class="card stack ${kind}">${body}</section>`;
+const heading = (title,summary,right='') =>
+  `<header class="heading"><div><h1>${esc(title)}</h1><p>${esc(summary)}</p></div>${right}</header>`;
+const empty = text => `<div class="empty">${esc(text)}</div>`;
+const personCard = (id,status='') => { const p=person(id);
+  return card(`<div class="between"><div class="person"><span class="avatar" aria-hidden="true">${p.initials}</span>
+    <div><h2>${p.name}</h2><small>${p.code} · ${p.phone}</small></div></div>${status}</div>`); };
+
+let state, ui, serial, noticeTimer;
+function reset(){
+  serial=103;
+  state={day:sessionDate, plans:{}, proposals:[], appointments:[{
+    id:'LH-092', patient:'VY', date:sessionDate,time:'10:30',phase:null,proposal:null,status:'booked',reason:'Kiểm tra sau lần khám trước'
+  }], visits:[{
+    id:'PK-101',patient:'AN',status:'active',phase:null,appointment:null,work:{},outside:[]
+  }], ledger:[], findings:{AN:{16:'Sâu răng',26:'Sâu răng',36:'Bình thường'},VY:{}}};
+  ui={role:'dentist',page:'visit',visit:'PK-101',patient:null,query:'',entry:null,row:null,error:'',payment:null,modal:null};
+  $('demo-date').value=state.day;
+  $('notice').hidden=true;
+}
+const newId = prefix => prefix+'-'+serial++;
+const visit = () => state.visits.find(v=>v.id===ui.visit);
+const planOf = id => state.plans[id];
+const phaseOf = id => Object.values(state.plans).flatMap(p=>p.phases).find(x=>x.id===id);
+const allRows = p => p.phases.flatMap(x=>x.rows);
+const quantity = row => row.unit==='răng'?row.teeth.length:Number(row.qty)||0;
+const value = row => row.price*quantity(row);
+const phaseValue = ph => sum(ph.rows.map(value));
+const confirmed = p => p?.status==='active';
+const labelPhase = ph => ph?.name || '';
+const totalPlan = p => sum(p.phases.map(phaseValue));
+const planPaid = p => sum(state.ledger.filter(x=>x.patient===p.patient&&x.status==='paid').map(x=>x.phaseAmount));
+const displayPlanState = p => ({draft:'Bản nháp',pending:'Chờ xác nhận chi phí',active:'Đã xác nhận'})[p.status];
+const displayStage = ph => ph.done?'Đã hoàn thành':ph.visits.length?'Đang điều trị':'Chưa thực hiện';
+const statusCash = row => ({ready:'Chưa lập hóa đơn',issued:'Chờ thanh toán',paid:'Đã thanh toán'})[row.status];
+const rowOf = (service,phase) => ({id:newId('DV'),key:service,...catalog[service],teeth:[],qty:1,phase});
+const phaseNew = (name,sessions=1) => ({id:newId('DT'),name,sessions,rows:[],done:false,visits:[]});
+function flash(message){
+  clearTimeout(noticeTimer);
+  $('notice').textContent=message;$('notice').hidden=false;
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,4200);
+}
+function reject(message){
+  ui.error=message;
+  const el=document.querySelector('dialog[open] [data-error]') || document.querySelector('main [data-error]');
+  if(el){el.textContent=message;el.hidden=false;} else flash(message);
+}
+const errorBox = () => `<div class="error" data-error role="alert"${ui.error?'':' hidden'}>${esc(ui.error)}</div>`;
+const roles = {
+  dentist:{name:'Nha sĩ',pages:{visit:'Khám hiện tại',queue:'Danh sách chờ'}},
+  reception:{name:'Lễ tân',pages:{reception:'Tiếp nhận & Lịch hẹn',consult:'Tư vấn chi phí'}},
+  cashier:{name:'Thu ngân',pages:{cash:'Khoản phải thu'}}
+};
+function go(page){ui.page=page;ui.error='';render();}
+function render(){
+  $('demo-date-text').textContent=dateText(state.day);
+  $('role-label').textContent=roles[ui.role].name;
+  document.querySelectorAll('.role button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===ui.role)));
+  $('nav').innerHTML=Object.entries(roles[ui.role].pages).map(([id,label])=>
+    `<button data-action="page" data-id="${id}"${id===ui.page?' aria-current="page"':''}>${label}
+    ${id==='consult'&&pending().length?badge(pending().length,'wait'):''}</button>`).join('');
+  $('main').innerHTML=({visit:visitPage,queue:queuePage,plan:editor,receipt:receiptPage,
+    reception:receptionPage,consult:consultPage,cash:cashPage})[ui.page]();
+}
+function openModal(title,content,kind){
+  ui.modal=kind;ui.error='';
+  $('dialog').innerHTML=`<div class="dialog-body stack"><div class="between"><h2 id="dialog-title">${title}</h2>${action('Đóng','close')}</div>${content}${errorBox()}</div>`;
+  if(!$('dialog').open) $('dialog').showModal();
+}
+function closeModal(){ui.modal=null;ui.error='';$('dialog').close();}
+function queuePage(){
+  const rows=state.visits.filter(v=>v.status==='waiting'||v.status==='active');
+  return heading('Danh sách chờ khám',dentist) + card(rows.length ?
+    rows.map(v=>`<div class="between phase"><div><strong>${person(v.patient).name}</strong>
+      <small> · ${v.id}${v.phase?' · '+esc(labelPhase(phaseOf(v.phase))):''}</small></div>
+      ${action(v.status==='active'?'Tiếp tục khám':'Bắt đầu khám','visit',v.id,'primary')}</div>`).join('')
+    :empty('Chưa có bệnh nhân trong danh sách chờ.'));
+}
+
+function renderTeeth(patient,row){
+  const found=state.findings[patient];
+  return `<div class="odontogram" role="group" aria-label="Sơ đồ răng FDI">
+    <div class="between"><strong>Sơ đồ răng FDI</strong><span class="range" id="plan-range">${teethText(row.teeth)}</span></div>
+    ${arches.map((arch,i)=>`<small>${i===0?'Hàm trên':'Hàm dưới'}</small><div class="arch">${arch.map(n=>
+        `<button class="tooth${found[n]?' known':''}" type="button" data-action="tooth" data-id="${n}"
+         aria-label="Răng ${n}" title="${found[n]||'Chưa ghi nhận'}" aria-pressed="${row.teeth.includes(n)}">${n}</button>`).join('')}</div>`).join('')}
+    <div class="guide"><span><i class="dot"></i>Đã ghi nhận</span><span><i class="dot sel"></i>Răng chọn điều trị</span></div></div>`;
+}
+function startEditor(supplement=false){
+  const v=visit(), p=planOf(v.patient);
+  if(supplement && p.extra) return reject('Khoản phát sinh đang chờ xác nhận.');
+  const draft=!supplement&&p?.status==='draft'?structuredClone(p):null;
+  const ph=phaseNew(supplement?'Đợt bổ sung':'Đợt 1');
+  ui.entry=draft?{...draft, extraMode:false, items:allRows(draft)}:
+    {patient:v.patient,note:'',extraMode:supplement,phases:[ph],items:[rowOf('root',ph.id)]};
+  ui.row=ui.entry.items[0].id;
+  go('plan');
+}
+function editor(){
+  const e=ui.entry, s=e.items.find(r=>r.id===ui.row) || e.items[0];
+  return heading(e.extraMode?'Bổ sung phạm vi điều trị':'Lập phác đồ điều trị',person(e.patient).name+' · '+person(e.patient).code,
+    action('Về lượt khám','page','visit')) + `<div class="split">
+    <div class="stack">
+      ${card(`<div class="between"><h2>Dịch vụ và phạm vi</h2>${e.extraMode?'':action('Thêm dịch vụ','add-row')}</div>
+        ${e.items.map(r=>`<div class="service ${s.id===r.id?'active':''}"><div class="between">
+          ${select('service',Object.entries(catalog).map(([k,d])=>[k,d.name]),r.key,'aria-label="Dịch vụ" data-row="'+r.id+'"')}
+          <span class="number">${money(r.price)}/${r.unit}</span>
+          ${e.items.length>1?action('Xóa','remove-row',r.id,'danger'):''}</div>
+          <div class="between"><span>${r.unit==='răng'?teethText(r.teeth):quantity(r)+' '+r.unit}</span>
+          ${s.id===r.id?badge('Đang nhập'):action('Chỉnh phạm vi','edit-row',r.id)}</div>
+          ${e.phases.length>1?field('Đợt điều trị',select('row-phase',e.phases.map(p=>[p.id,p.name]),r.phase,'data-row="'+r.id+'"')):''}</div>`).join('')}
+        ${s.unit==='răng'?renderTeeth(e.patient,s):field('Số lượng',`<input type="number" min="1" max="32" name="qty" value="${s.qty}" data-row="${s.id}">`)}
+        ${field('Mục tiêu / ghi chú',`<textarea name="note" rows="2" maxlength="160">${esc(e.note)}</textarea>`)}`)}
+    </div><div class="stack">
+      ${card(`<h2>${e.extraMode?'Đợt bổ sung':'Các đợt điều trị'}</h2>
+        ${e.phases.map(p=>`<div class="phase stack"><div class="between"><strong>${esc(p.name)}</strong>
+        ${e.phases.length>1&&!e.items.some(r=>r.phase===p.id)?action('Xóa đợt','remove-phase',p.id,'danger'):''}</div>
+        ${field('Số buổi dự kiến',`<input type="number" name="sessions" min="1" max="30" value="${p.sessions}" data-phase="${p.id}">`)}</div>`).join('')}
+        ${e.extraMode?'':action('Thêm đợt điều trị','add-phase')}`)}
+      ${card(`<h2>${e.extraMode?'Tiền phát sinh':'Báo giá dự kiến'}</h2>
+        <div class="rows" id="quote-lines">${quoteLines(e.items)}</div>
+        <div class="between quote-total"><span>Tổng</span><strong id="quote-total">${money(sum(e.items.map(value)))}</strong></div>
+        ${errorBox()}<div class="footer-actions">${e.extraMode?'':action('Lưu nháp','save-plan','draft')}
+          ${action(e.extraMode?'Gửi xác nhận phát sinh':'Gửi xác nhận chi phí','save-plan','pending','primary')}</div>`, 'quote')}
+    </div></div>`;
+}
+const quoteLines = rows => rows.map(r=>`<div class="between"><span>${r.name} · ${quantity(r)} ${r.unit}</span>
+  <strong class="number">${money(value(r))}</strong></div>`).join('');
+
+function doneFor(ph,r){
+  const past=ph.visits.map(id=>state.visits.find(v=>v.id===id).work[r.id]);
+  return r.unit==='răng' ? [...new Set(past.flatMap(x=>x?.teeth || []))] : sum(past.map(x=>x?.qty || 0));
+}
+function attach(v,ph){
+  v.phase=ph?.id ?? null;v.work={};
+  if(!ph) return;
+  for(const r of ph.rows) {
+    const prev=doneFor(ph,r);
+    v.work[r.id]= r.unit==='răng'?{teeth:r.teeth.filter(n=>!prev.includes(n))}
+      :{qty:Math.max(0,quantity(r)-prev)};
+  }
+}
+function planSummary(p){
+  const paid=planPaid(p);
+  return card(`<div class="between"><h2>Phác đồ điều trị</h2>${badge(displayPlanState(p),p.status==='pending'?'wait':'')}</div>
+    <div class="metrics"><div class="metric"><small>${confirmed(p)?'Giá đã xác nhận':'Dự kiến'}</small><strong>${money(totalPlan(p))}</strong></div>
+    <div class="metric"><small>Đã thu</small><strong>${money(paid)}</strong></div>
+    <div class="metric"><small>Còn lại</small><strong>${confirmed(p)?money(totalPlan(p)-paid):'—'}</strong></div></div>
+    ${p.phases.map(ph=>`<div class="phase"><div class="between"><strong>${esc(ph.name)} · ${money(phaseValue(ph))}</strong>
+      ${badge(displayStage(ph),ph.done?'done':'neutral')}</div>
+      <small>${ph.visits.length} lượt đã khám · ${ph.sessions} buổi dự kiến</small></div>`).join('')}
+    ${p.extra?badge('Phát sinh chờ xác nhận · '+money(phaseValue(p.extra.phase)),'wait'):''}
+    <div class="actions">${p.status==='draft'?action('Mở bản nháp','new-plan','','primary'):
+      confirmed(p)&&!p.extra?action('Bổ sung răng hoặc dịch vụ','supplement'):''}</div>`, 'quote');
+}
+function visitPage(){
+  const v=visit();
+  if(!v || v.status!=='active') return heading('Khám hiện tại',dentist,action('Danh sách chờ','page','queue','primary'))+
+    empty('Chưa có lượt đang khám. Mở danh sách chờ để bắt đầu.');
+  const p=planOf(v.patient), ph=phaseOf(v.phase);
+  const diagnosis=Object.entries(state.findings[v.patient]).filter(([,x])=>!['Bình thường','Chưa ghi nhận'].includes(x));
+  return heading('Khám hiện tại',v.id+' · Nha sĩ '+dentist,action('Danh sách chờ','page','queue'))+
+    `<div class="split"><div class="stack">${personCard(v.patient,badge('Đang khám'))}
+      ${card('<h2>Chẩn đoán ghi nhận</h2>'+(diagnosis.length?'<div class="rows">'+
+        diagnosis.map(([n,x])=>`<div>Răng ${n} · ${x}</div>`).join('')+'</div>':empty('Chưa có ghi nhận bất thường.')))}
+      ${confirmed(p)?card(`<h2>Dịch vụ theo đợt</h2>
+        ${field('Đợt thực hiện',select('visit-phase',[['','Chọn đợt'],...p.phases.filter(x=>!x.done).map(x=>[x.id,x.name])],v.phase??'',
+          v.appointment&&v.phase&&state.appointments.find(a=>a.id===v.appointment)?.phase?'disabled':''))}
+        ${ph?ph.rows.map(r=>`<div class="service"><div class="between"><strong>${r.name}</strong>${badge('Trong phác đồ')}</div>
+          <small>Phạm vi đã thống nhất · ${r.unit==='răng'?teethText(r.teeth):quantity(r)+' '+r.unit}</small>
+          ${r.unit==='răng'?'<div class="actions" aria-label="Răng thực hiện lượt này">'+r.teeth.map(n=>
+            `<label><input type="checkbox" data-work="${r.id}" value="${n}"${v.work[r.id]?.teeth.includes(n)?' checked':''}> Răng ${n}</label>`).join('')+'</div>'
+            :field('Số lượng thực hiện lượt này',`<input type="number" min="0" max="${quantity(r)}" data-work-qty="${r.id}" value="${v.work[r.id]?.qty ?? 0}">`)}</div>`).join(''):''}`):''}
+      ${card(`<div class="between"><h2>Dịch vụ tính riêng lượt này</h2>${action('Thêm dịch vụ ngoài phác đồ','outside')}</div>
+        ${v.outside.length?quoteLines(v.outside):'<small>Chưa phát sinh dịch vụ tính riêng.</small>'}`)}
+    </div><div class="stack">
+      ${p?planSummary(p):card(`<h2>Phác đồ điều trị</h2><p class="muted">Chọn dịch vụ và phạm vi để tính báo giá.</p>
+          ${action('Tạo phác đồ','new-plan','','primary full')}`,'quote')}
+      ${card(`<h2>Kết thúc lượt khám</h2>
+        ${state.proposals.some(x=>x.source===v.id)?badge('Đã lưu đề xuất tái khám','done'):action('Đề xuất tái khám','propose')}
+        ${ph?`<label><input type="checkbox" name="finish-phase"${v.closePhase?' checked':''}> Hoàn thành ${esc(ph.name)}</label>
+          <small>Tiền đợt đến hạn khi xác nhận hoàn thành đợt.</small>`:''}
+        ${errorBox()}${action('Hoàn tất lượt khám','finish','','primary full')}`)}
+    </div></div>`;
+}
+
+function pending(){
+  return Object.values(state.plans).flatMap(p=>[
+    ...(p.status==='pending'?[{id:p.id,p,phases:p.phases,extra:false}]:[]),
+    ...(p.extra?[{id:p.extra.id,p,phases:[p.extra.phase],extra:true}]:[])
+  ]);
+}
+function consultPage(){
+  const q=pending(), current=q.find(x=>x.id===ui.consult) || q[0];
+  return heading('Tư vấn chi phí','Chờ bệnh nhân xác nhận báo giá')+
+    (current?`<div class="split">${card(`<h2>Chờ xác nhận</h2>${q.map(x=>
+      action(person(x.p.patient).name+' · '+(x.extra?'Phát sinh':'Phác đồ'),'consult-item',x.id,x===current?'primary':'')).join('')}`)}
+      ${card(`<h2>${current.extra?'Báo giá phát sinh':'Chi tiết báo giá'}</h2>
+        ${current.phases.map(ph=>`<div class="phase stack"><strong>${esc(ph.name)} · ${ph.sessions} buổi dự kiến</strong>${quoteLines(ph.rows)}
+          ${ph.rows.filter(r=>r.teeth.length).map(r=>`<small>${teethText(r.teeth)}</small>`).join('')}</div>`).join('')}
+        <div class="between quote-total"><span>Tổng</span><strong id="consult-total">${money(sum(current.phases.map(phaseValue)))}</strong></div>
+        <label><input name="consent" type="checkbox"> Bệnh nhân đồng ý báo giá</label>${errorBox()}
+        ${action('Xác nhận thỏa thuận','confirm-quote',current.id,'primary full')}`,'quote')}</div>`
+      :card(empty('Chưa có báo giá chờ xác nhận.')));
+}
+
+const todayAppointments = () => state.appointments.filter(a=>a.date===state.day);
+const bookedToday = id => todayAppointments().find(a=>a.patient===id&&a.status==='booked');
+const availableProposal = id => state.proposals.find(x=>x.patient===id&&!x.appointment&&
+  (!x.phase||!phaseOf(x.phase)?.done)&&state.visits.find(v=>v.id===x.source)?.status==='done');
+const appointmentType = a => {
+  const ph=phaseOf(a.phase);
+  if(ph) return ['Tái khám',ph.rows[0].name,ph.name].join(' · ');
+  return a.proposal?'Tái khám theo đề xuất':'Tái khám đã đặt lịch';
+};
+const possibleSlots = (day,minutes) => ['09:00','09:45','10:30','11:15','13:30','14:15','15:00','15:45'].filter(time=>{
+  const toMinutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+  const start=toMinutes(time);
+  return start+minutes<=(start<720?750:1020)&&!state.appointments.some(a=>a.date===day&&
+    start<toMinutes(a.time)+(a.minutes||30)&&toMinutes(a.time)<start+minutes);
+});
+function searchMatches(){
+  const term=ui.query.trim();
+  return /^\d{1,10}$/.test(term)?people.filter(p=>p.phone.includes(term)):[];
+}
+function receptionResults(){
+  if(ui.patient) return '';
+  const list=searchMatches();
+  return ui.query.trim()?(list.length?list.map(p=>
+    `<button class="result" type="button" data-action="patient" data-id="${p.id}" aria-pressed="${p.id===ui.patient}"><strong>${p.name}</strong><br><small>${p.phone} · ${p.code}</small></button>`).join('')
+    :empty('Không có hồ sơ khớp SĐT.')):'';
+}
+function receptionPage(){
+  const selected=person(ui.patient), appointment=selected&&bookedToday(selected.id);
+  const proposal=selected&&availableProposal(selected.id);
+  const rows=todayAppointments().filter(a=>!ui.query.trim()||person(a.patient).phone.includes(ui.query.trim()));
+  return heading('Tiếp nhận & Lịch hẹn',dateText(state.day))+`<div class="split reception">
+    ${card(`<div class="between"><h2>Lịch hôm nay</h2><small id="appointment-count">${rows.length} lịch</small></div>
+      <div id="reception-list">${renderAppointments(rows)}</div>`)}
+    ${card(`<h2>Tra hồ sơ để tiếp nhận</h2>
+      ${field('SĐT bệnh nhân',`<input name="search-phone" inputmode="numeric" placeholder="Nhập một phần SĐT" value="${esc(ui.query)}">`)}
+      <div class="rows" id="suggestions">${receptionResults()}</div>
+      <div id="patient-actions">${selected?`<div class="stack soft"><div><strong>${selected.name}</strong><br><small>${selected.code}</small></div>
+        ${appointment?badge(appointmentType(appointment)) + action('Tiếp nhận theo lịch','checkin',appointment.id,'primary full')
+          :proposal?`<div><strong>Có đề xuất chờ đặt lịch</strong><br><small>${esc(proposal.reason)} · Gợi ý ${dateText(proposal.day)}</small></div>
+            ${proposal.phase?badge(labelPhase(phaseOf(proposal.phase))):''}
+            ${action('Dùng đề xuất đặt lịch','book',proposal.id,'primary full')}` : '<small>Chưa có lịch chờ tiếp nhận hôm nay.</small>'}
+        ${!appointment?action('Tiếp nhận không hẹn','walk',selected.id,proposal?'':'primary full'):''}</div>`:''}</div>
+      ${errorBox()}`)}
+  </div>`;
+}
+function renderAppointments(rows){
+  return rows.length?`<div class="scroll-table"><table><thead><tr><th>Giờ</th><th>Bệnh nhân</th><th>Lý do / nguồn</th><th>Tiếp nhận</th></tr></thead><tbody>
+  ${rows.map(a=>`<tr><td class="number">${a.time}</td><td><strong>${person(a.patient).name}</strong><br><small>${person(a.patient).phone}</small></td>
+    <td>${a.proposal?badge(appointmentType(a)):'Tái khám'}<br><small>${esc(a.reason)}</small></td>
+    <td>${a.status==='booked'?action('Tiếp nhận','checkin',a.id,'primary'):badge('Đã tiếp nhận','done')}</td></tr>`).join('')}</tbody></table></div>`
+    :empty('Không có lịch phù hợp hôm nay.');
+}
+
+function cashPage(){
+  return heading('Khoản phải thu','Hóa đơn theo lượt khám')+card(state.ledger.length?
+    `<div class="scroll-table"><table><thead><tr><th>Bệnh nhân</th><th>Lượt khám</th><th>Tổng tiền</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead><tbody>
+    ${state.ledger.map(x=>`<tr><td><strong>${person(x.patient).name}</strong><br><small>${person(x.patient).phone}</small></td><td>${x.visit}</td>
+      <td class="number">${money(x.total)}</td><td>${badge(statusCash(x),x.status==='paid'?'done':'wait')}</td>
+      <td>${action('Xem hóa đơn','receipt',x.visit)}</td></tr>`).join('')}</tbody></table></div>`:empty('Chưa có khoản đến hạn thu.'));
+}
+function receiptPage(){
+  const x=state.ledger.find(y=>y.visit===ui.payment), p=planOf(x.patient);
+  return heading('Chi tiết hóa đơn',x.bill??x.visit,action('Khoản phải thu','page','cash'))+`<div class="split">
+    <div class="stack">${personCard(x.patient,badge(statusCash(x),x.status==='paid'?'done':'wait'))}
+    ${card(`<h2>Chi tiết khoản thu</h2>
+      ${x.phaseAmount?`<div class="between"><span>${esc(labelPhase(phaseOf(x.phase)))} · Khoản theo phác đồ</span><strong>${money(x.phaseAmount)}</strong></div>`:''}
+      ${quoteLines(x.outside)}<div class="between quote-total"><span>Tổng cần thu</span><strong>${money(x.total)}</strong></div>`)}</div>
+    ${card(`<h2>Thanh toán</h2>${p&&confirmed(p)?`<div class="phase">Đã thu theo phác đồ <strong>${money(planPaid(p))}</strong>
+      <br>Còn lại <strong>${money(totalPlan(p)-planPaid(p))}</strong></div>`:''}
+      ${x.status==='ready'?action('Lập hóa đơn','issue',x.visit,'primary full'):
+        x.status==='issued'?action('Xác nhận đã thu tiền','pay',x.visit,'primary full'):badge('Đã thanh toán','done')}`,'quote')}
+    </div>`;
+}
+
+function savePlan(status){
+  const e=ui.entry, v=visit();
+  if(e.phases.some(ph=>!Number.isInteger(+ph.sessions)||ph.sessions<1||ph.sessions>30))
+    return reject('Điền số buổi dự kiến từ 1 đến 30.');
+  if(e.items.some(r=>!Number.isInteger(quantity(r))||quantity(r)<1||quantity(r)>32))
+    return reject('Chọn ít nhất một răng hoặc nhập số lượng từ 1 đến 32 cho từng dịch vụ.');
+  const prior=e.extraMode?allRows(planOf(v.patient)):[];
+  const teeth=new Set(prior.flatMap(r=>r.teeth.map(n=>r.key+'/'+n)));
+  for(const r of e.items) for(const n of r.teeth) {
+    const key=r.key+'/'+n;
+    if(teeth.has(key)) return reject(r.name+' cho răng '+n+' đã được đưa vào báo giá.');
+    teeth.add(key);
+  }
+  const phases=e.phases.map(ph=>({...ph, rows:e.items.filter(r=>r.phase===ph.id).map(r=>structuredClone(r))}));
+  if(phases.some(ph=>!ph.rows.length)) return reject('Mỗi đợt cần ít nhất một dịch vụ.');
+  if(e.extraMode) planOf(v.patient).extra={id:newId('PS'),note:e.note,phase:phases[0]};
+  else state.plans[v.patient]={id:e.id || newId('PD'),patient:v.patient,note:e.note,status,phases};
+  ui.entry=null;
+  go('visit');
+  flash(status==='draft'?'Đã lưu bản nháp.':'Đã chuyển báo giá cho Lễ tân.');
+}
+function finishVisit(){
+  const v=visit(), ph=phaseOf(v.phase);
+  if(ph&&v.closePhase){
+    const incomplete=ph.rows.some(r=>{
+      const previous=doneFor(ph,r), current=v.work[r.id];
+      return r.unit==='răng'?r.teeth.some(n=>!previous.includes(n)&&!current.teeth.includes(n))
+        :previous+current.qty<quantity(r);
+    });
+    if(incomplete) return reject('Còn dịch vụ hoặc răng chưa ghi nhận thực hiện trong đợt.');
+  }
+  const amount=ph&&v.closePhase?phaseValue(ph):0, total=amount+sum(v.outside.map(value));
+  if(ph){ph.visits.push(v.id);if(v.closePhase) ph.done=true;}
+  if(total>0) state.ledger.push({visit:v.id,patient:v.patient,
+    phase:v.phase,phaseAmount:amount,total,outside:structuredClone(v.outside),status:'ready'});
+  v.status='done';go('queue');
+  flash(amount?'Đã hoàn tất lượt khám và chuyển khoản theo đợt sang Thu ngân.':
+    'Đã hoàn tất lượt khám.');
+}
+function modalForm(name,body,submit){
+  return `<form id="${name}" class="stack">${body}<div class="footer-actions">
+    <button class="btn primary" type="submit">${submit}</button></div></form>`;
+}
+function propose(){
+  const v=visit(), p=planOf(v.patient);
+  openModal('Đề xuất tái khám',modalForm('proposal-form',
+    field('Ngày gợi ý',`<input type="date" name="day" min="${state.day}" required value="${state.day}">`) +
+    field('Lý do',`<input name="reason" required maxlength="150" value="${v.phase?'Tiếp tục '+esc(labelPhase(phaseOf(v.phase))):''}">`) +
+    field('Đợt cần tiếp tục',select('phase',[['','Tái khám độc lập'],
+      ...(confirmed(p)?p.phases.filter(ph=>!ph.done).map(ph=>[ph.id,ph.name]):[])],v.phase??'')),
+    'Lưu đề xuất'),'proposal');
+}
+function bookProposal(id){
+  const x=state.proposals.find(m=>m.id===id), date=x.day<state.day?state.day:x.day;
+  openModal('Đặt lịch từ đề xuất',modalForm('book-form',
+    `<div class="soft"><strong>${person(x.patient).name}</strong><br><small>${esc(x.reason)} · Nha sĩ ${dentist} · PK01</small></div>` +
+    field('Ngày hẹn',`<input type="date" name="day" min="${state.day}" value="${date}" required>`) +
+    field('Giờ trống',select('time',possibleSlots(date,x.minutes).map(t=>[t,t]),'','required')),
+    'Xác nhận đặt lịch'),'book');
+  const form=$('book-form');form.dataset.id=id;
+  form.elements.day.addEventListener('change',()=>{
+    form.elements.time.replaceChildren(...possibleSlots(form.elements.day.value,x.minutes).map(t=>new Option(t,t)));
+  });
+}
+function showCheckIn(id,walk){
+  const a=walk?null:state.appointments.find(x=>x.id===id), p=walk?id:a.patient;
+  if(walk&&bookedToday(p)) return reject('Bệnh nhân đã có lịch hôm nay. Tiếp nhận theo lịch đã đặt.');
+  openModal('Tiếp nhận bệnh nhân',modalForm('checkin-form',
+    personCard(p,badge('Hồ sơ hiện có','done')) + (a?
+      `<div class="soft"><strong>${appointmentType(a)}</strong><br><small>${dateText(a.date)} · ${a.time} · ${dentist} · PK01</small></div>`
+      : field('Lý do khám',`<input name="reason" maxlength="120" required value="Tái khám">`)) +
+    '<small>Nha sĩ Nguyễn Minh Khang · Phòng PK01</small>','Tạo phiếu khám'),'checkin');
+  $('checkin-form').dataset.patient=p;
+  $('checkin-form').dataset.appointment=a?.id ?? '';
+}
+function startVisit(id){
+  const v=state.visits.find(x=>x.id===id);
+  if(state.visits.some(x=>x.id!==id&&x.status==='active'))
+    return reject('Hoàn tất lượt đang khám trước khi bắt đầu lượt khác.');
+  if(v.status==='waiting'){
+    v.status='active';
+    if(v.phase) attach(v,phaseOf(v.phase));
+  }
+  ui.visit=id;go('visit');
+}
+const commands={
+  role(id){ui.role=id;go(Object.keys(roles[id].pages)[0]);},
+  page(id){go(id);},
+  reset(){reset();closeModal();render();},
+  close(){closeModal();},
+  visit(id){startVisit(id);},
+  'new-plan'(){startEditor();},
+  supplement(){startEditor(true);},
+  tooth(id){
+    const r=ui.entry.items.find(x=>x.id===ui.row), n=+id;
+    if(r.teeth.includes(n)) r.teeth=r.teeth.filter(x=>x!==n);else r.teeth.push(n);
+    ui.error='';render();
+    document.querySelector(`[data-action="tooth"][data-id="${n}"]`)?.focus();
+  },
+  'edit-row'(id){ui.row=id;render();},
+  'add-row'(){const r=rowOf('root',ui.entry.phases.at(-1).id);ui.entry.items.push(r);ui.row=r.id;render();},
+  'remove-row'(id){ui.entry.items=ui.entry.items.filter(r=>r.id!==id);ui.row=ui.entry.items[0].id;render();},
+  'add-phase'(){ui.entry.phases.push(phaseNew('Đợt '+(ui.entry.phases.length+1)));render();},
+  'remove-phase'(id){ui.entry.phases=ui.entry.phases.filter(p=>p.id!==id);render();},
+  'save-plan'(id){savePlan(id);},
+  'consult-item'(id){ui.consult=id;go('consult');},
+  'confirm-quote'(id){
+    if(!document.querySelector('[name=consent]').checked) return reject('Ghi nhận bệnh nhân đồng ý trước khi xác nhận.');
+    const entry=pending().find(x=>x.id===id);
+    if(entry.extra){entry.p.phases.push(entry.p.extra.phase);entry.p.extra=null;}
+    else entry.p.status='active';
+    ui.consult=null;go('consult');flash('Đã xác nhận thỏa thuận.');
+  },
+  outside(){
+    openModal('Thêm dịch vụ ngoài phác đồ',modalForm('outside-form',
+      field('Dịch vụ',select('service',Object.entries(catalog).filter(([,d])=>d.unit==='lần').map(([k,d])=>[k,d.name+' · '+money(d.price)]),'scale'))+
+      field('Số lượng','<input name="qty" type="number" min="1" max="32" value="1" required>'),'Thêm dịch vụ'),'outside');
+  },
+  finish(){finishVisit();},
+  propose(){propose();},
+  patient(id){ui.patient=id;ui.query=person(id).phone;go('reception');},
+  book(id){bookProposal(id);},
+  checkin(id){showCheckIn(id,false);},
+  walk(id){showCheckIn(id,true);},
+  receipt(id){ui.payment=id;go('receipt');},
+  issue(id){const x=state.ledger.find(y=>y.visit===id);if(x.status!=='ready')return;x.bill=newId('HD');x.status='issued';render();},
+  pay(id){
+    const x=state.ledger.find(y=>y.visit===id);
+    if(x.status!=='issued')return;
+    openModal('Xác nhận đã thu tiền',modalForm('pay-form',
+      `<div class="between quote-total"><span>Cần thu</span><strong>${money(x.total)}</strong></div>
+      <label><input type="checkbox" name="paid" required> Đã nhận đủ tiền từ bệnh nhân</label>`,'Xác nhận thanh toán'),'pay');
+  }
+};
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-action]');
+  if(button&&!button.disabled) commands[button.dataset.action]?.(button.dataset.id);
+});
+document.addEventListener('input',event=>{
+  const o=event.target;
+  if(o.name==='search-phone'){
+    ui.query=o.value;ui.patient=null;
+    const rows=todayAppointments().filter(a=>person(a.patient).phone.includes(ui.query.trim()));
+    $('suggestions').innerHTML=receptionResults();$('patient-actions').innerHTML='';
+    $('reception-list').innerHTML=renderAppointments(rows);
+    $('appointment-count').textContent=rows.length+' lịch';
+  }
+  if(ui.page==='plan'&&ui.entry){
+    if(o.name==='note')ui.entry.note=o.value;
+    if(o.name==='sessions')ui.entry.phases.find(p=>p.id===o.dataset.phase).sessions=+o.value;
+    if(o.name==='qty'){
+      ui.entry.items.find(r=>r.id===o.dataset.row).qty=+o.value;
+      $('quote-lines').innerHTML=quoteLines(ui.entry.items);
+      $('quote-total').textContent=money(sum(ui.entry.items.map(value)));
+    }
+  }
+});
+document.addEventListener('change',event=>{
+  const o=event.target;
+  if(o.id==='demo-date'&&o.value){state.day=o.value;render();return;}
+  if(o.name==='service'&&o.dataset.row){
+    const i=ui.entry.items.findIndex(r=>r.id===o.dataset.row), old=ui.entry.items[i];
+    ui.entry.items[i]=rowOf(o.value,old.phase);ui.row=ui.entry.items[i].id;render();
+  }
+  if(o.name==='row-phase')ui.entry.items.find(r=>r.id===o.dataset.row).phase=o.value;
+  if(o.name==='visit-phase'){visit().closePhase=false;attach(visit(),phaseOf(o.value));render();}
+  if(o.name==='finish-phase')visit().closePhase=o.checked;
+  if(o.dataset.work){
+    const r=visit().work[o.dataset.work];
+    r.teeth=o.checked?[...r.teeth,+o.value]:r.teeth.filter(n=>n!==+o.value);
+  }
+  if(o.dataset.workQty){
+    const r=visit().work[o.dataset.workQty];
+    r.qty=Math.max(0,Math.min(+o.max,Math.round(+o.value)||0));o.value=r.qty;
+  }
+});
+document.addEventListener('submit',event=>{
+  event.preventDefault();
+  const form=event.target, f=new FormData(form);
+  if(form.id==='proposal-form'){
+    if(!f.get('reason').trim()) return reject('Nhập lý do tái khám.');
+    const v=visit(), ph=phaseOf(f.get('phase')), minutes=ph?Math.max(...ph.rows.map(r=>r.minutes)):30;
+    state.proposals.push({id:newId('DX'),source:v.id,patient:v.patient,phase:ph?.id??null,
+      day:f.get('day'),reason:f.get('reason').trim(),minutes,appointment:null});
+    closeModal();render();flash('Lễ tân nhận đề xuất khi lượt khám hoàn tất.');
+  }
+  if(form.id==='book-form'){
+    const x=state.proposals.find(k=>k.id===form.dataset.id), date=f.get('day'), time=f.get('time');
+    if(!x||x.appointment||!possibleSlots(date,x.minutes).includes(time)) return reject('Chọn khung giờ còn trống.');
+    if(state.appointments.some(a=>a.patient===x.patient&&a.date===date&&a.status==='booked'))
+      return reject('Bệnh nhân đã có lịch trong ngày này.');
+    const a={id:newId('LH'),patient:x.patient,phase:x.phase,proposal:x.id,date,time,
+      minutes:x.minutes,status:'booked',reason:x.reason};
+    state.appointments.push(a);x.appointment=a.id;
+    closeModal();render();flash('Đã đặt lịch '+dateText(date)+' lúc '+time+'.');
+  }
+  if(form.id==='checkin-form'){
+    const a=state.appointments.find(x=>x.id===form.dataset.appointment), patient=form.dataset.patient;
+    if(a&&(a.status!=='booked'||a.date!==state.day)) return reject('Lịch này không còn chờ tiếp nhận hôm nay.');
+    if(state.visits.some(v=>v.patient===patient&&v.status!=='done')) return reject('Bệnh nhân đã có lượt chờ hoặc đang khám.');
+    if(a)a.status='arrived';
+    state.visits.push({id:newId('PK'),patient,status:'waiting',phase:a?.phase??null,
+      appointment:a?.id??null,work:{},outside:[],reason:a?.reason??f.get('reason')});
+    closeModal();go('reception');flash('Đã tạo phiếu khám mới trên hồ sơ hiện có.');
+  }
+  if(form.id==='outside-form'){
+    const r=rowOf(f.get('service'),null);r.qty=+f.get('qty');visit().outside.push(r);closeModal();render();
+  }
+  if(form.id==='pay-form'){
+    const x=state.ledger.find(y=>y.visit===ui.payment);
+    if(x.status!=='issued'||!f.has('paid'))return reject('Xác nhận đã nhận đủ tiền.');
+    x.status='paid';closeModal();render();flash('Đã thanh toán.');
+  }
+});
+reset();
+render();
+$('demo-date').addEventListener('click',event=>{
+  if(typeof event.target.showPicker==='function') event.target.showPicker();
+});
+</script>
+</body>
+</html>

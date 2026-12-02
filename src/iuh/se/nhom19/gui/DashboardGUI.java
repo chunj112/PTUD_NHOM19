@@ -121,9 +121,8 @@ public class DashboardGUI extends JPanel {
         t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             public Component getTableCellRendererComponent(JTable b, Object v, boolean s, boolean f, int r, int c) {
                 super.getTableCellRendererComponent(b, v, false, false, r, c);
-                setForeground(v == TrangThaiKham.DA_KHAM || v == TrangThaiLichHen.DA_DEN ? GiaoDienChung.XANH
-                        : v == TrangThaiKham.CHO_KHAM || v == TrangThaiLichHen.CHO_XAC_NHAN ? GiaoDienChung.VANG
-                                : GiaoDienChung.CHU);
+                setForeground(v instanceof TrangThaiKham||v instanceof TrangThaiLichHen
+                        ?GiaoDienChung.mauTrangThai(v):GiaoDienChung.CHU);
                 return this;
             }
         });

@@ -30,6 +30,13 @@ public class DichVuBUS {
         if (d.getDonViTinh() == null || d.getDonViTinh().isBlank() || d.getDonViTinh().length() > 30)
             throw new IllegalArgumentException("Đơn vị tính bắt buộc, tối đa 30 ký tự.");
         ThoiGian.kiemTraTien(d.getDonGia());
+        if(d.isGiaTheoNhomRang()&&!d.tinhTheoRang())
+            throw new IllegalArgumentException("Bật giá theo nhóm cho dịch vụ tính theo răng.");
+        for(var gia:d.getGiaNhom().values()){
+            ThoiGian.kiemTraTien(gia);
+            if(gia.signum()<=0||gia.stripTrailingZeros().scale()>0)
+                throw new IllegalArgumentException("Đơn giá nhóm răng phải là số VND nguyên dương.");
+        }
         if (d.getThoiGianThucHien() <= 0 || d.getThoiGianThucHien() > 1440)
             throw new IllegalArgumentException("Thời lượng phải là số phút từ 1 đến 1440.");
         if (d.getMoTa() != null && d.getMoTa().length() > 2000)

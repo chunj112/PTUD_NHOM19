@@ -1,26 +1,20 @@
 package iuh.se.nhom19.gui;
 
 import java.awt.*;
-import java.awt.event.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.*;
-import javax.swing.table.*;
 import iuh.se.nhom19.bus.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
 import iuh.se.nhom19.utils.*;
 
-/**
- * Ma trận nhân viên × ngày. Mỗi ô chia hai vùng Sáng/Chiều có thể chọn riêng.
- */
 public class PhanCongGUI extends ManHinhGUI {
+    private static final DateTimeFormatter GIO = DateTimeFormatter.ofPattern("HH:mm");
     private final PhanCongBUS bus;
-    private final NhanSuBUS nhanSuBUS;
-    private List<PhanCong> ds = new ArrayList<>();
-    private List<NhanVien> nhanVien = new ArrayList<>(), hang = new ArrayList<>();
+    private List<PhanCong> ds = List.of();
     private PhanCong chon;
     private final JTextField ma = new JTextField(), tuGio = new JTextField(), denGio = new JTextField(),
             ghiChu = new JTextField(), tim = new JTextField();
@@ -28,283 +22,262 @@ public class PhanCongGUI extends ManHinhGUI {
     private final JComboBox<NhanVien> nv = new JComboBox<>();
     private final JComboBox<PhongKham> pk = new JComboBox<>();
     private final JComboBox<CaLam> ca = new JComboBox<>(CaLam.values());
-    private final JComboBox<String> locPhong = new JComboBox<>(new String[] { "Tất cả phòng" });
-    private final JButton huy = GiaoDienChung.nut("Hủy và xóa phân công", false);
-    private LocalDate dau;
+    private final JComboBox<String> locPhong = new JComboBox<>(new String[] { "Tất cả phòng", "Không có phòng" });
+    private final JButton huy = PhongCachLichHen.nut("Hủy phân công", false);
+    private final JLabel trong = GiaoDienChung.chu(" ", 13, false);
+    private final BangLichPhanCong lich;
+    private LocalDate ngayDangXem;
 
     public PhanCongGUI(PhienDangNhap phien) {
-        super("Phân công lịch làm việc", "Nhân viên", "Chức vụ", "T2", "T3", "T4", "T5", "T6", "T7", "CN");
-        bus = new PhanCongBUS(phien);
-        nhanSuBUS = new NhanSuBUS(phien);
-        themLoc(GiaoDienChung.oNhap("Tuần chứa ngày", ngayXem));
-        themLoc(GiaoDienChung.oNhap("Nhân viên", tim));
-        themLoc(GiaoDienChung.oNhap("Phòng", locPhong));
-        JButton truoc = GiaoDienChung.nut("‹ Tuần trước", false), sau = GiaoDienChung.nut("Tuần sau ›", false),
-                homNay = GiaoDienChung.nut("Hôm nay", false);
-        JPanel nut = GiaoDienChung.hang(truoc, homNay, sau);
-        trai.add(nut, BorderLayout.SOUTH);
-        truoc.addActionListener(e -> doiTuan(-1));
-        sau.addActionListener(e -> doiTuan(1));
-        homNay.addActionListener(e -> {
-            if (boNhap()) {
-                ngayXem.setNgay(ThoiGian.homNay());
-                tai();
-            }
-        });
-        dong("Mã phân công", ma);
-        dong("Nhân viên *", nv);
-        doi("Ngày làm *", ngay, "Ca *", ca);
-        doi("Giờ bắt đầu *", tuGio, "Giờ kết thúc *", denGio);
-        dong("Phòng (không áp dụng cho Lễ tân)", pk);
-        dong("Nội dung / ghi chú", ghiChu);
-        nutForm();
-        GiaoDienChung.nutNguyHiem(huy);
-        GiaoDienChung.them(form, huy);
+        this(new PhanCongBUS(phien), new NhanSuBUS(phien));
+    }
+
+    PhanCongGUI(PhanCongBUS bus, NhanSuBUS nhanSuBUS) {
+        super("Phân công lịch làm việc");
+        this.bus = bus;
+        lich = new BangLichPhanCong(bang, model, true);
+        ngayDangXem = ngayXem.getNgay();
+        themLoc(PhongCachLichHen.oNhap("Tuần chứa ngày", ngayXem));
+        themLoc(PhongCachLichHen.oNhap("Tên hoặc mã nhân viên", tim));
+        themLoc(PhongCachLichHen.oNhap("Phòng", locPhong));
+        ngayXem.setPreferredSize(new Dimension(116, 40));
+        tim.setPreferredSize(new Dimension(158, 40));
+        locPhong.setPreferredSize(new Dimension(120, 40));
+        JButton truoc = PhongCachLichHen.nut("‹ Tuần trước", false);
+        JButton sau = PhongCachLichHen.nut("Tuần sau ›", false);
+        JButton tuanNay = PhongCachLichHen.nut("Tuần này", false);
+        JPanel dieuHuong = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        dieuHuong.setOpaque(false);
+        dieuHuong.add(truoc);
+        dieuHuong.add(tuanNay);
+        dieuHuong.add(sau);
+        trai.add(dieuHuong, BorderLayout.SOUTH);
+        truoc.addActionListener(e -> chonNgay(ngayDangXem.minusWeeks(1)));
+        sau.addActionListener(e -> chonNgay(ngayDangXem.plusWeeks(1)));
+        tuanNay.addActionListener(e -> chonNgay(ThoiGian.homNay()));
+
+        GiaoDienChung.them(form, PhongCachLichHen.oNhap("Mã phân công", ma));
+        GiaoDienChung.them(form, PhongCachLichHen.oNhap("Nhân viên *", nv));
+        GiaoDienChung.them(form, PhongCachLichHen.hang(PhongCachLichHen.oNhap("Ngày làm *", ngay),
+                PhongCachLichHen.oNhap("Ca *", ca)));
+        GiaoDienChung.them(form, PhongCachLichHen.hang(PhongCachLichHen.oNhap("Giờ bắt đầu *", tuGio),
+                PhongCachLichHen.oNhap("Giờ kết thúc *", denGio)));
+        GiaoDienChung.them(form, PhongCachLichHen.oNhap("Phòng (không áp dụng cho Lễ tân)", pk));
+        GiaoDienChung.them(form, PhongCachLichHen.oNhap("Nội dung / ghi chú", ghiChu));
         them.setText("Thêm phân công");
+        sua.setText("Sửa phân công");
+        luu.setText("Lưu phân công");
+        GiaoDienChung.nutNguyHiem(huy);
+        for (JButton b : new JButton[] { them, sua, moi, luu })
+            PhongCachLichHen.caoNut(b);
+        GiaoDienChung.them(form, hangNut(them, sua));
+        GiaoDienChung.them(form, hangNut(moi, huy, luu));
+        GiaoDienChung.them(form, thongBao);
+
         nv.setRenderer(new DefaultListCellRenderer() {
-            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                return super.getListCellRendererComponent(l,
-                        v instanceof NhanVien n
-                                ? n.getMaNV() + " · " + n.getHoTen() + " · " + n.getChucVu().getTenHienThi()
-                                : "Chọn nhân viên", i, s, f);
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                return super.getListCellRendererComponent(l, v instanceof NhanVien n
+                        ? n.getMaNV() + " · " + n.getHoTen() + " · " + n.getChucVu().getTenHienThi()
+                        : "Chọn nhân viên", i, s, f);
             }
         });
         pk.setRenderer(new DefaultListCellRenderer() {
-            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                return super.getListCellRendererComponent(l,
-                        v instanceof PhongKham p ? p.getMaPhong() + " · " + p.getTenPhong() : "Không chọn phòng", i, s, f);
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                return super.getListCellRendererComponent(l, v instanceof PhongKham p
+                        ? p.getMaPhong() + " · " + p.getTenPhong() : "Không chọn phòng", i, s, f);
             }
         });
-        bang.setRowHeight(102);
-        bang.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        bang.getColumnModel().getColumn(0).setPreferredWidth(150);
-        bang.getColumnModel().getColumn(1).setPreferredWidth(75);
-        for (int c = 2; c < 9; c++)
-            bang.getColumnModel().getColumn(c).setPreferredWidth(68);
-        bang.setCellSelectionEnabled(true);
-        for (int i = 2; i < 9; i++)
-            bang.getColumnModel().getColumn(i).setCellRenderer(new DefaultTableCellRenderer() {
-                public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
-                    JPanel p = new JPanel(new GridLayout(2, 1, 0, 3));
-                    p.setBorder(BorderFactory.createEmptyBorder(4, 3, 4, 3));
-                    p.setBackground(
-                            dau != null && dau.plusDays(c - 2).equals(ThoiGian.homNay()) ? Color.decode("#E7F4F6")
-                                    : Color.WHITE);
-                    if (v instanceof List<?> list)
-                        for (CaLam ca : CaLam.values()) {
-                            PhanCong co = null;
-                            for (Object o : list)
-                                if (o instanceof PhanCong pc && pc.getCaLam() == ca)
-                                    co = pc;
-                            JLabel nhan = GiaoDienChung.chu(
-                                    co == null ? "—" : "<html>" + ca + "<br>" + co.getMaPhongHienThi() + "</html>",
-                                    10, false);
-                            nhan.setOpaque(co != null);
-                            nhan.setBackground(co != null && chon != null && co.getMaPC().equals(chon.getMaPC())
-                                    ? Color.decode("#D6EDF1")
-                                    : GiaoDienChung.NEN);
-                            nhan.setBorder(
-                                    BorderFactory.createLineBorder(co == null ? Color.WHITE : GiaoDienChung.VIEN));
-                            p.add(nhan);
-                        }
-                    return p;
-                }
-            });
-        bang.addMouseListener(new MouseAdapter() {
-            public void mousePressed(MouseEvent e) {
-                if (dangXuLy || !boNhap())
-                    return;
-                int r = bang.rowAtPoint(e.getPoint()), c = bang.columnAtPoint(e.getPoint());
-                if (r < 0 || c < 2)
-                    return;
-                CaLam ca = e.getY() - bang.getCellRect(r, c, true).y < bang.getRowHeight() / 2 ? CaLam.SANG
-                        : CaLam.CHIEU;
-                chon = null;
-                for (PhanCong pc : ds)
-                    if (pc.getNhanVien().getMaNV().equals(hang.get(r).getMaNV())
-                            && pc.getNgayLam().equals(dau.plusDays(c - 2)) && pc.getCaLam() == ca
-                            && (locPhong.getSelectedIndex() == 0
-                                    || pc.getMaPhongHienThi().equals(locPhong.getSelectedItem())))
-                        chon = pc;
-                dien();
-                bang.repaint();
+
+        khungBang.removeAll();
+        khungBang.add(PhongCachLichHen.cuonBang(bang), BorderLayout.CENTER);
+        trong.setHorizontalAlignment(SwingConstants.CENTER);
+        khungBang.add(trong, BorderLayout.SOUTH);
+        lich.khiChon(pc -> {
+            if (pc == chon || dangDien || dangXuLy) return;
+            if (!boNhap()) {
+                lich.chon(chon);
+                return;
             }
+            chon = pc;
+            dien();
         });
         them.addActionListener(e -> {
-            if (!boNhap())
-                return;
-            chon = null;
             bang.clearSelection();
+            chon = null;
             dien();
             khoa(true);
-            ma.setEditable(false);
             ma.setText("Tự cấp khi lưu");
             ghiNhan();
+            nv.requestFocusInWindow();
         });
         sua.addActionListener(e -> {
-            if (chon != null) {
+            if (chon != null && duocSua()) {
                 khoa(true);
-                ma.setEditable(false);
                 ghiNhan();
             }
         });
         moi.addActionListener(e -> {
-            if (boNhap())
-                dien();
+            if (boNhap()) dien();
         });
         ca.addActionListener(e -> {
-            if (dangSua && ca.getSelectedItem() instanceof CaLam caChon) {
-                tuGio.setText(caChon.getGioSomNhat().toString());
-                denGio.setText(caChon.getGioMuonNhat().toString());
+            if (dangSua && !dangDien && ca.getSelectedItem() instanceof CaLam caChon) {
+                tuGio.setText(caChon.getGioSomNhat().format(GIO));
+                denGio.setText(caChon.getGioMuonNhat().format(GIO));
             }
         });
         nv.addActionListener(e -> capNhatPhong());
         luu.addActionListener(e -> luu());
         huy.addActionListener(e -> {
-            if (chon != null && JOptionPane.showConfirmDialog(this, "Hủy và xóa phân công này?", "Xác nhận",
-                    JOptionPane.YES_NO_OPTION) == 0) {
-                String k = chon.getMaPC();
-                chay(() -> {
-                    bus.huy(k);
-                    return k;
-                }, x -> {
-                    dangSua = false;
-                    tai("Đã xóa phân công.");
-                });
-            }
+            if (chon == null || !xacNhan("Hủy phân công " + chon.getMaPC() + "?")) return;
+            String k = chon.getMaPC();
+            chay(() -> {
+                bus.huy(k);
+                return k;
+            }, x -> tai("Đã hủy phân công."));
         });
-        ngayXem.addActionListener(e -> {
-            if (boNhap())
-                tai();
-        });
-        tim.addActionListener(e -> veBang());
+        ngayXem.addActionListener(e -> chonNgay(ngayXem.getNgay()));
+        tim.addActionListener(e -> locBang());
         locPhong.addActionListener(e -> {
-            if (!dangDien)
-                veBang();
+            if (!dangDien) locBang();
         });
-        khoa(false);
-        huy.setEnabled(false);
+
+        lich.ve(ngayDangXem, List.of());
+        dien();
         chay(() -> {
-            nhanVien = nhanSuBUS.layDanhSach();
-            return bus.layPhong();
+            List<NhanVien> nhanVien = nhanSuBUS.layDanhSach();
+            return new DanhMuc(nhanVien, bus.layPhong());
         }, m -> {
             dangDien = true;
             pk.addItem(null);
-            for (NhanVien n : nhanVien)
-                if (n.isTrangThaiLamViec())
+            for (NhanVien n : m.nhanVien())
+                if (n.isTrangThaiLamViec() && n.getChucVu() != ChucVu.NHAN_VIEN_QUAN_LY)
                     nv.addItem(n);
-            for (PhongKham p : m) {
+            for (PhongKham p : m.phong()) {
                 pk.addItem(p);
                 locPhong.addItem(p.getMaPhong());
             }
             dangDien = false;
-            tai();
+            tai(null);
         });
     }
 
-    private void doiTuan(int buoc) {
-        if (!boNhap())
-            return;
-        ngayXem.setNgay(ngayXem.getNgay().plusWeeks(buoc));
-        tai();
+    private record DanhMuc(List<NhanVien> nhanVien, List<PhongKham> phong) { }
+
+    private JPanel hangNut(JButton... cacNut) {
+        JPanel hangNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        hangNut.setOpaque(false);
+        for (JButton nut : cacNut) hangNut.add(nut);
+        hangNut.setMaximumSize(new Dimension(Integer.MAX_VALUE, hangNut.getPreferredSize().height));
+        return hangNut;
     }
 
-    private void tai() {
-        tai(null);
+    private boolean xacNhan(String thongDiep) {
+        return JOptionPane.showConfirmDialog(this, thongDiep, "Xác nhận", JOptionPane.YES_NO_OPTION)
+                == JOptionPane.YES_OPTION;
+    }
+
+    private void chonNgay(LocalDate ngayChon) {
+        boolean duocChon = ngayChon != null && !dangXuLy && boNhap();
+        if (duocChon) ngayDangXem = ngayChon;
+        ngayXem.setNgay(ngayDangXem);
+        if (duocChon) tai(null);
     }
 
     private void tai(String ketQua) {
-        dau = ngayXem.getNgay().with(DayOfWeek.MONDAY);
-        LocalDate tu = dau;
-        chay(() -> bus.layDanhSach(tu, tu.plusDays(6)), m -> {
+        LocalDate tu = BangLichPhanCong.batDau(ngayDangXem, true);
+        LocalDate den = tu.plusDays(6);
+        ds = List.of();
+        chon = null;
+        veBang();
+        dien();
+        chay(() -> bus.layDanhSach(tu, den), m -> {
             ds = m;
-            chon = null;
             veBang();
             dien();
-            if (ketQua != null)
-                bao(ketQua, false);
+            if (ketQua != null) bao(ketQua, false);
         });
     }
 
+    private void locBang() {
+        if (dangXuLy || !boNhap()) return;
+        veBang();
+        dien();
+    }
+
     private void veBang() {
-        xoaThongBao();
         dangDien = true;
-        model.setRowCount(0);
-        hang.clear();
-        for (int i = 2; i < 9; i++)
-            bang.getColumnModel().getColumn(i)
-                    .setHeaderValue(new String[] { "T2", "T3", "T4", "T5", "T6", "T7", "CN" }[i - 2] + " · "
-                            + dau.plusDays(i - 2).format(DateTimeFormatter.ofPattern("dd/MM")));
-        bang.getTableHeader().repaint();
-        for (NhanVien n : nhanVien) {
-            if (!(n.getMaNV() + n.getHoTen()).toLowerCase().contains(tim.getText().trim().toLowerCase()))
-                continue;
-            // Chỉ đưa vào ma trận người có phân công trong tuần/phòng đang xem.
-            boolean coPhanCong = false;
-            for (PhanCong pc : ds)
-                if (pc.getNhanVien().getMaNV().equals(n.getMaNV())
-                        && (locPhong.getSelectedIndex() == 0
-                                || pc.getMaPhongHienThi().equals(locPhong.getSelectedItem()))) {
-                    coPhanCong = true;
-                    break;
-                }
-            if (!coPhanCong)
-                continue;
-            Object[] dong = new Object[9];
-            dong[0] = n.getMaNV() + " · " + n.getHoTen();
-            dong[1] = n.getChucVu();
-            for (int i = 0; i < 7; i++) {
-                List<PhanCong> lich = new ArrayList<>();
-                for (PhanCong pc : ds)
-                    if (pc.getNhanVien().getMaNV().equals(n.getMaNV()) && pc.getNgayLam().equals(dau.plusDays(i))
-                            && (locPhong.getSelectedIndex() == 0
-                                    || pc.getMaPhongHienThi().equals(locPhong.getSelectedItem())))
-                        lich.add(pc);
-                lich.sort(Comparator.comparing(PhanCong::getGioBatDau));
-                dong[i + 2] = lich;
-            }
-            hang.add(n);
-            model.addRow(dong);
-        }
+        String tu = tim.getText().trim().toLowerCase(Locale.ROOT);
+        LocalDate batDau = BangLichPhanCong.batDau(ngayDangXem, true);
+        LocalDate ketThuc = batDau.plusDays(6);
+        int chiSoPhong = locPhong.getSelectedIndex();
+        List<PhanCong> hienThi = ds.stream()
+                .filter(pc -> BangLichPhanCong.trongKhoang(pc, batDau, ketThuc))
+                .filter(pc -> pc.getNhanVien().getChucVu() != ChucVu.NHAN_VIEN_QUAN_LY)
+                .filter(pc -> (pc.getNhanVien().getMaNV() + " " + pc.getNhanVien().getHoTen())
+                        .toLowerCase(Locale.ROOT).contains(tu))
+                .filter(pc -> chiSoPhong == 0 || (chiSoPhong == 1 ? pc.getPhong() == null
+                        : pc.getMaPhongHienThi().equals(locPhong.getSelectedItem())))
+                .toList();
+        lich.ve(ngayDangXem, hienThi);
+        if (chon != null && !hienThi.contains(chon)) chon = null;
+        lich.chon(chon);
+        trong.setText("Không có phân công phù hợp trong tuần đang xem.");
+        trong.setVisible(hienThi.isEmpty());
         dangDien = false;
     }
 
     private void dien() {
+        dangDien = true;
         ma.setText(chon == null ? "" : chon.getMaPC());
         ngay.setNgay(chon == null ? ThoiGian.homNay().plusDays(1) : chon.getNgayLam());
         ca.setSelectedItem(chon == null ? CaLam.SANG : chon.getCaLam());
-        tuGio.setText((chon == null ? CaLam.SANG.getGioSomNhat() : chon.getGioBatDau()).toString());
-        denGio.setText((chon == null ? CaLam.SANG.getGioMuonNhat() : chon.getGioKetThuc()).toString());
+        tuGio.setText((chon == null ? CaLam.SANG.getGioSomNhat() : chon.getGioBatDau()).format(GIO));
+        denGio.setText((chon == null ? CaLam.SANG.getGioMuonNhat() : chon.getGioKetThuc()).format(GIO));
         ghiChu.setText(chon == null ? "" : chu(chon.getNoiDungCongViec()));
-        pk.setSelectedIndex(pk.getItemCount() > 0 ? 0 : -1);
+        nv.setSelectedItem(null);
+        pk.setSelectedItem(null);
         if (chon != null) {
+            NhanVien nguoi = chon.getNhanVien();
+            // Ca cũ của người đã nghỉ vẫn giữ thông tin nhân viên và phòng ban đầu.
+            nv.getModel().setSelectedItem(nguoi);
+            pk.getModel().setSelectedItem(chon.getPhong());
             for (int i = 0; i < nv.getItemCount(); i++)
-                if (nv.getItemAt(i).getMaNV().equals(chon.getNhanVien().getMaNV()))
-                    nv.setSelectedIndex(i);
+                if (nv.getItemAt(i).getMaNV().equals(nguoi.getMaNV())) nv.setSelectedIndex(i);
             for (int i = 0; i < pk.getItemCount(); i++)
-                if (pk.getItemAt(i) != null && chon.getPhong() != null && pk.getItemAt(i).getMaPhong().equals(chon.getPhong().getMaPhong()))
-                    pk.setSelectedIndex(i);
+                if (pk.getItemAt(i) != null && chon.getPhong() != null
+                        && pk.getItemAt(i).getMaPhong().equals(chon.getMaPhongHienThi())) pk.setSelectedIndex(i);
         }
+        dangDien = false;
         khoa(false);
-        capNhatPhong();
-        boolean duoc = chon != null
-                && LocalDateTime.of(chon.getNgayLam(), chon.getGioBatDau()).isAfter(ThoiGian.bayGio());
-        sua.setEnabled(duoc);
-        huy.setEnabled(duoc);
         ghiNhan();
     }
 
+    private boolean dangDienRa() {
+        return chon != null && !chon.getNgayLam().atTime(chon.getGioBatDau()).isAfter(ThoiGian.bayGio());
+    }
+
+    private boolean duocSua() {
+        return chon != null && chon.getNhanVien().getChucVu() != ChucVu.NHAN_VIEN_QUAN_LY
+                && chon.getNgayLam().atTime(chon.getGioKetThuc()).isAfter(ThoiGian.bayGio());
+    }
+
     @Override
-    protected void khoa(boolean sua) {
-        super.khoa(sua);
+    protected void khoa(boolean suaForm) {
+        super.khoa(suaForm);
+        ma.setEditable(false);
+        ngay.setEditable(suaForm && !dangDienRa());
+        ca.setEnabled(suaForm && !dangDienRa());
+        tuGio.setEditable(suaForm && !dangDienRa());
+        sua.setEnabled(!suaForm && duocSua());
+        huy.setEnabled(!suaForm && chon != null && !dangDienRa());
         capNhatPhong();
     }
 
     private void capNhatPhong() {
         NhanVien n = (NhanVien) nv.getSelectedItem();
         boolean leTan = n != null && n.getChucVu() == ChucVu.LE_TAN;
-        if (leTan) pk.setSelectedItem(null);
-        pk.setEnabled(dangSua && !leTan);
+        if (leTan && dangSua && !dangDien) pk.setSelectedItem(null);
+        pk.setEnabled(dangSua && n != null && !leTan);
     }
 
     private void luu() {
@@ -315,15 +288,31 @@ public class PhanCongGUI extends ManHinhGUI {
             pc.setPhong((PhongKham) pk.getSelectedItem());
             pc.setNgayLam(ngay.getNgay());
             pc.setCaLam((CaLam) ca.getSelectedItem());
-            pc.setGioBatDau(LocalTime.parse(tuGio.getText()));
-            pc.setGioKetThuc(LocalTime.parse(denGio.getText()));
+            pc.setGioBatDau(gioNhap(tuGio, chon == null ? null : chon.getGioBatDau()));
+            pc.setGioKetThuc(gioNhap(denGio, chon == null ? null : chon.getGioKetThuc()));
             pc.setNoiDungCongViec(ghiChu.getText().trim());
+            if (chon != null && (pc.getNhanVien() == null
+                    || !pc.getNhanVien().getMaNV().equals(chon.getNhanVien().getMaNV())
+                    || !pc.getMaPhongHienThi().equals(chon.getMaPhongHienThi())
+                    || !java.util.Objects.equals(pc.getNgayLam(), chon.getNgayLam())
+                    || pc.getCaLam() != chon.getCaLam()
+                    || !pc.getGioBatDau().equals(chon.getGioBatDau())
+                    || !pc.getGioKetThuc().equals(chon.getGioKetThuc()))
+                    && !xacNhan("Lưu thay đổi về nhân viên, phòng hoặc thời gian của phân công?")) return;
             chay(() -> bus.luu(pc), ma -> {
-                dangSua = false;
+                khoa(false);
+                ngayDangXem = pc.getNgayLam();
+                ngayXem.setNgay(ngayDangXem);
                 tai("Đã lưu phân công " + ma);
             });
         } catch (java.time.format.DateTimeParseException e) {
             bao("Giờ nhập theo HH:mm.", true);
         }
+    }
+
+    private LocalTime gioNhap(JTextField o, LocalTime cu) {
+        String gio = o.getText().trim();
+        // HH:mm để trình bày; giữ chính xác giá trị đã lưu nếu người dùng chỉ sửa ghi chú.
+        return cu != null && gio.equals(cu.format(GIO)) ? cu : LocalTime.parse(gio, GIO);
     }
 }

@@ -4,7 +4,7 @@ import java.time.LocalTime;
 
 public enum CaLam {
     SANG("Ca sáng", LocalTime.of(8, 0), LocalTime.NOON),
-    CHIEU("Ca chiều", LocalTime.of(17, 30), LocalTime.of(23, 0));
+    CHIEU("Ca chiều", LocalTime.of(14, 30), LocalTime.of(23, 59));
 
     private final String tenHienThi;
     private final LocalTime gioSomNhat;

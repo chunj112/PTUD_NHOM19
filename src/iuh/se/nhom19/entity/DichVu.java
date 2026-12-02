@@ -1,8 +1,18 @@
 package iuh.se.nhom19.entity;
 
 import java.math.BigDecimal;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import iuh.se.nhom19.entity.enums.NhomRang;
 
 public class DichVu {
+    public enum PhamVi {
+        KHONG("Không yêu cầu"), RANG("Chọn răng FDI"), HAM("Chọn phạm vi hàm"), HAM_TUY_CHON("Phạm vi hàm tùy chọn");
+        private final String ten;
+        PhamVi(String ten) { this.ten = ten; }
+        @Override public String toString() { return ten; }
+    }
     private String maDV;
     private String tenDV;
     private String donViTinh;
@@ -10,6 +20,9 @@ public class DichVu {
     private int thoiGianThucHien;
     private String moTa;
     private boolean dangApDung;
+    private PhamVi phamVi = PhamVi.KHONG;
+    private boolean giaTheoNhomRang;
+    private Map<NhomRang,BigDecimal> giaNhom=Map.of();
 
     public DichVu() {
     }
@@ -80,9 +93,38 @@ public class DichVu {
     public void setDangApDung(boolean dangApDung) {
         this.dangApDung = dangApDung;
     }
+    public PhamVi getPhamVi() { return phamVi; }
+    public void setPhamVi(PhamVi phamVi) { this.phamVi = java.util.Objects.requireNonNull(phamVi); }
+    public boolean tinhTheoRang() { return "Răng".equalsIgnoreCase(donViTinh); }
+    public boolean isGiaTheoNhomRang(){return giaTheoNhomRang;}
+    public void setGiaTheoNhomRang(boolean v){giaTheoNhomRang=v;}
+    public Map<NhomRang,BigDecimal> getGiaNhom(){return giaNhom;}
+    public void setGiaNhom(Map<NhomRang,BigDecimal> v){giaNhom=Map.copyOf(v);}
+
+    public Map<Integer,BigDecimal> giaTheoRang(Set<Integer> rang){
+        if(!giaTheoNhomRang)return Map.of();
+        var gia=new TreeMap<Integer,BigDecimal>();
+        for(int n:rang){
+            var nhom=NhomRang.theoFDI(n);
+            var tien=giaNhom.get(nhom);
+            if(tien==null)throw new IllegalArgumentException(nhom+" · Răng "+n+": Chưa có giá cấu hình.");
+            gia.put(n,tien);
+        }
+        return gia;
+    }
 
     @Override
     public String toString() {
         return tenDV;
+    }
+
+    public Map<Integer,BigDecimal> giaRangDaCauHinh(Set<Integer> rang){
+        if(!giaTheoNhomRang)return Map.of();
+        var gia=new TreeMap<Integer,BigDecimal>();
+        for(int n:rang){
+            var tien=giaNhom.get(NhomRang.theoFDI(n));
+            if(tien!=null)gia.put(n,tien);
+        }
+        return gia;
     }
 }

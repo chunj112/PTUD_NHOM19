@@ -19,6 +19,8 @@ public class PhieuKham {
     private LocalDate ngayKham;
     private String tinhTrangLamSan;
     private String chanDoan;
+    private String chanDoanNhapTay;
+    private int phienBanNhap;
     private String ghiChu;
     private List<ChiTietPhieuKham> danhSachDichVu = new ArrayList<>();
     private String maPC;
@@ -156,6 +158,10 @@ public class PhieuKham {
     public void setChanDoan(String chanDoan) {
         this.chanDoan = chanDoan;
     }
+    public String getChanDoanNhapTay() { return chanDoanNhapTay; }
+    public void setChanDoanNhapTay(String chanDoanNhapTay) { this.chanDoanNhapTay = chanDoanNhapTay; }
+    public int getPhienBanNhap() { return phienBanNhap; }
+    public void setPhienBanNhap(int phienBanNhap) { this.phienBanNhap = phienBanNhap; }
 
     public String getGhiChu() {
         return ghiChu;

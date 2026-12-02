@@ -1,314 +1,293 @@
 package iuh.se.nhom19.gui;
+
 import java.awt.*;
-import java.math.BigDecimal;
 import java.util.*;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import iuh.se.nhom19.bus.KeHoachDieuTriBUS;
+import iuh.se.nhom19.bus.*;
+import iuh.se.nhom19.dao.DotDieuTriDAO;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
 import iuh.se.nhom19.utils.*;
-public class PhacDoPanel extends JPanel {
+
+final class PhacDoPanel extends JPanel {
+    private final String maPhieu, nhaSi, tenNhaSi;
+    private final PhieuKham phieu;
+    private final String chanDoanHienTai;
     private final KeHoachDieuTriBUS bus;
-    private final String maPhieu;
-    private final JComboBox<KeHoachDieuTri> danhSach=new JComboBox<>();
-    private final JTextField ten=new JTextField(),mucTieu=new JTextField(),phi=new JTextField(),ghiChu=new JTextField();
-    private final BoChonNgay batDau=new BoChonNgay(),ketThuc=new BoChonNgay();
-    private final JTextField tenDot=new JTextField(),noiDung=new JTextField(),phut=new JTextField("30"),ghiChuDot=new JTextField(),phiDot=new JTextField();
-    private final BoChonNgay tuNgay=new BoChonNgay(),denNgay=new BoChonNgay();
-    private final JComboBox<DichVu> dichVu=new JComboBox<>();
-    private final DefaultTableModel model=new DefaultTableModel(new String[]{
-        "Thứ tự","Đợt điều trị","Dịch vụ dự kiến","Phút","Trạng thái","Phiếu thực hiện","Lịch hẹn"
-    }
-    ,0){
-        public boolean isCellEditable(int r,int c){
-            return false;
-        }
-    }
-    ;
-    private final JTable bang=new JTable(model);
-    private final JLabel bao=new JLabel(" "),thongTin=new JLabel("Chưa chọn kế hoạch"),taiChinh=new JLabel("Chi phí dự kiến chưa phải giá thỏa thuận hay doanh thu");
-    private KeHoachDieuTri chon;
-    private List<DotDieuTri> cacDot=new ArrayList<>();
-    private boolean dirty,dangDien;
-    private final boolean duocSua;
-    private final String maNhaSi;
-    private final List<JComponent> chinhSua=new ArrayList<>();
-    public PhacDoPanel(PhienDangNhap phien,String maPhieu,boolean sua,List<DichVu> ds){
-        bus=new KeHoachDieuTriBUS(phien);
-        this.maPhieu=maPhieu;
-        duocSua=sua;
-        maNhaSi=phien==null?"":phien.getTaiKhoan().getNhanVien().getMaNV();
-        setLayout(new BorderLayout(8,8));
-        JPanel dau=GiaoDienChung.doc();
-        JButton moi=GiaoDienChung.nut("Kế hoạch mới",false),tai=GiaoDienChung.nut("Tải lại kế hoạch",false);
-        danhSach.setRenderer(new DefaultListCellRenderer(){
-            public Component getListCellRendererComponent(JList<?> l,Object v,int i,boolean s,boolean f){
-                return super.getListCellRendererComponent(l,v instanceof KeHoachDieuTri k?k.getTen()+" · "+k.getTrangThai()+" · "+k.getMaNhaSiLap():"Chọn kế hoạch",i,s,f);
+    private final KhamBenhBUS kham;
+    private final TaiChinhKeHoachBUS taiChinh;
+    private final boolean suaDuoc;
+    private final List<DichVu> danhMuc;
+    private final List<TinhTrangRang> rang;
+    private final Consumer<List<KeHoachDieuTri>> khiTai;
+    private final Consumer<DotDieuTriDAO.LienKet> ganDot;
+    private final Consumer<Boolean> danhDau;
+    private DotDieuTriDAO.LienKet dot;
+    private boolean chotDot, dangDien, moTaoNgay;
+    private final JComboBox<KeHoachDieuTri> danhSach = new JComboBox<>();
+    private String maDotDangXem;
+    private final JPanel cacDot=GiaoDienChung.doc(), chan=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,0));
+    private final JLabel bao=GiaoDienChung.chu(" ",12,false), gia=GiaoDienChung.chu(" ",13,true);
+    private TaiChinhKeHoachBUS.ChiTietGoi chiTiet;
+    private record DuLieu(List<KeHoachDieuTri> phacDo,DotDieuTriDAO.LienKet dot,List<ChiTietPhieuKham> dichVu) {}
+
+    PhacDoPanel(PhienDangNhap phien,PhieuKham phieu,String chanDoanHienTai,boolean suaDuoc,List<DichVu> danhMuc,
+            List<TinhTrangRang> rang,DotDieuTriDAO.LienKet dot,boolean chotDot,
+            Consumer<DotDieuTriDAO.LienKet> ganDot,Consumer<Boolean> danhDau,
+            Consumer<List<KeHoachDieuTri>> khiTai,boolean moTaoNgay) {
+        this.phieu=phieu;this.chanDoanHienTai=chanDoanHienTai;
+        this.maPhieu=phieu.getMaPhieuKham();this.suaDuoc=suaDuoc;this.danhMuc=danhMuc;this.dot=dot;this.chotDot=chotDot;
+        this.ganDot=ganDot;this.danhDau=danhDau;
+        this.rang=rang;this.khiTai=khiTai;
+        this.moTaoNgay=moTaoNgay;
+        nhaSi=phien.getTaiKhoan().getNhanVien().getMaNV();
+        tenNhaSi=phien.getTaiKhoan().getNhanVien().getHoTen();
+        bus=new KeHoachDieuTriBUS(phien);kham=new KhamBenhBUS(phien);taiChinh=new TaiChinhKeHoachBUS(phien);
+        setLayout(new BorderLayout(0,8));
+        danhSach.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list,Object value,int i,boolean sel,boolean f) {
+                return super.getListCellRendererComponent(list,value instanceof KeHoachDieuTri k?
+                        k.getTen()+" · "+k.getTrangThai():"Chưa có phác đồ",i,sel,f);
             }
-        }
-        );
-        JButton soDu=GiaoDienChung.nut("Xem số dư phác đồ",false);
-        soDu.addActionListener(e->TacVuGUI.chay(this,bao,()->new iuh.se.nhom19.bus.TaiChinhKeHoachBUS(phien).theoPhieu(maPhieu),rows->{
-            String id=keHoachDangChon();
-            taiChinh.setText(rows.stream().filter(k->k.maKHDT().equals(id)).map(Object::toString).findFirst().orElse("Chọn kế hoạch để xem số dư. Chưa chốt chi phí không đồng nghĩa 0 đ."));
-        }
-        ));
-        GiaoDienChung.them(dau,GiaoDienChung.hang(danhSach,moi,tai,soDu));
-        GiaoDienChung.them(dau,thongTin);
-        GiaoDienChung.them(dau,taiChinh);
-        add(dau,BorderLayout.NORTH);
-        bang.setRowHeight(32);
-        JPanel trai=new JPanel(new BorderLayout(4,4));
-        trai.add(new JScrollPane(bang),BorderLayout.CENTER);
-        trai.add(new JLabel("Mỗi đợt tối đa 1 phiếu thực tế. Vị trí răng dự kiến nhập mô tả, chưa truy vấn theo răng."),BorderLayout.SOUTH);
-        JPanel form=GiaoDienChung.doc();
-        GiaoDienChung.them(form,GiaoDienChung.oNhap("Tên kế hoạch *",ten));
-        GiaoDienChung.them(form,GiaoDienChung.oNhap("Mục tiêu / chẩn đoán liên quan",mucTieu));
-        GiaoDienChung.them(form,GiaoDienChung.hang(GiaoDienChung.oNhap("Bắt đầu",batDau),GiaoDienChung.oNhap("Kết thúc dự kiến",ketThuc)));
-        GiaoDienChung.them(form,GiaoDienChung.hang(GiaoDienChung.oNhap("Chi phí dự kiến (tùy chọn)",phi),GiaoDienChung.oNhap("Ghi chú kế hoạch",ghiChu)));
-        JButton nhap=GiaoDienChung.nut("Lưu nháp",true),bd=GiaoDienChung.nut("Bắt đầu kế hoạch",true),td=GiaoDienChung.nut("Tạm dừng",false),ht=GiaoDienChung.nut("Hoàn tất kế hoạch",false);
-        GiaoDienChung.them(form,GiaoDienChung.hang(nhap,bd));
-        GiaoDienChung.them(form,GiaoDienChung.hang(td,ht));
-        GiaoDienChung.them(form,GiaoDienChung.oNhap("Tên đợt *",tenDot));
-        GiaoDienChung.them(form,GiaoDienChung.oNhap("Nội dung / vị trí răng dự kiến",noiDung));
-        dichVu.addItem(null);
-        ds.forEach(dichVu::addItem);
-        GiaoDienChung.them(form,GiaoDienChung.hang(GiaoDienChung.oNhap("Dịch vụ dự kiến",dichVu),GiaoDienChung.oNhap("Thời lượng phút",phut)));
-        GiaoDienChung.them(form,GiaoDienChung.hang(GiaoDienChung.oNhap("Từ ngày",tuNgay),GiaoDienChung.oNhap("Đến ngày",denNgay)));
-        GiaoDienChung.them(form,GiaoDienChung.hang(GiaoDienChung.oNhap("Chi phí đợt dự kiến",phiDot),GiaoDienChung.oNhap("Ghi chú đợt",ghiChuDot)));
-        JButton them=GiaoDienChung.nut("Thêm đợt",false),capNhat=GiaoDienChung.nut("Sửa đợt",false),bo=GiaoDienChung.nut("Bỏ qua đợt",false),luu=GiaoDienChung.nut("Lưu kế hoạch",true);
-        GiaoDienChung.them(form,GiaoDienChung.hang(them,capNhat,bo));
-        GiaoDienChung.them(form,luu);
-        JSplitPane chia=new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,trai,new JScrollPane(form));
-        chia.setResizeWeight(.55);
-        add(chia,BorderLayout.CENTER);
-        add(bao,BorderLayout.SOUTH);
-        danhSach.addActionListener(e->{
-            if(dangDien)return;
-            if(dirty&&JOptionPane.showConfirmDialog(this,"Bỏ nội dung kế hoạch chưa lưu?","Xác nhận",JOptionPane.YES_NO_OPTION)!=0){
-                dangDien=true;
-                danhSach.setSelectedItem(chon);
-                dangDien=false;
-                return;
-            }
-            chon=(KeHoachDieuTri)danhSach.getSelectedItem();
-            dien();
-        }
-        );
-        moi.addActionListener(e->{
-            if(dirty&&JOptionPane.showConfirmDialog(this,"Bỏ nội dung chưa lưu?","Xác nhận",JOptionPane.YES_NO_OPTION)!=0)return;
-            chon=null;
-            dien();
-        }
-        );
-        tai.addActionListener(e->{
-            if(!dirty||JOptionPane.showConfirmDialog(this,"Bỏ nội dung chưa lưu và tải lại?","Xác nhận",JOptionPane.YES_NO_OPTION)==0)tai();
-        }
-        );
-        them.addActionListener(e->dot(true,false));
-        capNhat.addActionListener(e->dot(false,false));
-        bo.addActionListener(e->dot(false,true));
-        nhap.addActionListener(e->luu(TrangThaiKeHoach.NHAP));
-        bd.addActionListener(e->luu(TrangThaiKeHoach.DANG_THUC_HIEN));
-        td.addActionListener(e->luu(TrangThaiKeHoach.TAM_DUNG));
-        ht.addActionListener(e->luu(TrangThaiKeHoach.HOAN_THANH));
-        luu.addActionListener(e->luu(chon==null?TrangThaiKeHoach.NHAP:chon.getTrangThai()));
-        bang.getSelectionModel().addListSelectionListener(e->{
-            int i=bang.getSelectedRow();
-            if(e.getValueIsAdjusting()||i<0||i>=cacDot.size())return;
-            var d=cacDot.get(i);
-            dangDien=true;
-            tenDot.setText(d.getTen());
-            noiDung.setText(d.getNoiDung());
-            phut.setText(""+d.getThoiLuong());
-            tuNgay.setNgay(d.getTuNgay());
-            denNgay.setNgay(d.getDenNgay());
-            phiDot.setText(d.getChiPhiDuKien()==null?"":d.getChiPhiDuKien().toPlainString());
-            ghiChuDot.setText(d.getGhiChu());
-            dichVu.setSelectedItem(null);
-            for(int j=1;
-            j<dichVu.getItemCount();
-            j++)if(dichVu.getItemAt(j).getMaDV().equals(d.getMaDV()))dichVu.setSelectedIndex(j);
-            dangDien=false;
-        }
-        );
-        javax.swing.event.DocumentListener listener=new javax.swing.event.DocumentListener(){
-            public void insertUpdate(javax.swing.event.DocumentEvent e){
-                thay();
-            }
-            public void removeUpdate(javax.swing.event.DocumentEvent e){
-                thay();
-            }
-            public void changedUpdate(javax.swing.event.DocumentEvent e){
-                thay();
-            }
-        }
-        ;
-        for(var o:List.of(ten,mucTieu,phi,ghiChu,batDau,ketThuc,tenDot,noiDung,phut,tuNgay,denNgay,phiDot,ghiChuDot))o.getDocument().addDocumentListener(listener);
-        dichVu.addActionListener(e->thay());
-        for(var b:List.of(moi,nhap,bd,td,ht,them,capNhat,bo,luu))b.setEnabled(sua);
-        chinhSua.addAll(List.of(ten,mucTieu,phi,ghiChu,batDau,ketThuc,tenDot,noiDung,phut,tuNgay,denNgay,phiDot,ghiChuDot,dichVu,nhap,bd,td,ht,them,capNhat,bo,luu));
-        JButton len=GiaoDienChung.nut("Đợt lên",false),xuong=GiaoDienChung.nut("Đợt xuống",false);
-        GiaoDienChung.them(form,GiaoDienChung.hang(len,xuong));
-        chinhSua.add(len);
-        chinhSua.add(xuong);
-        len.addActionListener(e->doiThuTu(-1));
-        xuong.addActionListener(e->doiThuTu(1));
-        capNhatQuyen();
-        SwingUtilities.invokeLater(this::tai);
+        });
+        add(PhongCachLichHen.oNhap("Phác đồ của bệnh nhân",danhSach),BorderLayout.NORTH);
+        var cuon=new JScrollPane(cacDot);cuon.setBorder(null);
+        cuon.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        cuon.getVerticalScrollBar().setUnitIncrement(20);
+        add(cuon,BorderLayout.CENTER);
+        var phanChan=new JPanel(new BorderLayout());
+        phanChan.add(bao,BorderLayout.NORTH);phanChan.add(chan,BorderLayout.CENTER);
+        add(phanChan,BorderLayout.SOUTH);
+        danhSach.addActionListener(e->{if(!dangDien) taiChiTiet();});
+        SwingUtilities.invokeLater(()->tai(dot==null?null:dot.maKHDT()));
     }
-    private void capNhatQuyen(){
-        boolean cho=duocSua&&(chon==null||maNhaSi.equals(chon.getMaNhaSiLap())&&chon.getTrangThai()!=TrangThaiKeHoach.HOAN_THANH&&chon.getTrangThai()!=TrangThaiKeHoach.DA_HUY);
-        for(var o:chinhSua){
-            if(o instanceof JTextField t)t.setEditable(cho);
-            else o.setEnabled(cho);
-        }
-    }
-    private void doiThuTu(int delta){
-        int a=bang.getSelectedRow(),b=a+delta;
-        if(a<0||b<0||b>=cacDot.size())return;
-        if(cacDot.get(a).getMaDot()!=null||cacDot.get(b).getMaDot()!=null){
-            bao.setText("Chỉ sắp xếp các đợt mới chưa lưu; thứ tự đợt đã lưu được giữ để bảo toàn lịch sử.");
-            return;
-        }
-        int tt=cacDot.get(a).getThuTu();
-        cacDot.get(a).setThuTu(cacDot.get(b).getThuTu());
-        cacDot.get(b).setThuTu(tt);
-        Collections.swap(cacDot,a,b);
-        dirty=true;
-        bang();
-        bang.setRowSelectionInterval(b,b);
-    }
-    private void thay(){
-        if(!dangDien)dirty=true;
-    }
-    private void tai(){
-        TacVuGUI.chay(this,bao,()->bus.lay(maPhieu),ds->{
+
+    private void tai(String id) {
+        TacVuGUI.chay(this,bao,()->new DuLieu(bus.lay(maPhieu),kham.dotCuaLuot(maPhieu),
+                kham.layPhieu(maPhieu).getDanhSachDichVu()),duLieu->{
+            var ds=duLieu.phacDo();
+            phieu.setDanhSachDichVu(duLieu.dichVu());
+            if(!Objects.equals(dot,duLieu.dot())){
+                dot=duLieu.dot();chotDot=false;ganDot.accept(dot);
+            }
+            String maChon=id==null&&dot!=null?dot.maKHDT():id;
+            khiTai.accept(ds);
             dangDien=true;
             danhSach.removeAllItems();
-            danhSach.addItem(null);
-            ds.forEach(danhSach::addItem);
-            chon=null;
+            for(var k:ds){danhSach.addItem(k);if(k.getMaKHDT().equals(maChon)) danhSach.setSelectedItem(k);}
             dangDien=false;
-            dien();
-            bao.setText(ds.isEmpty()?"Chưa có kế hoạch điều trị.":"Đã tải kế hoạch.");
-        }
-        );
-    }
-    private void dien(){
-        dangDien=true;
-        ten.setText(chon==null?"":chon.getTen());
-        mucTieu.setText(chon==null?"":chon.getMucTieu());
-        batDau.setNgay(chon==null?ThoiGian.homNay():chon.getBatDau());
-        ketThuc.setNgay(chon==null?null:chon.getKetThuc());
-        phi.setText(chon==null||chon.getChiPhiDuKien()==null?"":chon.getChiPhiDuKien().toPlainString());
-        ghiChu.setText(chon==null?"":chon.getGhiChu());
-        cacDot=chon==null?new ArrayList<>():chon.getCacDot().stream().map(DotDieuTri::new).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
-        bang();
-        thongTin.setText(chon==null?"Kế hoạch mới · Chưa có lịch/phiếu/hóa đơn":"Nha sĩ: "+chon.getMaNhaSiLap()+" · "+chon.getTrangThai()+" · Hoàn thành "+cacDot.stream().filter(d->d.getTrangThai()==TrangThaiDot.HOAN_THANH).count()+"/"+cacDot.size()+" đợt (không phải tỷ lệ hồi phục)");
-        tenDot.setText("");
-        noiDung.setText("");
-        ghiChuDot.setText("");
-        phiDot.setText("");
-        phut.setText("30");
-        tuNgay.setNgay(null);
-        denNgay.setNgay(null);
-        dangDien=false;
-        dirty=false;
-        capNhatQuyen();
-    }
-    private void bang(){
-        model.setRowCount(0);
-        for(var d:cacDot)model.addRow(new Object[]{
-            d.getThuTu(),d.getTen(),d.getMaDV(),d.getThoiLuong(),d.getTrangThai(),d.getMaPhieuKhamThucHien(),d.getLichHenHienThi()
-        }
-        );
-    }
-    private BigDecimal tien(JTextField o){
-        return o.getText().isBlank()?null:new BigDecimal(o.getText().trim());
-    }
-    private void dot(boolean them,boolean bo){
-        if(!duocSua)return;
-        try{
-            int i=bang.getSelectedRow();
-            if(!them&&(i<0||i>=cacDot.size()))return;
-            DotDieuTri d=them?new DotDieuTri():cacDot.get(i);
-            if(d.getTrangThai()!=TrangThaiDot.CHUA_LEN_LICH)throw new IllegalArgumentException("Đợt đã lên lịch/thực hiện chỉ được xem.");
-            if(bo){
-                if(ghiChuDot.getText().isBlank())throw new IllegalArgumentException("Nhập lý do bỏ qua trong ghi chú đợt.");
-                d.setTrangThai(TrangThaiDot.BO_QUA);
-                d.setGhiChu("Bỏ qua: "+ghiChuDot.getText());
+            taiChiTiet();
+            if (moTaoNgay) {
+                moTaoNgay=false;
+                if (ds.isEmpty()) taoPhacDo(null);
             }
-            else{
-                d.setTen(tenDot.getText().trim());
-                d.setNoiDung(noiDung.getText());
-                d.setThoiLuong(Integer.parseInt(phut.getText()));
-                d.setTuNgay(tuNgay.getNgay());
-                d.setDenNgay(denNgay.getNgay());
-                d.setChiPhiDuKien(tien(phiDot));
-                d.setGhiChu(ghiChuDot.getText());
-                var dv=(DichVu)dichVu.getSelectedItem();
-                d.setMaDV(dv==null?null:dv.getMaDV());
-                if(them){
-                    d.setThuTu(cacDot.stream().mapToInt(DotDieuTri::getThuTu).max().orElse(0)+1);
-                    cacDot.add(d);
+        });
+    }
+
+    private void taiChiTiet() {
+        chiTiet=null;
+        dien();
+        var k=(KeHoachDieuTri)danhSach.getSelectedItem();
+        if(k!=null) TacVuGUI.chay(this,bao,()->taiChinh.chiTietTheoPhieu(maPhieu,k.getMaKHDT()),c->{chiTiet=c;dien();});
+    }
+
+    private void dien() {
+        cacDot.removeAll();chan.removeAll();
+        var k=(KeHoachDieuTri)danhSach.getSelectedItem();
+        if(k==null) {
+            GiaoDienChung.them(cacDot,GiaoDienChung.chu("Bệnh nhân chưa có phác đồ.",17,true));
+            if(suaDuoc) chan.add(nut("Tạo phác đồ",true,()->taoPhacDo(null)));
+        } else {
+            boolean tacGia=nhaSi.equals(k.getMaNhaSiLap());
+            boolean dang=k.getTrangThai()==TrangThaiKeHoach.DANG_THUC_HIEN;
+            boolean nhap=k.getTrangThai()==TrangThaiKeHoach.NHAP;
+            long xong=k.getCacDot().stream().filter(x->x.getTrangThai()==TrangThaiDot.HOAN_THANH).count();
+            GiaoDienChung.them(cacDot,GiaoDienChung.chu(k.getTen()+" · "+xong+"/"+k.getCacDot().size()+" đợt hoàn thành",17,true));
+            GiaoDienChung.them(cacDot,GiaoDienChung.nhanTrangThai(k.getTrangThai()));
+            k.getCacDot().stream().findFirst().flatMap(d->d.getBaoGia().stream().findFirst())
+                    .ifPresent(r->GiaoDienChung.them(cacDot,nhan("Dịch vụ chính · "+r.ten())));
+            if(k.getMucTieu()!=null&&!k.getMucTieu().isBlank())GiaoDienChung.them(cacDot,nhan(k.getMucTieu()));
+            if(k.getChanDoanLienQuan()!=null&&!k.getChanDoanLienQuan().isBlank())
+                GiaoDienChung.them(cacDot,nhan("Chẩn đoán · "+k.getChanDoanLienQuan()));
+            var ngay=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            GiaoDienChung.them(cacDot,nhan("Dự kiến bắt đầu "+k.getBatDau().format(ngay)+" · Kết thúc "
+                    +(k.getKetThuc()==null?"Chưa xác định":k.getKetThuc().format(ngay))));
+            if(k.getLucChotGia()==null)GiaoDienChung.them(cacDot,nhan("Dự toán · "+tien(k.getChiPhiDuKien())));
+            if(chiTiet!=null) {
+                var so=chiTiet.tong();
+                gia.setText(html("Giá đã xác nhận: "+tien(so.giaThoaThuan())+" · Đã thu: "+tien(so.daThu())
+                        +"\nSố dư: "+tien(so.conLai())+" · Đến hạn: "+tien(chiTiet.denHan())));
+                GiaoDienChung.them(cacDot,gia);
+            }
+            if (k.getTrangThai()==TrangThaiKeHoach.CHO_XAC_NHAN_CHI_PHI)
+                GiaoDienChung.them(cacDot,nhan(k.isChoDuyetNgoaiLe()?"Chờ Quản lý duyệt giá ngoại lệ."
+                        :"Chờ Lễ tân xác nhận chi phí với bệnh nhân."));
+            var dangXem=themTienDo(k);
+            if(suaDuoc) {
+                JButton khac=PhongCachLichHen.nut("⋯ Thao tác khác",false);
+                JPopupMenu menu=new JPopupMenu();
+                themMuc(menu,"Tạo phác đồ khác",()->taoPhacDo(null));
+                if(tacGia&&dang&&k.isTinhTheoDonVi()&&k.getCacDot().stream().noneMatch(DotDieuTri::isChoXacNhanPhatSinh))
+                    themMuc(menu,"Bổ sung răng hoặc dịch vụ",()->moBaoGia(k,true));
+                if (tacGia&&(nhap||k.getTrangThai()==TrangThaiKeHoach.CHO_XAC_NHAN_CHI_PHI))
+                    themMuc(menu,"Hủy phác đồ",()->doiTrangThai(k,TrangThaiKeHoach.DA_HUY));
+                if (tacGia&&dang&&(dot==null||!dot.maKHDT().equals(k.getMaKHDT())))
+                    themMuc(menu,"Tạm dừng phác đồ",()->doiTrangThai(k,TrangThaiKeHoach.TAM_DUNG));
+                if (tacGia&&k.getTrangThai()==TrangThaiKeHoach.TAM_DUNG)
+                    themMuc(menu,"Tiếp tục điều trị",()->doiTrangThai(k,TrangThaiKeHoach.DANG_THUC_HIEN));
+                khac.addActionListener(e->menu.show(khac,0,khac.getHeight()));
+                chan.add(khac);
+            }
+            if(suaDuoc && nhap && tacGia) {
+                chan.add(nut("Mở bản nháp",true,()->taoPhacDo(k)));
+            } else if (suaDuoc && dang && dot==null && dangXem!=null&&!dangXem.isChoXacNhanPhatSinh()
+                    && dangXem.getTrangThai()!=TrangThaiDot.HOAN_THANH&&dangXem.getTrangThai()!=TrangThaiDot.BO_QUA) {
+                if(dangXem.getCacBuoi().isEmpty())chan.add(nut("Bắt đầu đợt trong lượt này",true,()->gan(k,dangXem,null)));
+                else {
+                    var conTrong=dangXem.getCacBuoi().stream().filter(b->b.maPhieuKham()==null
+                            &&(b.maLH()==null||"DA_HUY".equals(b.trangThaiLich()))).toList();
+                    if(!conTrong.isEmpty()){
+                        var chon=new JComboBox<>(conTrong.toArray(BuoiDieuTri[]::new));
+                        chon.setRenderer(new DefaultListCellRenderer(){
+                            @Override public Component getListCellRendererComponent(JList<?> l,Object v,int i,boolean s,boolean f){
+                                return super.getListCellRendererComponent(l,v instanceof BuoiDieuTri b?b.ten():v,i,s,f);
+                            }
+                        });
+                        chan.add(chon);
+                        chan.add(nut("Gắn buổi với lượt khám",true,()->gan(k,dangXem,(BuoiDieuTri)chon.getSelectedItem())));
+                    }
                 }
+            } else if(suaDuoc && dot!=null && dot.maKHDT().equals(k.getMaKHDT()) && dang
+                    && dangXem!=null&&dot.maDot().equals(dangXem.getMaDot())
+                    && "DANG_THUC_HIEN".equals(dot.trangThaiDot())) {
+                boolean conBuoi=dangXem.getCacBuoi().stream().anyMatch(b->!maPhieu.equals(b.maPhieuKham())
+                        &&!"DA_KHAM".equals(b.trangThaiKham()));
+                var chot=nut(chotDot?"Bỏ đánh dấu hoàn thành đợt":"Đánh dấu hoàn thành đợt",!chotDot,()->{
+                    chotDot=!chotDot;danhDau.accept(chotDot);dien();
+                });
+                chot.setEnabled(!conBuoi||chotDot);
+                if(conBuoi)GiaoDienChung.them(cacDot,nhan("Còn buổi chưa hoàn thành. Có thể hoàn tất riêng lượt khám này."));
+                chan.add(chot);
+            } else if(dang && tacGia && !k.getCacDot().isEmpty() && k.getCacDot().stream().allMatch(
+                    d->d.getTrangThai()==TrangThaiDot.HOAN_THANH||d.getTrangThai()==TrangThaiDot.BO_QUA)) {
+                chan.add(nut("Hoàn thành phác đồ",true,()->{
+                    if (JOptionPane.showConfirmDialog(this,"Hoàn thành phác đồ về chuyên môn?","Xác nhận",
+                            JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
+                    TacVuGUI.chay(this,bao,()->{bus.hoanThanh(maPhieu,k.getMaKHDT());return k.getMaKHDT();},this::tai);
+                }));
             }
-            dirty=true;
-            bang();
-            bao.setText("Đợt đã cập nhật trên form; bấm Lưu kế hoạch.");
         }
-        catch(Exception e){
-            bao.setText(e.getMessage());
-        }
+        revalidate();repaint();
     }
-    private void luu(TrangThaiKeHoach tt){
-        if(!duocSua)return;
-        try{
-            var k=new KeHoachDieuTri();
-            if(chon!=null){
-                k.setMaKHDT(chon.getMaKHDT());
-                k.setCapNhat(chon.getCapNhat());
+
+    private void gan(KeHoachDieuTri k,DotDieuTri d,BuoiDieuTri b){
+        TacVuGUI.chay(this,bao,()->kham.ganDot(maPhieu,d.getMaDot(),b==null?null:b.maBuoi()),moi->{
+            dot=moi;chotDot=false;ganDot.accept(moi);tai(k.getMaKHDT());
+        });
+    }
+
+    private DotDieuTri themTienDo(KeHoachDieuTri k) {
+        var ds=k.getCacDot();
+        if (ds.isEmpty()) {
+            GiaoDienChung.them(cacDot,nhan("Chưa có đợt điều trị."));
+            return null;
+        }
+        var xem=ds.stream().filter(d->d.getMaDot().equals(maDotDangXem)).findFirst()
+                .orElseGet(()->ds.stream().filter(d->dot!=null&&d.getMaDot().equals(dot.maDot())).findFirst().orElse(ds.getFirst()));
+        maDotDangXem=xem.getMaDot();
+        var cotTrai=GiaoDienChung.doc();
+        for (var d:ds) {
+            var nut=new JToggleButton(d.getTen()+" · "+(d.isChoXacNhanPhatSinh()?"Chờ xác nhận":d.getTrangThai()),d==xem);
+            nut.setHorizontalAlignment(SwingConstants.LEFT);
+            nut.setMaximumSize(new Dimension(Integer.MAX_VALUE,36));
+            nut.addActionListener(e->{maDotDangXem=d.getMaDot();dien();});
+            GiaoDienChung.them(cotTrai,nut);
+            var so=chiTiet==null?null:chiTiet.cacDot().stream().filter(x->x.maDot().equals(d.getMaDot())).findFirst().orElse(null);
+            GiaoDienChung.them(cotTrai,nhan((d.getLichHenHienThi()==null||d.getLichHenHienThi().isBlank()?"Chưa có lịch":"Có lịch hẹn")
+                    +" · "+(so==null?"Chưa xác định":so.trangThai())));
+        }
+        var haiCot=new JPanel(new GridLayout(1,2,12,0));
+        haiCot.setOpaque(false);haiCot.add(cotTrai);haiCot.add(theDot(xem));
+        GiaoDienChung.them(cacDot,haiCot);
+        return xem;
+    }
+
+    private JPanel theDot(DotDieuTri d) {
+        var b=PhongCachLichHen.card();
+        JPanel noi=GiaoDienChung.doc();
+        GiaoDienChung.them(noi,GiaoDienChung.chu(d.getTen(),15,true));
+        GiaoDienChung.them(noi,GiaoDienChung.nhanTrangThai(d.isChoXacNhanPhatSinh()?"Chờ xác nhận":d.getTrangThai()));
+        GiaoDienChung.them(noi,nhan(d.getNoiDung()));
+        var dv=d.getDichVuDuKien().stream().map(ma->danhMuc.stream().filter(x->x.getMaDV().equals(ma))
+                .map(DichVu::getTenDV).findFirst().orElse(ma)).toList();
+        GiaoDienChung.them(noi,nhan("Dịch vụ dự kiến: "+String.join(", ",dv)+" · "+d.getThoiLuong()+" phút/buổi · "+d.getSoBuoiDuKien()+" buổi"));
+        if(d.getBaoGia().isEmpty())
+            GiaoDienChung.them(noi,nhan("Răng / phạm vi: "+Objects.toString(d.getPhamViDieuTri(),"—")
+                    +"\nKhoảng ngày: "+Objects.toString(d.getTuNgay(),"—")+" đến "+Objects.toString(d.getDenNgay(),"—")));
+        else for(var row:d.getBaoGia())GiaoDienChung.them(noi,nhan(row.ten()+" · "
+                +Objects.toString(row.hienThiPhamVi(),row.soLuong()+" "+row.donVi())+" · "+tien(row.thanhTien())));
+        GiaoDienChung.them(noi,nhan("Lịch: "+Objects.toString(d.getLichHenHienThi(),"—")
+                +"\nPhiếu: "+(d.getCacPhieu().isEmpty()?Objects.toString(d.getMaPhieuKhamThucHien(),"—"):String.join(", ",d.getCacPhieu()))));
+        if(!d.getCacBuoi().isEmpty()){
+            long xong=d.getCacBuoi().stream().filter(buoi->"DA_KHAM".equals(buoi.trangThaiKham())).count();
+            GiaoDienChung.them(noi,GiaoDienChung.chu(xong+"/"+d.getCacBuoi().size()+" buổi hoàn thành",14,true));
+            for(var buoi:d.getCacBuoi()){
+                GiaoDienChung.them(noi,GiaoDienChung.chu(buoi.thuTu()+". "+buoi.ten(),13,true));
+                GiaoDienChung.them(noi,nhan(buoi.thoiLuong()+" phút · "+buoi.tenTrangThaiKham()+" · "+buoi.tenTrangThaiLich()
+                        +(buoi.ngayHen()==null?"":" · "+buoi.ngayHen()+" "+buoi.gioHen())
+                        +(buoi.ngayHen()!=null||buoi.tuNgay()==null?"":" · Dự kiến "+buoi.tuNgay()
+                            +(buoi.denNgay()==null?"":" đến "+buoi.denNgay()))
+                        +(buoi.maPhieuKham()==null?"":"\nPhiếu "+buoi.maPhieuKham())
+                        +(buoi.noiDung()==null||buoi.noiDung().isBlank()?"":"\n"+buoi.noiDung())
+                        +(buoi.ghiChu()==null||buoi.ghiChu().isBlank()?"":"\n"+buoi.ghiChu())));
             }
-            k.setTen(ten.getText().trim());
-            k.setMucTieu(mucTieu.getText());
-            k.setBatDau(batDau.getNgay());
-            k.setKetThuc(ketThuc.getNgay());
-            k.setChiPhiDuKien(tien(phi));
-            k.setGhiChu(ghiChu.getText());
-            k.setTrangThai(tt);
-            k.setCacDot(new ArrayList<>(cacDot));
-            TacVuGUI.chay(this,bao,()->bus.luu(maPhieu,k),out->{
-                chon=out;
-                dangDien=true;
-                for(int i=danhSach.getItemCount()-1;
-                i>=0;
-                i--){
-                    var cu=danhSach.getItemAt(i);
-                    if(cu!=null&&cu.getMaKHDT().equals(out.getMaKHDT()))danhSach.removeItemAt(i);
-                }
-                danhSach.addItem(out);
-                danhSach.setSelectedItem(out);
-                dangDien=false;
-                dien();
-                bao.setText("Đã lưu kế hoạch.");
-            }
-            );
         }
-        catch(Exception e){
-            bao.setText(e.getMessage());
-        }
+        if(chiTiet!=null) chiTiet.cacDot().stream().filter(p->p.maDot().equals(d.getMaDot())).findFirst().ifPresent(
+                p->GiaoDienChung.them(noi,nhan(tien(p.soTien())+" · "+p.trangThai())));
+        boolean dangChon=dot!=null&&dot.maDot().equals(d.getMaDot());
+        if(dangChon) GiaoDienChung.them(noi,nhan(chotDot?"Lượt này sẽ chốt đợt khi hoàn tất":"Đợt của lượt đang xem"));
+        if (d.getGhiChu()!=null&&!d.getGhiChu().isBlank()) GiaoDienChung.them(noi,nhan("Ghi chú: "+d.getGhiChu()));
+        b.add(noi);return b;
     }
-    public boolean coThayDoi(){
-        return dirty||Boolean.TRUE.equals(getClientProperty("dangGhi"));
+
+    void taoPhacDo(KeHoachDieuTri cu) {
+        moBaoGia(cu,false);
     }
-    public DotDieuTri dotDangChon(){
-        int i=bang.getSelectedRow();
-        return i<0?null:cacDot.get(i);
+
+    private void moBaoGia(KeHoachDieuTri cu,boolean phatSinh) {
+        TacVuGUI.chay(this,bao,kham::layDichVuDangApDung,ds->{
+            var p=new BaoGiaPhacDoPanel(cu,ds,rang,tenNhaSi,phatSinh,phieu.getBenhNhan().getHoTen(),
+                    maPhieu,phieu.getNgayKham(),chanDoanHienTai);
+            Window owner=SwingUtilities.getWindowAncestor(this);
+            var d=p.hopThoai(owner,phatSinh?"Bổ sung phạm vi điều trị":cu==null?"Tạo phác đồ":"Sửa bản nháp phác đồ");
+            p.khiLuu(gui->{
+                try {
+                    var input=p.docForm();
+                    TacVuGUI.chay(p,p.thongBao(),()->bus.luuBaoGia(maPhieu,input,gui,phatSinh),moi->{
+                        d.dispose();tai(moi.getMaKHDT());
+                    });
+                } catch(IllegalArgumentException loi) {p.thongBao().setText(loi.getMessage());}
+            },()->{if(p.coTheDong())d.dispose();});
+            d.setVisible(true);
+        });
     }
-    public String keHoachDangChon(){
-        return chon==null?null:chon.getMaKHDT();
+
+    private void doiTrangThai(KeHoachDieuTri k,TrangThaiKeHoach moi) {
+        if (JOptionPane.showConfirmDialog(this,"Chuyển phác đồ sang "+moi+"?","Xác nhận",JOptionPane.YES_NO_OPTION)!=0) return;
+        TacVuGUI.chay(this,bao,()->{bus.doiTrangThaiV4(maPhieu,k.getMaKHDT(),moi);return k.getMaKHDT();},this::tai);
     }
+
+    private static void themMuc(JPopupMenu menu,String ten,Runnable viec) {
+        JMenuItem item=new JMenuItem(ten);
+        item.addActionListener(e->viec.run());
+        menu.add(item);
+    }
+    private static JButton nut(String ten,boolean chinh,Runnable r) {
+        var b=PhongCachLichHen.nut(ten,chinh);b.addActionListener(e->r.run());return b;
+    }
+    private static String tien(java.math.BigDecimal t){return t==null?"Chưa xác định":ThoiGian.tien(t);}
+    private static JLabel nhan(String s){return GiaoDienChung.chu(html(Objects.toString(s,"")),13,false);}
+    private static String html(String s){return "<html>"+s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\n","<br>")+"</html>";}
 }

@@ -3,6 +3,10 @@ package iuh.se.nhom19.entity;
 import java.math.BigDecimal;
 
 public class ChiTietPhieuKham {
+    private iuh.se.nhom19.entity.enums.NhomRang nhomRangApDung;
+
+    public iuh.se.nhom19.entity.enums.NhomRang getNhomRangApDung(){return nhomRangApDung;}
+    public void setNhomRangApDung(iuh.se.nhom19.entity.enums.NhomRang nhom){nhomRangApDung=nhom;}
     private String maCTPK;
     private PhieuKham phieuKham;
     private DichVu dichVu;
@@ -11,6 +15,18 @@ public class ChiTietPhieuKham {
     private String ghiChu;
     private String maKHDTBaoGom;
     private boolean daThucHien = true;
+    private String phamViHam;
+    private String maDotBaoGom;
+    private java.util.Set<Integer> rang = java.util.Set.of();
+
+    public String getPhamViHam() { return phamViHam; }
+    public void setPhamViHam(String phamViHam) { this.phamViHam = phamViHam; }
+    public String getMaDotBaoGom() { return maDotBaoGom; }
+    public void setMaDotBaoGom(String maDotBaoGom) { this.maDotBaoGom = maDotBaoGom; }
+    public java.util.Set<Integer> getRang() { return rang; }
+    public void setRang(java.util.Set<Integer> rang) {
+        this.rang = java.util.Collections.unmodifiableSet(new java.util.TreeSet<>(rang));
+    }
 
 
     public ChiTietPhieuKham() {

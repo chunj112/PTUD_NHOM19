@@ -35,10 +35,13 @@ public class SoDoRangPanel extends JPanel {
             b.getAccessibleContext().setAccessibleName("Răng FDI "+f);
             nut.put(f,b);
             rang.add(b);
-            b.addActionListener(e->chon.setText("Răng chọn: "+layRang()));
+            b.addActionListener(e->{
+                BoChonPhamViRang.toMau(b,BoChonPhamViRang.DA_GHI.equals(b.getBackground()));
+                chon.setText(BoChonPhamViRang.dinhDang(layRang()));
+            });
         }
         tren.add(rang,BorderLayout.CENTER);
-        tren.add(new JLabel("Hàng trên: hàm trên · Hàng dưới: hàm dưới | Ghi nhận (xám) · Dự kiến (vàng) · Đã điều trị (xanh)"),BorderLayout.SOUTH);
+        tren.add(new JLabel("Hàng trên: hàm trên · Hàng dưới: hàm dưới · Vàng: răng đã ghi nhận"),BorderLayout.SOUTH);
         add(tren,BorderLayout.NORTH);
         JTextArea ketQua=new JTextArea();
         ketQua.setEditable(false);
@@ -151,14 +154,14 @@ public class SoDoRangPanel extends JPanel {
     }
     private void hien(List<TinhTrangRang> ds,JTextArea o){
         nut.values().forEach(b->{
-            b.setBackground(null);
+            BoChonPhamViRang.toMau(b,false);
             b.setToolTipText("Răng FDI "+b.getText());
         }
         );
         StringBuilder s=new StringBuilder("Ghi chú cũ trong chi tiết dịch vụ vẫn được giữ nguyên.\n");
         for(var d:ds){
             var b=nut.get(d.soRangFDI());
-            b.setBackground(d.giaiDoan().equals("Đã điều trị")?new Color(215,245,225):d.giaiDoan().equals("Dự kiến điều trị")?new Color(255,240,190):new Color(225,230,235));
+            BoChonPhamViRang.toMau(b,true);
             b.setToolTipText(d.soRangFDI()+" · "+d.tinhTrang()+" · "+d.giaiDoan());
             s.append(d.soRangFDI()).append(" · ").append(d.tinhTrang()).append(" · ").append(d.giaiDoan()).append(" · ").append(d.matRang()).append(" · ").append(d.ghiChu()).append('\n');
         }

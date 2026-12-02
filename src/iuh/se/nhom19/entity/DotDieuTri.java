@@ -18,6 +18,14 @@ public class DotDieuTri {
     private String maPhieuKhamThucHien;
     private String ghiChu;
     private BigDecimal chiPhiDuKien;
+    private List<String> cacPhieu = List.of();
+    private List<String> dichVuDuKien = List.of();
+    private String phamViDieuTri;
+    private int soBuoiDuKien = 1;
+    private BigDecimal soTienDeXuat;
+    private List<DongBaoGiaDieuTri> baoGia=List.of();
+    private boolean choXacNhanPhatSinh;
+    private List<BuoiDieuTri> cacBuoi=List.of();
     public DotDieuTri() {
     }
     public DotDieuTri(DotDieuTri cu) {
@@ -35,6 +43,14 @@ public class DotDieuTri {
         this.maPhieuKhamThucHien=cu.maPhieuKhamThucHien;
         this.ghiChu=cu.ghiChu;
         this.chiPhiDuKien=cu.chiPhiDuKien;
+        this.cacPhieu=cu.cacPhieu;
+        this.dichVuDuKien=cu.dichVuDuKien;
+        this.phamViDieuTri=cu.phamViDieuTri;
+        this.soBuoiDuKien=cu.soBuoiDuKien;
+        this.soTienDeXuat=cu.soTienDeXuat;
+        this.baoGia=cu.baoGia;
+        this.choXacNhanPhatSinh=cu.choXacNhanPhatSinh;
+        this.cacBuoi=cu.cacBuoi;
     }
     public String getMaDot() {
         return maDot;
@@ -120,4 +136,25 @@ public class DotDieuTri {
     public void setLichHenHienThi(String value) {
         lichHenHienThi=value;
     }
+    public List<String> getCacPhieu() { return cacPhieu; }
+    public void setCacPhieu(List<String> cacPhieu) { this.cacPhieu = List.copyOf(cacPhieu); }
+    public List<String> getDichVuDuKien() {
+        return dichVuDuKien.isEmpty() && maDV != null ? List.of(maDV) : dichVuDuKien;
+    }
+    public void setDichVuDuKien(List<String> dichVu) {
+        this.dichVuDuKien = List.copyOf(dichVu);
+        this.maDV = dichVu.isEmpty() ? null : dichVu.getFirst();
+    }
+    public String getPhamViDieuTri() { return phamViDieuTri; }
+    public void setPhamViDieuTri(String v) { phamViDieuTri=v; }
+    public int getSoBuoiDuKien() { return soBuoiDuKien; }
+    public void setSoBuoiDuKien(int v) { soBuoiDuKien=v; }
+    public BigDecimal getSoTienDeXuat() { return soTienDeXuat; }
+    public void setSoTienDeXuat(BigDecimal v) { soTienDeXuat=v; }
+    public List<DongBaoGiaDieuTri> getBaoGia() { return baoGia; }
+    public void setBaoGia(List<DongBaoGiaDieuTri> v) { baoGia=List.copyOf(v); }
+    public boolean isChoXacNhanPhatSinh() { return choXacNhanPhatSinh; }
+    public void setChoXacNhanPhatSinh(boolean v) { choXacNhanPhatSinh=v; }
+    public List<BuoiDieuTri> getCacBuoi(){return cacBuoi;}
+    public void setCacBuoi(List<BuoiDieuTri> ds){cacBuoi=List.copyOf(ds);}
 }

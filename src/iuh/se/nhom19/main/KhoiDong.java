@@ -1,6 +1,5 @@
 package iuh.se.nhom19.main;
 
-import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
@@ -17,8 +16,7 @@ public class KhoiDong {
             PhienDangNhap phien = new PhienDangNhap();
             JFrame cuaSo = new JFrame("DentaFlow");
             cuaSo.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-            cuaSo.setMinimumSize(new Dimension(1100, 740));
-            cuaSo.setSize(1366, 768);
+            GiaoDienChung.datKichThuocCuaSo(cuaSo, false);
             cuaSo.setContentPane(new DangNhapGUI(cuaSo, phien));
             cuaSo.addWindowListener(new WindowAdapter() {
                 public void windowClosing(WindowEvent e) {
@@ -28,7 +26,6 @@ public class KhoiDong {
                     cuaSo.dispose();
                 }
             });
-            cuaSo.setLocationRelativeTo(null);
             cuaSo.setVisible(true);
         });
     }

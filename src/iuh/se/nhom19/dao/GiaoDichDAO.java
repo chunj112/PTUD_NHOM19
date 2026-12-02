@@ -43,6 +43,14 @@ public final class GiaoDichDAO {
                     "Cần chạy database/03_NANG_CAP_HOAN_THIEN.sql trong SSMS trước thao tác này. Ứng dụng không tự nâng cấp SQL.");
     }
 
+    public static boolean coDotNhieuLuot(Connection c) throws SQLException {
+        return coCot(c, "DotDieuTriPhieuKham", "maDot");
+    }
+
+    public static void canDotNhieuLuot(Connection c) throws SQLException {
+        LenhDAO.canBang(c, "DotDieuTriPhieuKham", "maDot", "12_LUOT_KHAM_VA_THU_THEO_DOT.sql");
+    }
+
     public static void canMaBenhNhanTheoThang(Connection c) throws SQLException {
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(
                 "SELECT 1 FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID('dbo.BoDemTheoNgay') AND name='CK_BoDemTheoNgay_Loai' AND is_disabled=0 AND definition LIKE '%BENH_NHAN_THANG%'")) {

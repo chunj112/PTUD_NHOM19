@@ -1,6 +1,7 @@
 package iuh.se.nhom19.gui;
 
 import java.awt.*;
+import java.awt.event.WindowEvent;
 import java.time.format.DateTimeFormatter;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -43,10 +44,10 @@ public class KhungChinhGUI extends JPanel {
         String[] muc;
         switch (nv.getChucVu()) {
         case NHAN_VIEN_QUAN_LY:
-            muc = new String[] { "Dashboard", "Nhân sự & tài khoản", "Phân công", "Dịch vụ", "Báo cáo" };
+            muc = new String[] { "Dashboard", "Nhân sự & tài khoản", "Phân công", "Dịch vụ", "Gói điều trị", "Báo cáo" };
             break;
         case LE_TAN:
-            muc = new String[] { "Dashboard", "Tiếp nhận & Lịch hẹn", "Hồ sơ bệnh nhân", "Thu ngân", "Lịch làm việc" };
+            muc = new String[] { "Dashboard", "Tiếp nhận & Lịch hẹn", "Hồ sơ bệnh nhân", "Tư vấn điều trị", "Thu ngân", "Lịch làm việc" };
             break;
         case NHA_SI:
             muc = new String[] { "Dashboard", "Danh sách chờ khám", "Khám bệnh", "Lịch làm việc" };
@@ -85,12 +86,16 @@ public class KhungChinhGUI extends JPanel {
                     hienThi(new PhanCongGUI(phien));
                 else if (ten.equals("Dịch vụ") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
                     hienThi(new DichVuGUI(phien));
+                else if (ten.equals("Gói điều trị") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
+                    hienThi(new GoiDieuTriGUI(phien));
                 else if (ten.equals("Báo cáo") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
                     hienThi(new BaoCaoGUI(phien));
                 else if (ten.equals("Hồ sơ bệnh nhân") && nv.getChucVu() == ChucVu.LE_TAN)
                     hienThi(new HoSoBenhNhanGUI(phien));
                 else if (ten.equals("Thu ngân") && nv.getChucVu() == ChucVu.LE_TAN)
                     hienThi(new ThuNganGUI(phien));
+                else if (ten.equals("Tư vấn điều trị") && nv.getChucVu() == ChucVu.LE_TAN)
+                    hienThi(new TuVanDieuTriGUI(phien));
                 else if (ten.equals("Danh sách chờ khám") && nv.getChucVu() == ChucVu.Y_TA)
                     hienThi(new DanhSachYTaGUI(phien));
                 else if (ten.equals("Lịch làm việc"))
@@ -119,7 +124,9 @@ public class KhungChinhGUI extends JPanel {
         top.setBorder(new EmptyBorder(10, 18, 10, 18));
         top.setPreferredSize(new Dimension(0, 52));
         top.add(lblDuongDan, BorderLayout.CENTER);
-        JButton thoat = GiaoDienChung.nut("Đăng xuất", false);
+        JButton dangXuat = GiaoDienChung.nut("Đăng xuất", false);
+        JButton thoat = GiaoDienChung.nut("Thoát ứng dụng", false);
+        thoat.addActionListener(e -> cuaSo.dispatchEvent(new WindowEvent(cuaSo, WindowEvent.WINDOW_CLOSING)));
         JButton taiKhoan = GiaoDienChung.nut("Tài khoản", false);
         taiKhoan.addActionListener(e -> {
             if (coTheRoiTrang()) {
@@ -129,14 +136,15 @@ public class KhungChinhGUI extends JPanel {
             }
         });
         capNhatDongHo();
-        JPanel phai = GiaoDienChung.hang(lblDongHo, taiKhoan, thoat);
+        JPanel phai = GiaoDienChung.hang(lblDongHo, taiKhoan, dangXuat, thoat);
         top.add(phai, BorderLayout.EAST);
-        thoat.addActionListener(e -> {
+        dangXuat.addActionListener(e -> {
             if (!coTheRoiTrang())
                 return;
             phien.ketThuc();
             noiDung.removeAll();
             cuaSo.setContentPane(new DangNhapGUI(cuaSo, phien));
+            GiaoDienChung.datKichThuocCuaSo(cuaSo, false);
             cuaSo.revalidate();
             cuaSo.repaint();
         });
@@ -224,6 +232,12 @@ public class KhungChinhGUI extends JPanel {
         if (noiDung.getComponent(0) instanceof KhamBenhGUI trang)
             return trang.coTheRoiTrang();
         if (noiDung.getComponent(0) instanceof TiepNhanLichHenGUI trang)
+            return trang.coTheRoiTrang();
+        if (noiDung.getComponent(0) instanceof ThuNganGUI trang)
+            return trang.coTheRoiTrang();
+        if (noiDung.getComponent(0) instanceof TuVanDieuTriGUI trang)
+            return trang.coTheRoiTrang();
+        if (noiDung.getComponent(0) instanceof DanhSachChoKhamGUI trang)
             return trang.coTheRoiTrang();
         if (noiDung.getComponent(0) instanceof ManHinhGUI trang)
             return trang.coTheRoiTrang();

@@ -10,8 +10,8 @@ public class HoaDonDAO {
         List<HoaDon> ds = new ArrayList<>();
         try (PreparedStatement s = c.prepareStatement(
                 """
-                SELECT h.*,bn.hoTen,nv.hoTen AS tenLeTan,
-                    pk.maNhaSi,pk.chanDoan,ns.hoTen AS tenNhaSi
+                SELECT h.*,bn.hoTen,bn.soDienThoai,nv.hoTen AS tenLeTan,
+                    pk.maNhaSi,pk.chanDoan,pk.ngayKham,ns.hoTen AS tenNhaSi
                 FROM dbo.HoaDon h
                 JOIN dbo.BenhNhan bn ON bn.maBN=h.maBN
                 JOIN dbo.NhanVien nv ON nv.maNV=h.maNVLap
@@ -27,6 +27,7 @@ public class HoaDonDAO {
                 BenhNhan b = new BenhNhan();
                 b.setMaBN(r.getString("maBN"));
                 b.setHoTen(r.getString("hoTen"));
+                b.setSoDienThoai(r.getString("soDienThoai"));
                 h.setBenhNhan(b);
                 NhanVien n = new NhanVien();
                 n.setMaNV(r.getString("maNVLap"));
@@ -36,6 +37,8 @@ public class HoaDonDAO {
                 PhieuKham phieu = new PhieuKham();
                 phieu.setMaPhieuKham(h.getMaPhieuKham());
                 phieu.setChanDoan(r.getString("chanDoan"));
+                phieu.setNgayKham(r.getDate("ngayKham").toLocalDate());
+                phieu.setBenhNhan(b);
                 NhanVien nhaSi = new NhanVien();
                 nhaSi.setMaNV(r.getString("maNhaSi"));
                 nhaSi.setHoTen(r.getString("tenNhaSi"));

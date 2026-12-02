@@ -5,7 +5,7 @@ public record TinhTrangRang(int soRangFDI, String matRang, String tinhTrang, Str
         return fdi/10>=1 && fdi/10<=4 && fdi%10>=1 && fdi%10<=8;
     }
     public static final String[] TINH_TRANG={
-        "Bình thường","Sâu răng","Đã trám","Mất răng","Cần điều trị tủy","Khác"
+        "Bình thường","Sâu răng","Đã trám","Mất răng","Cần điều trị tủy","Khác","Răng mẻ","Mòn răng","Viêm tủy","Lung lay"
     }
     ;
     public static final String[] GIAI_DOAN={

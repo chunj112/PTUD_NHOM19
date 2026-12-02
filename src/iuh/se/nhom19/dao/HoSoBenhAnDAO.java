@@ -4,6 +4,15 @@ import java.sql.*;
 import iuh.se.nhom19.entity.HoSoBenhAn;
 
 public class HoSoBenhAnDAO {
+    public boolean daCoHoSo(Connection c, String maBN) throws SQLException {
+        try (PreparedStatement s = c.prepareStatement("SELECT 1 FROM dbo.HoSoBenhAn WHERE maBN=?")) {
+            s.setString(1, maBN);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next();
+            }
+        }
+    }
+
     public HoSoBenhAn timTheoBenhNhan(Connection ketNoi, String maBN, boolean khoa) throws SQLException {
         String sql = "SELECT *, (SELECT COUNT(*) FROM dbo.PhieuKham p WHERE p.maBN=dbo.HoSoBenhAn.maBN) AS soLanKham FROM dbo.HoSoBenhAn "
                 + (khoa ? "WITH(UPDLOCK,HOLDLOCK) " : "") + "WHERE maBN=?";

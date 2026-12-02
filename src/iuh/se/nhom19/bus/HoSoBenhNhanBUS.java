@@ -10,6 +10,7 @@ import iuh.se.nhom19.entity.enums.*;
 import iuh.se.nhom19.utils.*;
 
 public class HoSoBenhNhanBUS {
+    public static final int GIOI_HAN_GOI_Y = 30;
     private final PhienDangNhap phien;
     private final BenhNhanDAO dao = new BenhNhanDAO();
 
@@ -24,13 +25,16 @@ public class HoSoBenhNhanBUS {
         if (tu == null || tu.isBlank())
             return List.of();
         String sdt = tu.trim();
-        if (!sdt.matches("0[0-9]{9}"))
-            throw new IllegalArgumentException("SĐT phải có 10 số, bắt đầu bằng 0.");
+        if (!tuKhoaSDTHopLe(sdt))
+            throw new IllegalArgumentException("Nhập từ 1 đến 10 chữ số để tìm bệnh nhân.");
         try (Connection c = ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
-            BenhNhan b = dao.timTheoSDT(c, sdt);
-            return b == null ? List.of() : List.of(b);
+            return dao.layTheoMotPhanSDT(c, sdt, GIOI_HAN_GOI_Y);
         }
+    }
+
+    public static boolean tuKhoaSDTHopLe(String tu) {
+        return tu != null && tu.matches("[0-9]{1,10}");
     }
 
     public void luu(BenhNhan b) throws SQLException, IOException {

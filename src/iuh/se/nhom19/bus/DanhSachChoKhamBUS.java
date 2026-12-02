@@ -28,7 +28,7 @@ public class DanhSachChoKhamBUS {
         try (Connection c = ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c, phien, ChucVu.NHA_SI);
             // Không nhận mã nha sĩ từ GUI, luôn lấy từ phiên đã đăng nhập.
-            return new PhieuKhamDAO().layTheoNhaSi(c, phien.getTaiKhoan().getNhanVien().getMaNV(), ngay);
+            return new PhieuKhamDAO().layTheoNhaSi(c, phien.getTaiKhoan().getNhanVien().getMaNV(), ngay,true);
         }
     }
 

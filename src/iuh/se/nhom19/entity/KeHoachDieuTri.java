@@ -14,8 +14,15 @@ public class KeHoachDieuTri {
     private LocalDate batDau;
     private LocalDate ketThuc;
     private BigDecimal chiPhiDuKien;
+    private BigDecimal giaThoaThuan;
     private TrangThaiKeHoach trangThai = TrangThaiKeHoach.NHAP;
     private String ghiChu;
+    private String maGoiDieuTri, phamViDieuTri, chanDoanLienQuan;
+    private String ghiChuThoaThuan, maNVTuvan, maNVChotGia;
+    private Boolean benhNhanDongY;
+    private boolean tinhTheoDonVi;
+    private boolean choDuyetNgoaiLe;
+    private LocalDateTime lucTuVan, lucChotGia;
     private LocalDateTime capNhat;
     private List<DotDieuTri> cacDot = new ArrayList<>();
     public KeHoachDieuTri() {
@@ -31,14 +38,28 @@ public class KeHoachDieuTri {
         this.batDau=cu.batDau;
         this.ketThuc=cu.ketThuc;
         this.chiPhiDuKien=cu.chiPhiDuKien;
+        this.giaThoaThuan=cu.giaThoaThuan;
         this.trangThai=cu.trangThai;
         this.ghiChu=cu.ghiChu;
+        this.maGoiDieuTri=cu.maGoiDieuTri;
+        this.phamViDieuTri=cu.phamViDieuTri;
+        this.chanDoanLienQuan=cu.chanDoanLienQuan;
+        this.benhNhanDongY=cu.benhNhanDongY;
+        this.tinhTheoDonVi=cu.tinhTheoDonVi;
+        this.choDuyetNgoaiLe=cu.choDuyetNgoaiLe;
+        this.ghiChuThoaThuan=cu.ghiChuThoaThuan;
+        this.maNVTuvan=cu.maNVTuvan;
+        this.maNVChotGia=cu.maNVChotGia;
+        this.lucTuVan=cu.lucTuVan;
+        this.lucChotGia=cu.lucChotGia;
         this.capNhat=cu.capNhat;
         this.cacDot=cu.cacDot.stream().map(DotDieuTri::new).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
     public String getMaKHDT() {
         return maKHDT;
     }
+    public BigDecimal getGiaThoaThuan(){return giaThoaThuan;}
+    public void setGiaThoaThuan(BigDecimal gia){giaThoaThuan=gia;}
     public void setMaKHDT(String value) {
         maKHDT=value;
     }
@@ -120,4 +141,26 @@ public class KeHoachDieuTri {
     public void setCacDot(List<DotDieuTri> value) {
         cacDot=value;
     }
+    public String getMaGoiDieuTri() { return maGoiDieuTri; }
+    public void setMaGoiDieuTri(String v) { maGoiDieuTri=v; }
+    public String getPhamViDieuTri() { return phamViDieuTri; }
+    public void setPhamViDieuTri(String v) { phamViDieuTri=v; }
+    public String getChanDoanLienQuan() { return chanDoanLienQuan; }
+    public void setChanDoanLienQuan(String v) { chanDoanLienQuan=v; }
+    public Boolean getBenhNhanDongY() { return benhNhanDongY; }
+    public boolean isTinhTheoDonVi() { return tinhTheoDonVi; }
+    public void setTinhTheoDonVi(boolean value) { tinhTheoDonVi=value; }
+    public boolean isChoDuyetNgoaiLe(){return choDuyetNgoaiLe;}
+    public void setChoDuyetNgoaiLe(boolean value){choDuyetNgoaiLe=value;}
+    public void setBenhNhanDongY(Boolean v) { benhNhanDongY=v; }
+    public String getGhiChuThoaThuan() { return ghiChuThoaThuan; }
+    public void setGhiChuThoaThuan(String v) { ghiChuThoaThuan=v; }
+    public String getMaNVTuvan() { return maNVTuvan; }
+    public void setMaNVTuvan(String v) { maNVTuvan=v; }
+    public String getMaNVChotGia() { return maNVChotGia; }
+    public void setMaNVChotGia(String v) { maNVChotGia=v; }
+    public LocalDateTime getLucTuVan() { return lucTuVan; }
+    public void setLucTuVan(LocalDateTime v) { lucTuVan=v; }
+    public LocalDateTime getLucChotGia() { return lucChotGia; }
+    public void setLucChotGia(LocalDateTime v) { lucChotGia=v; }
 }

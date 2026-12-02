@@ -18,6 +18,8 @@ import javax.swing.table.DefaultTableModel;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.ui.FlatButtonUI;
 import iuh.se.nhom19.bus.TiepNhanBUS;
+import iuh.se.nhom19.bus.PhanCongBUS;
+import iuh.se.nhom19.bus.NhanSuBUS;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
 import iuh.se.nhom19.utils.ThoiGian;
@@ -49,8 +51,9 @@ public class KiemThuRedesignLichHen {
         final List<LichHen> lich=new ArrayList<>();final List<DichVu> dichVu=new ArrayList<>();
         volatile int tra,luu,tiepNhan;
         volatile boolean loi;
+        volatile boolean loiTra;
         volatile long tre;
-        volatile String maGhi, maTiepNhan;
+        volatile String maGhi, maTiepNhan, maBenhNhanTiepNhan, maDaTra;
         Fixture(){super(null);String[] ten={"Khám răng","Lấy cao răng","Trám răng"};int[] phut={15,30,30};
             for(int i=0;i<3;i++){DichVu d=new DichVu();d.setMaDV("DV00"+(i+1));d.setTenDV(ten[i]);d.setDonGia(new java.math.BigDecimal((i+1)*150000));d.setThoiGianThucHien(phut[i]);d.setDangApDung(true);dichVu.add(d);}
             for(int i=0;i<5;i++){LichHen h=new LichHen();h.setMaLH("LH-QA-"+i);h.setHoTen("Khách kiểm thử "+(i+1));h.setSoDienThoai("090000000"+i);h.setNgayHen(ThoiGian.homNay());h.setGioBatDau(LocalTime.of(8+i,0));h.setGioKetThuc(h.getGioBatDau().plusMinutes(i==1?45:30));h.setMaPC("PC-QA");h.setMaPhong("PK01");NhanVien nv=new NhanVien();nv.setMaNV("NV003");nv.setHoTen("Nha sĩ kiểm thử");h.setNhaSi(nv);h.setLyDoKham("Kiểm thử giao diện");h.setTrangThai(i==4?TrangThaiLichHen.DA_HUY:i==3?TrangThaiLichHen.DA_DEN:TrangThaiLichHen.CHO_XAC_NHAN);h.setDichVuDuKien(List.of(new DichVuLichHen("DV001","Khám răng",15)));lich.add(h);}
@@ -59,7 +62,24 @@ public class KiemThuRedesignLichHen {
         @Override public List<LichHen> layLich(LocalDate tu,LocalDate den){return layLich(tu,den,false);}
         @Override public List<DichVu> layDichVuDatLich(){return new ArrayList<>(dichVu);}
         @Override public List<PhanCong> layCa(LocalDate ngay){var p=new PhanCong();p.setMaPC("PC-QA");p.setNgayLam(ngay);p.setCaLam(CaLam.CHIEU);p.setGioBatDau(LocalTime.of(13,30));p.setGioKetThuc(LocalTime.of(23,0));var nv=new NhanVien();nv.setMaNV("NV003");nv.setHoTen("Nha sĩ kiểm thử");p.setNhanVien(nv);var room=new PhongKham();room.setMaPhong("PK01");p.setPhong(room);return List.of(p);}
-        @Override public BenhNhan traHoSo(String so){tra++;if(!so.equals("0900000000"))return null;var b=new BenhNhan();b.setMaBN("BN-QA");b.setHoTen("Khách kiểm thử 1");b.setSoDienThoai(so);b.setNgaySinh(LocalDate.of(2000,1,1));b.setDiaChi("Địa chỉ kiểm thử");return b;}
+        private BenhNhan benhNhan(String ma, String ten, String so) {
+            var b = new BenhNhan();
+            b.setMaBN(ma); b.setHoTen(ten); b.setSoDienThoai(so); b.setNgaySinh(LocalDate.of(2000,1,1));
+            b.setDiaChi("Địa chỉ kiểm thử");
+            return b;
+        }
+        @Override public List<HoSoTraCuu> traCuuHoSo(String ma, String so) throws SQLException {
+            tra++;
+            maDaTra = ma;
+            if (loiTra) throw new SQLException("Lỗi tra cứu kiểm thử");
+            return switch (so) {
+                case "0900000000" -> List.of(new HoSoTraCuu(benhNhan("BN-QA", "Khách kiểm thử 1", so), true));
+                case "0900000001" -> List.of(new HoSoTraCuu(benhNhan("BN-TIEP", "Khách kiểm thử 2", so), false));
+                case "0900000002" -> List.of(new HoSoTraCuu(benhNhan("BN-A", "Người thứ nhất", so), true),
+                        new HoSoTraCuu(benhNhan("BN-B", "Người thứ hai", so), false));
+                default -> List.of();
+            };
+        }
         @Override public String luuLich(LichHen h,String ca)throws SQLException {
             luu++;
             maGhi = h.getMaLH();
@@ -81,6 +101,7 @@ public class KiemThuRedesignLichHen {
         @Override public PhieuKham tiepNhan(String ma,String ca,BenhNhan b,String lyDo)throws SQLException {
             tiepNhan++;
             maTiepNhan = ma;
+            maBenhNhanTiepNhan = b.getMaBN();
             if (loi)
                 throw new SQLException("Lỗi tiếp nhận kiểm thử");
             for (var h : lich)
@@ -116,6 +137,9 @@ public class KiemThuRedesignLichHen {
         Fixture f=new Fixture();var p=edt(()->page(f));waitFor(()->((JTable)get(p,"tblNgay")).getRowCount()==3);
         edt(()->{ok(f.tra==0,"Mở trang/lọc rỗng không tra toàn bộ hồ sơ");ok(children(p).stream().noneMatch(c->c instanceof JSplitPane),"Trang chính không có form cố định bên phải");
             for(String n:List.of("txtLocSDT","txtNgayXem","cboLocNhaSi","cboLocTrangThai")){var c=(JComponent)get(p,n);ok(c.getPreferredSize().height==40&&Color.WHITE.equals(c.getBackground()),"Bộ lọc 40px nền trắng: "+n);}
+            text(p,"txtLocSDT").setText("2");
+            var bang=(JTable)get(p,"tblNgay");
+            ok(bang.getRowCount()==1&&bang.getValueAt(0,2).equals("0900000002"),"Lịch lọc theo một chữ số cuối khi gõ");
             text(p,"txtLocSDT").setText("0999999999");text(p,"txtLocSDT").postActionEvent();ok(((JTable)get(p,"tblNgay")).getRowCount()==0,"Lọc không khớp trả bảng trống");
             JPanel cards=(JPanel)get(p,"ngayCards");ok(cards.getComponent(1).isVisible(),"Empty state hiện khi bảng trống");return null;});
         awaitSnapshot(p,"lich-trong");
@@ -144,6 +168,14 @@ public class KiemThuRedesignLichHen {
         });
         edt(()->{text(p,"txtSDT").setText("0900000099");text(p,"txtHoTen").setText("Khách kiểm thử mới");text(p,"txtLyDo").setText("Khám răng định kỳ");((JComboBox<?>)get(p,"cboDichVu")).setSelectedIndex(1);button(p,"btnThemDV").doClick(0);((JComboBox<?>)get(p,"cboCa")).setSelectedIndex(1);((JComboBox<?>)get(p,"cboNhaSi")).setSelectedIndex(1);ok(((JComboBox<?>)get(p,"cboGio")).getItemCount()>0,"Một dịch vụ hiển thị giờ trống");return null;});
         edt(()->{((JComboBox<?>)get(p,"cboDichVu")).setSelectedIndex(2);button(p,"btnThemDV").doClick(0);ok(text(p,"txtKetThuc").getText().contains("45 phút"),"Nhiều dịch vụ cập nhật kết thúc/tổng 45 phút");return null;});
+        edt(() -> {
+            ((JComboBox<?>)get(p,"cboDichVu")).setSelectedIndex(2);
+            button(p,"btnThemDV").doClick(0);
+            ok(((DefaultListModel<?>)get(p,"dichVuChon")).size() == 2, "Chặn thêm dịch vụ dự kiến trùng");
+            ok(children((Component)get(p,"vungForm")).stream().noneMatch(c -> c instanceof JLabel l
+                    && l.getText().contains("Tìm dịch vụ")), "Đặt lịch chỉ chọn dịch vụ từ danh mục");
+            return null;
+        });
         render((JComponent)get(p,"vungForm"),1060,530,"form-dat-lich.png");
         f.loi=true;edt(()->{button(p,"btnLuu").doClick(0);return null;});waitFor(()->f.luu==1&&!(boolean)get(p,"dangGhi"));
         edt(()->{ok(text(p,"txtHoTen").getText().equals("Khách kiểm thử mới")&&button(p,"btnLuu").isEnabled(),"Lưu lỗi giữ dữ liệu và cho thử lại");return null;});
@@ -183,6 +215,232 @@ public class KiemThuRedesignLichHen {
             return null;
         });
         suaVaHuy(p, f);
+    }
+
+    static void hoSoVaTiepNhan() throws Exception {
+        Fixture f = new Fixture();
+        f.lich.getFirst().setMaBN("BN-QA");
+        var p = edt(() -> page(f));
+        JTable table = (JTable) get(p, "tblNgay");
+        JLabel hoSo = (JLabel) get(p, "lblHoSo");
+        waitFor(() -> table.getRowCount() == 3);
+        edt(() -> {
+            table.setRowSelectionInterval(0, 0);
+            button(p, "btnChiTiet").doClick(0);
+            ok(!button(p,"btnTraHoSo").isEnabled() && !button(p,"btnThemDV").isEnabled()
+                    && !button(p,"btnBoDV").isEnabled() && !button(p,"btnLuu").isEnabled()
+                    && !text(p,"txtHoTen").isEditable() && !text(p,"txtSDT").isEditable()
+                    && !text(p,"txtLyDo").isEditable() && !((BoChonNgay)get(p,"txtNgay")).duocChonNgay()
+                    && !((JComboBox<?>)get(p,"cboGio")).isEnabled(), "Chi tiết khóa các trường và thao tác ghi");
+            return null;
+        });
+        waitFor(() -> hoSo.getText().startsWith("Đã có hồ sơ"));
+        ok("BN-QA".equals(f.maDaTra), "Xem lịch ưu tiên mã bệnh nhân đã liên kết");
+        edt(() -> {
+            table.setRowSelectionInterval(1, 1);
+            button(p,"btnChiTiet").doClick(0);
+            ok(!hoSo.getText().contains("BN-QA"), "Đổi lịch xóa kết quả hồ sơ cũ");
+            return null;
+        });
+        waitFor(() -> hoSo.getText().startsWith("Chưa có hồ sơ bệnh án"));
+        edt(() -> {
+            ok(hoSo.getText().contains("BN-TIEP"), "Lịch của bệnh nhân đã có thông tin nhưng chưa có hồ sơ bệnh án");
+            nutTheoTen(p,"Tiếp nhận không hẹn").doClick(0);
+            text(p,"txtSDT").setText("0900000002");
+            ok(!button(p,"btnTaoPhieu").isEnabled(), "Walk-in chưa xác minh bị khóa tạo phiếu");
+            button(p,"btnTraHoSo").doClick(0);
+            return null;
+        });
+        waitFor(() -> ((JPanel)get(p,"vungKetQuaHoSo")).isVisible()
+                && ((JComboBox<?>)get(p,"cboCa")).getItemCount() > 1);
+        edt(() -> {
+            var ketQua = (JComboBox<?>)get(p,"cboKetQuaHoSo");
+            ok(ketQua.getItemCount() == 3 && ketQua.getSelectedItem() == null && !button(p,"btnTaoPhieu").isEnabled(),
+                    "SĐT trùng liệt kê kết quả và chờ chọn đúng người");
+            ketQua.setSelectedIndex(1);
+            ok(hoSo.getText().startsWith("Đã có hồ sơ") && text(p,"txtHoTen").getText().equals("Người thứ nhất"),
+                    "Chọn hồ sơ hiện hữu từ kết quả trùng");
+            ketQua.setSelectedIndex(2);
+            ok(hoSo.getText().startsWith("Chưa có hồ sơ bệnh án") && !text(p,"txtHoTen").isEditable(),
+                    "Chọn bệnh nhân chưa có hồ sơ vẫn giữ định danh cũ");
+            ((JComboBox<?>)get(p,"cboCa")).setSelectedIndex(1);
+            ((JComboBox<?>)get(p,"cboNhaSi")).setSelectedIndex(1);
+            text(p,"txtLyDo").setText("Đau răng");
+            button(p,"btnTaoPhieu").doClick(0);
+            return null;
+        });
+        waitFor(() -> f.tiepNhan == 1 && text(p,"txtSDT").getText().isEmpty());
+        ok("BN-B".equals(f.maBenhNhanTiepNhan), "Chuyển đúng mã đã chọn vào transaction tiếp nhận");
+        f.loiTra = true;
+        edt(() -> {
+            nutTheoTen(p,"Tiếp nhận không hẹn").doClick(0);
+            text(p,"txtSDT").setText("0900000000");
+            text(p,"txtSDT").postActionEvent();
+            return null;
+        });
+        waitFor(() -> hoSo.getText().contains("Không tra cứu được"));
+        edt(() -> {
+            ok(!button(p,"btnTaoPhieu").isEnabled() && !text(p,"txtHoTen").isEditable(),
+                    "Lỗi tra cứu giữ Chưa xác minh và khóa tạo phiếu");
+            return null;
+        });
+        f.loiTra = false;
+        edt(() -> { button(p,"btnTraHoSo").doClick(0); return null; });
+        waitFor(() -> hoSo.getText().startsWith("Đã có hồ sơ"));
+        edt(() -> {
+            text(p,"txtSDT").setText("0999999999");
+            ok(!button(p,"btnTaoPhieu").isEnabled() && text(p,"txtHoTen").getText().isEmpty(),
+                    "Đổi SĐT hủy kết quả xác minh và khóa tạo phiếu");
+            return null;
+        });
+    }
+
+    static void phanCong() throws Exception {
+        NhanVien nhaSi = nhanVien("NV003", "Nguyễn Minh Anh", ChucVu.NHA_SI);
+        NhanVien leTan = nhanVien("NV002", "Nguyễn Lễ Tân", ChucVu.LE_TAN);
+        NhanVien quanLy = nhanVien("NV001", "Nguyễn Quản Lý", ChucVu.NHAN_VIEN_QUAN_LY);
+        NhanVien yTa = nhanVien("NV004", "Nguyễn Tường Vi", ChucVu.Y_TA);
+        PhongKham phong = new PhongKham(); phong.setMaPhong("PK01"); phong.setTenPhong("Phòng 01");
+        var ca = new PhanCong();
+        ca.setMaPC("PC-QA"); ca.setNgayLam(ThoiGian.homNay()); ca.setCaLam(CaLam.CHIEU);
+        ca.setGioBatDau(LocalTime.MIDNIGHT); ca.setGioKetThuc(LocalTime.MAX.withNano(0));
+        ca.setNhanVien(nhaSi); ca.setPhong(phong);
+        var caQuanLy = new PhanCong();
+        caQuanLy.setMaPC("PC-QA-QL"); caQuanLy.setNgayLam(ca.getNgayLam()); caQuanLy.setCaLam(ca.getCaLam());
+        caQuanLy.setGioBatDau(ca.getGioBatDau()); caQuanLy.setGioKetThuc(ca.getGioKetThuc());
+        caQuanLy.setNhanVien(quanLy); caQuanLy.setPhong(phong);
+        LocalDate homNay = ca.getNgayLam();
+        LocalDate ngayKhac = homNay.getDayOfWeek() == DayOfWeek.MONDAY ? homNay.plusDays(1) : homNay.minusDays(1);
+        var caNgayKhac = new PhanCong("PC-QA-KHAC", nhaSi, phong, ngayKhac,
+                LocalTime.of(8,0), LocalTime.NOON, CaLam.SANG, "Kiểm tra ngày khác");
+        LocalDate dauTuan = homNay.with(DayOfWeek.MONDAY);
+        var caTuanTruoc = new PhanCong("PC-QA-TRUOC", nhaSi, phong, dauTuan.minusWeeks(1),
+                LocalTime.of(8,0), LocalTime.NOON, CaLam.SANG, "");
+        var caTuanSau = new PhanCong("PC-QA-SAU", nhaSi, phong, dauTuan.plusDays(13),
+                LocalTime.of(8,0), LocalTime.NOON, CaLam.SANG, "");
+        var khoangDaTai = new java.util.concurrent.atomic.AtomicReference<List<LocalDate>>();
+        int cotHomNay = homNay.getDayOfWeek().getValue() - 1;
+        int cotNgayKhac = ngayKhac.getDayOfWeek().getValue() - 1;
+        PhanCongBUS bus = new PhanCongBUS(null) {
+            @Override public List<PhongKham> layPhong() { return List.of(phong); }
+            @Override public List<PhanCong> layDanhSach(LocalDate tu, LocalDate den) {
+                khoangDaTai.set(List.of(tu, den));
+                return List.of(ca, caQuanLy, caNgayKhac, caTuanTruoc, caTuanSau);
+            }
+        };
+        NhanSuBUS nhanSu = new NhanSuBUS(null) {
+            @Override public List<NhanVien> layDanhSach() { return List.of(quanLy, leTan, nhaSi, yTa); }
+        };
+        PhanCongGUI p = edt(() -> new PhanCongGUI(bus, nhanSu));
+        waitFor(() -> p.bang.getRowCount() == 1);
+        edt(() -> {
+            var nguoi = (JComboBox<?>)get(p, "nv");
+            ok(nguoi.getItemCount() == 3 && java.util.stream.IntStream.range(0, nguoi.getItemCount())
+                    .noneMatch(i -> nguoi.getItemAt(i) == quanLy), "Combobox lọc Quản lý, giữ ba vai trò vận hành");
+            ok(p.bang.getColumnCount() == 7 && p.bang.getColumnName(0).contains("T2")
+                    && p.bang.getColumnName(6).contains("CN")
+                    && p.bang.getValueAt(0,cotHomNay) == ca && p.bang.getValueAt(0,cotNgayKhac) == caNgayKhac
+                    && khoangDaTai.get().equals(List.of(dauTuan, dauTuan.plusDays(6))),
+                    "Mặc định tải và hiển thị đủ tuần từ Thứ Hai đến Chủ nhật");
+            nutTheoTen(p,"‹ Tuần trước").doClick(0);
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount()==1 && p.bang.getValueAt(0,0)==caTuanTruoc);
+        edt(() -> {
+            ok(khoangDaTai.get().equals(List.of(dauTuan.minusDays(7), dauTuan.minusDays(1))),
+                    "Tuần trước lùi đúng bảy ngày và tải đủ tuần");
+            nutTheoTen(p,"Tuần sau ›").doClick(0);
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount()==1 && p.bang.getValueAt(0,cotNgayKhac)==caNgayKhac);
+        edt(() -> { nutTheoTen(p,"Tuần sau ›").doClick(0); return null; });
+        waitFor(() -> p.bang.getRowCount()==1 && p.bang.getValueAt(0,6)==caTuanSau);
+        edt(() -> {
+            ok(khoangDaTai.get().equals(List.of(dauTuan.plusDays(7), dauTuan.plusDays(13))),
+                    "Tuần sau tiến đúng bảy ngày và hiển thị ca Chủ nhật");
+            var boChon = (BoChonNgay)get(p,"ngayXem");
+            boChon.setNgay(LocalDate.of(2027,1,1));
+            boChon.postActionEvent();
+            return null;
+        });
+        waitFor(() -> !p.dangXuLy);
+        edt(() -> {
+            ok(khoangDaTai.get().equals(List.of(LocalDate.of(2026,12,28),LocalDate.of(2027,1,3)))
+                    && p.bang.getColumnName(0).contains("28/12") && p.bang.getColumnName(6).contains("03/01"),
+                    "Chọn ngày tải tuần tương ứng qua ranh giới năm");
+            nutTheoTen(p,"Tuần này").doClick(0);
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount()==1 && p.bang.getValueAt(0,cotNgayKhac)==caNgayKhac);
+        edt(() -> {
+            ok(khoangDaTai.get().equals(List.of(dauTuan,dauTuan.plusDays(6))), "Tuần này trở về tuần hiện tại");
+            return null;
+        });
+        edt(() -> {
+            text(p,"tim").setText("NV001"); text(p,"tim").postActionEvent();
+            ok(p.bang.getRowCount() == 0 && ((JLabel)get(p,"trong")).isVisible(),
+                    "Tìm Quản lý không hiện phân công và có trạng thái trống");
+            text(p,"tim").setText(""); text(p,"tim").postActionEvent();
+            p.bang.changeSelection(0, cotHomNay, false, false);
+            return null;
+        });
+        waitFor(() -> text(p,"ma").getText().equals("PC-QA"));
+        edt(() -> {
+            if (!ThoiGian.bayGio().toLocalTime().isAfter(LocalTime.of(23, 59, 58))) {
+                ok(p.sua.isEnabled() && !button(p,"huy").isEnabled(), "Ca đang diễn ra có nút sửa và khóa hủy");
+                p.sua.doClick(0);
+                ok(!text(p,"tuGio").isEditable() && text(p,"denGio").isEditable(), "Sửa ca đang diễn ra giữ giờ bắt đầu");
+                p.moi.doClick(0);
+            }
+            p.them.doClick(0);
+            ((JComboBox<?>)get(p, "ca")).setSelectedItem(CaLam.CHIEU);
+            ok(LocalTime.parse(text(p,"tuGio").getText()).equals(CaLam.CHIEU.getGioSomNhat())
+                    && LocalTime.parse(text(p,"denGio").getText()).equals(CaLam.CHIEU.getGioMuonNhat()),
+                    "Giờ mặc định ca chiều lấy từ CaLam");
+            ((JComboBox<?>)get(p,"nv")).setSelectedItem(leTan);
+            ok(!((JComboBox<?>)get(p,"pk")).isEnabled(), "Lễ tân không phải chọn phòng");
+            return null;
+        });
+        for (int[] size : new int[][] {{1366, 768}, {1920, 1080}}) {
+            render(p, size[0] - 208, size[1] - 84, "phan-cong-" + size[0] + ".png");
+            edt(() -> {
+                JButton huy = button(p,"huy");
+                JScrollPane ds = (JScrollPane)SwingUtilities.getAncestorOfClass(JScrollPane.class, p.bang);
+                ok(ds.getViewport().getWidth() == p.bang.getColumnModel().getTotalColumnWidth()
+                                && !ds.getHorizontalScrollBar().isVisible(), "Bảng tự dàn hết chiều rộng tại " + size[0]);
+                ok(huy.getY() == p.luu.getY() && p.moi.getY() == p.luu.getY()
+                                && p.luu.getWidth() >= p.luu.getMinimumSize().width
+                                && huy.getWidth() >= huy.getMinimumSize().width
+                                && huy.getParent().getHeight() >= huy.getHeight()
+                                && p.luu.getVisibleRect().contains(0, 0, p.luu.getWidth(), p.luu.getHeight()),
+                        "Làm mới, Hủy, Lưu nằm cùng hàng và đủ rộng tại " + size[0]);
+                return null;
+            });
+        }
+        LichCaNhanGUI caNhan = edt(() -> new LichCaNhanGUI(new PhanCongBUS(null) {
+            @Override public List<PhanCong> layDanhSach(LocalDate tu, LocalDate den) { return List.of(ca,caNgayKhac); }
+        }));
+        waitFor(() -> caNhan.bang.getRowCount()==1);
+        edt(() -> {
+            ok(caNhan.bang.getColumnCount()==7 && caNhan.bang.getValueAt(0,cotHomNay)==ca
+                    && caNhan.bang.getValueAt(0,cotNgayKhac)==null, "Lịch cá nhân mặc định chỉ hiện ca hôm nay");
+            ((JComboBox<?>)get(caNhan,"kieu")).setSelectedIndex(1);
+            return null;
+        });
+        waitFor(() -> caNhan.bang.getRowCount()==1 && caNhan.bang.getValueAt(0,cotNgayKhac)==caNgayKhac);
+        edt(() -> { caNhan.bang.changeSelection(0,cotNgayKhac,false,false); return null; });
+        waitFor(() -> children(caNhan.form).stream().anyMatch(x ->
+                x instanceof JTextField t && t.getText().equals("Kiểm tra ngày khác")));
+        edt(() -> {
+            ok(caNhan.bang.getSelectedColumn()==cotNgayKhac, "Lịch cá nhân chọn đúng chi tiết ca ở cột ngày khác");
+            return null;
+        });
+    }
+
+    private static NhanVien nhanVien(String ma, String ten, ChucVu chucVu) {
+        NhanVien n = new NhanVien();
+        n.setMaNV(ma); n.setHoTen(ten); n.setChucVu(chucVu); n.setTrangThaiLamViec(true);
+        return n;
     }
 
     static JButton nutTheoTen(Component goc, String ten) {
@@ -247,7 +505,7 @@ public class KiemThuRedesignLichHen {
         });
     }
 
-    static void awaitSnapshot(JComponent p,String name)throws Exception{for(int[] size:new int[][]{{1366,768},{1920,1080}}){render(p,size[0]-208,size[1]-84,name+"-"+size[0]+".png");edt(()->{JTable table=(JTable)get(p,"tblNgay");ok(p.getWidth()>1000&&table.getColumnCount()==6,"Layout "+name+" tại "+size[0]+"×"+size[1]);return null;});}}
+    static void awaitSnapshot(JComponent p,String name)throws Exception{for(int[] size:new int[][]{{1366,768},{1920,1080}}){render(p,size[0]-208,size[1]-84,name+"-"+size[0]+".png");edt(()->{JTable table=(JTable)get(p,"tblNgay");ok(p.getWidth()>1000&&table.getColumnCount()==7&&table.getColumnName(6).equals("Nguồn lịch"),"Layout "+name+" tại "+size[0]+"×"+size[1]);return null;});}}
     static JFrame preview()throws Exception{return edt(()->{GiaoDienChung.caiDat();Fixture f=new Fixture();var p=page(f);JFrame w=new JFrame("DentaFlow • Kiểm tra UI • Không ghi database");w.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);JPanel root=new JPanel(new BorderLayout());JPanel menu=GiaoDienChung.doc();menu.setOpaque(true);menu.setBackground(Color.WHITE);menu.setPreferredSize(new Dimension(208,0));menu.setBorder(new javax.swing.border.EmptyBorder(24,16,16,16));GiaoDienChung.them(menu,GiaoDienChung.chu("DentaFlow",23,true));GiaoDienChung.them(menu,GiaoDienChung.chu("Lễ tân · KIỂM THỬ UI",12,false));for(String name:List.of("Dashboard","Tiếp nhận & Lịch hẹn","Hồ sơ bệnh nhân","Thu ngân","Lịch làm việc"))GiaoDienChung.them(menu,GiaoDienChung.nut(name,false));root.add(menu,BorderLayout.WEST);JPanel content=new JPanel(new BorderLayout());JLabel header=GiaoDienChung.chu("Lễ tân / Tiếp nhận & Lịch hẹn                       DỮ LIỆU KIỂM THỬ · KHÔNG KẾT NỐI SQL",12,false);header.setBorder(new javax.swing.border.EmptyBorder(16,24,16,24));content.add(header,BorderLayout.NORTH);content.add(p);root.add(content);w.setContentPane(root);w.setSize(1366,768);w.setLocationRelativeTo(null);w.setVisible(true);return w;});}
     static void nativeDialog() throws Exception {
         JFrame w=preview();
@@ -289,11 +547,92 @@ public class KiemThuRedesignLichHen {
         });
         render(((JDialog)get(p,"hopThoai")).getContentPane(),((JDialog)get(p,"hopThoai")).getContentPane().getWidth(),((JDialog)get(p,"hopThoai")).getContentPane().getHeight(),"dialog-dat-lich-native-layout.png");
         edt(()->{button(p,"btnDong").doClick(0);return null;});waitFor(()->get(p,"hopThoai")==null);
+        edt(() -> {
+            ((JTable)get(p,"tblNgay")).setRowSelectionInterval(0,0);
+            button(p,"btnChiTiet").doClick(0);
+            return null;
+        });
+        waitFor(() -> get(p,"hopThoai") instanceof JDialog d && d.isShowing()
+                && ((JLabel)get(p,"lblHoSo")).getText().startsWith("Đã có hồ sơ"));
+        JDialog xem = (JDialog)get(p,"hopThoai");
+        edt(() -> {
+            ok(!button(p,"btnTraHoSo").isEnabled() && !button(p,"btnLuu").isShowing(),
+                    "Dialog Chi tiết khóa tra cứu thủ công và không có nút Lưu");
+            return null;
+        });
+        render(xem.getContentPane(), xem.getContentPane().getWidth(), xem.getContentPane().getHeight(), "dialog-chi-tiet-native.png");
+        edt(() -> { button(p,"btnDong").doClick(0); return null; });
+        waitFor(() -> get(p,"hopThoai") == null);
+        edt(() -> { nutTheoTen(p,"Tiếp nhận không hẹn").doClick(0); return null; });
+        waitFor(() -> get(p,"hopThoai") instanceof JDialog d && d.isShowing());
+        JDialog walk = (JDialog)get(p,"hopThoai");
+        edt(() -> {
+            JButton tra = button(p,"btnTraHoSo");
+            JTextField sdt = text(p,"txtSDT");
+            Rectangle nut = SwingUtilities.convertRectangle(tra.getParent(), tra.getBounds(), walk.getContentPane());
+            Rectangle o = SwingUtilities.convertRectangle(sdt.getParent(), sdt.getBounds(), walk.getContentPane());
+            ok(nut.y == o.y && nut.height == o.height && Color.WHITE.equals(color(tra,"getForeground")),
+                    "Dialog không hẹn đặt nút Tra cứu cùng hàng SĐT và chữ trắng (" + nut.y + "/" + nut.height
+                            + " và " + o.y + "/" + o.height + ")");
+            ok(!button(p,"btnTaoPhieu").isEnabled(), "Dialog không hẹn khóa tạo phiếu trước khi tra cứu");
+            sdt.setText("0900000001"); sdt.postActionEvent();
+            return null;
+        });
+        waitFor(() -> ((JLabel)get(p,"lblHoSo")).getText().startsWith("Chưa có hồ sơ bệnh án"));
+        render(walk.getContentPane(), walk.getContentPane().getWidth(), walk.getContentPane().getHeight(), "dialog-tiep-nhan-khong-hen-native.png");
+        edt(() -> { button(p,"btnDong").doClick(0); return null; });
+        waitFor(() -> get(p,"hopThoai") == null);
         edt(()->{ok(w.isShowing(),"Đóng dialog trả về trang lịch");w.dispose();return null;});
     }
+    private static void kiemTraGoiYSDT() throws Exception {
+        var o=new JTextField(22);
+        var daChon=new java.util.concurrent.atomic.AtomicInteger();
+        var w=edt(() -> {
+            var frame=new JFrame("Kiểm thử gợi ý SĐT");
+            frame.add(o,BorderLayout.NORTH);
+            TimSDTGUI.goiYHoSo(o,tu -> List.of(new BenhNhan("BN-KT","Bệnh nhân kiểm thử",true,null,"0900000048","")),
+                    () -> true,daChon::incrementAndGet,loi -> {throw new AssertionError(loi);});
+            frame.setSize(450,230);
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+            frame.toFront();
+            o.requestFocusInWindow();
+            return frame;
+        });
+        try {
+            waitFor(o::isFocusOwner);
+            edt(() -> {o.setText("48");return null;});
+            waitFor(() -> mucGoiYSDT()!=null);
+            edt(() -> {
+                var muc=mucGoiYSDT();
+                muc.doClick(0);
+                ok(o.getText().equals("0900000048")&&daChon.get()==1&&!muc.isShowing(),
+                        "Gợi ý SĐT mở khi gõ và chọn được số đầy đủ");
+                return null;
+            });
+        } finally {edt(() -> {w.dispose();return null;});}
+    }
+
+    private static JMenuItem mucGoiYSDT() {
+        return Arrays.stream(Window.getWindows()).flatMap(w -> children(w).stream())
+                .filter(c -> c instanceof JMenuItem n && n.isShowing() && n.getText().startsWith("0900000048"))
+                .map(JMenuItem.class::cast).findFirst().orElse(null);
+    }
+
     public static void main(String[] args)throws Exception{
         System.setOut(new PrintStream(System.out,true,StandardCharsets.UTF_8));Files.createDirectories(OUT);
         if(Arrays.asList(args).contains("--preview")){auto=false;preview();return;}
-        styles();checkPage();if(Arrays.asList(args).contains("--native"))nativeDialog();System.out.println("TOTAL "+dem+" PASS");System.exit(0);
+        try {
+            styles(); checkPage(); hoSoVaTiepNhan(); phanCong();
+            if (Arrays.asList(args).contains("--native")) {
+                nativeDialog();
+                kiemTraGoiYSDT();
+            }
+            System.out.println("TOTAL " + dem + " PASS");
+        } catch (Throwable loi) {
+            loi.printStackTrace();
+            System.exit(1);
+        }
+        System.exit(0);
     }
 }

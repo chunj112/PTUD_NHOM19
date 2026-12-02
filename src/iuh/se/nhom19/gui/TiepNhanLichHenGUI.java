@@ -3,14 +3,15 @@ package iuh.se.nhom19.gui;
 import iuh.se.nhom19.entity.enums.*;
 
 import java.awt.*;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.time.*;
 import java.time.format.*;
 import javax.swing.*;
 import java.util.List;
 import java.util.ArrayList;
+import iuh.se.nhom19.bus.DeXuatTaiKhamBUS;
+import iuh.se.nhom19.bus.HoSoBenhNhanBUS;
 import iuh.se.nhom19.bus.TiepNhanBUS;
+import iuh.se.nhom19.bus.TiepNhanBUS.HoSoTraCuu;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.utils.PhienDangNhap;
 import iuh.se.nhom19.utils.ThoiGian;
@@ -21,6 +22,7 @@ import javax.swing.table.*;
 /** Trang lịch toàn chiều rộng, form trong dialog; giữ toàn bộ nghiệp vụ ở BUS. */
 public class TiepNhanLichHenGUI extends JPanel {
     private final TiepNhanBUS bus;
+    private final PhienDangNhap phien;
     private JDialog hopThoai;
     private final JLabel tieuDeHopThoai=GiaoDienChung.chu("",22,true);
     private final JButton btnChiTiet=PhongCachLichHen.nut("Xem chi tiết",false);
@@ -46,7 +48,6 @@ public class TiepNhanLichHenGUI extends JPanel {
     private List<PhanCong> danhSachCa = new ArrayList<>();
     private List<LichHen> lichTrongNgay = new ArrayList<>();
     private final JComboBox<DichVu> cboDichVu = new JComboBox<>();
-    private final JTextField timDichVu=new JTextField();
     private List<DichVu> danhMucDichVu=new ArrayList<>();
     private final DefaultListModel<DichVuLichHen> dichVuChon = new DefaultListModel<>();
     private final JList<DichVuLichHen> lstDichVu = new JList<>(dichVuChon);
@@ -55,8 +56,11 @@ public class TiepNhanLichHenGUI extends JPanel {
     private final JLabel lblThoiLuong = GiaoDienChung.chu("Chưa chọn dịch vụ", 11, false);
     private LichHen lichDangChon;
     private DeXuatTaiKham deXuatDangChon;
-    private boolean khongHenHienTai;
-    private boolean dangTiepNhan;
+    private enum CheDo { VIEW, CREATE, EDIT, TIEP_NHAN_HEN, TIEP_NHAN_KHONG_HEN }
+    private enum TrangThaiTra { CHUA_XAC_MINH, DANG_TRA, KHONG_TIM_THAY, CHO_CHON, DA_CHON }
+    private CheDo cheDo = CheDo.VIEW;
+    private TrangThaiTra trangThaiTra = TrangThaiTra.CHUA_XAC_MINH;
+    private HoSoTraCuu hoSoDaChon;
     private boolean dangGhi;
     private final java.util.Map<JTextField, Boolean> oNhapKhiGhi = new java.util.IdentityHashMap<>();
     private boolean gioiTinhKhiGhi;
@@ -83,12 +87,17 @@ public class TiepNhanLichHenGUI extends JPanel {
     private final JPanel vungNutLich = new JPanel(new BorderLayout());
     private final JLabel lblThongBao = GiaoDienChung.chu(" ", 11, false);
     private int lanThongBao;
-    private final JLabel lblHoSo = GiaoDienChung.chu("Chưa kiểm tra hồ sơ", 11, false);
+    private final JLabel lblHoSo = GiaoDienChung.chu("Chưa xác minh", 11, false);
+    private final JButton btnTraHoSo = PhongCachLichHen.nut("Tra cứu SĐT", true);
+    private final JButton btnTaoPhieu = PhongCachLichHen.nut("Tạo phiếu khám", true);
+    private final JComboBox<HoSoTraCuu> cboKetQuaHoSo = new JComboBox<>();
+    private final JPanel vungKetQuaHoSo = PhongCachLichHen.oNhap("Chọn bệnh nhân khớp với SĐT", cboKetQuaHoSo);
     private final JTextField txtHoTen = new JTextField(), txtSDT = new JTextField();
     private final BoChonNgay txtNgay = new BoChonNgay();
     private final JTextField txtPhong = new JTextField();
     private final JTextField txtKetThuc = new JTextField(), txtLyDo = new JTextField();
-    private final JTextField txtNgaySinh = new BoChonNgay(LocalDate.of(2000, 1, 1)), txtDiaChi = new JTextField();
+    private final BoChonNgay txtNgaySinh = new BoChonNgay(LocalDate.of(2000, 1, 1));
+    private final JTextField txtDiaChi = new JTextField();
     private final JComboBox<String> cboNhaSi = new JComboBox<>(), cboCa = new JComboBox<>();
     private final JComboBox<String> cboGio = new JComboBox<>();
     private final JComboBox<String> cboGioiTinh = new JComboBox<>(new String[] { "Chọn giới tính", "Nam", "Nữ" });
@@ -99,16 +108,15 @@ public class TiepNhanLichHenGUI extends JPanel {
     private final JButton btnHuy = GiaoDienChung.nut("Hủy lịch", false);
     private final JButton btnHuyTrang = PhongCachLichHen.nut("Hủy lịch", false);
     private final JButton btnTiepNhan = GiaoDienChung.nut("Tiếp nhận", true);
+    private final JButton btnDeXuatHoSo=PhongCachLichHen.nut("Xem đề xuất tái khám",false);
     private final DefaultTableModel bangNgay = new DefaultTableModel(
-            new String[] { "Giờ hẹn", "Khách hàng", "SĐT", "Nha sĩ", "Phòng", "Trạng thái" }, 0) {
+            new String[] { "Giờ hẹn", "Khách hàng", "SĐT", "Nha sĩ", "Phòng", "Trạng thái","Nguồn lịch" }, 0) {
         public boolean isCellEditable(int hang, int cot) {
             return false;
         }
     };
     private final JTable tblNgay = new JTable(bangNgay);
     private boolean dangDienDuLieu;
-    private String soHoSoDaTra = "";
-    private String tenTuHoSo;
 
     public TiepNhanLichHenGUI(PhienDangNhap phien) {
         this(phien,new TiepNhanBUS(phien));
@@ -117,6 +125,11 @@ public class TiepNhanLichHenGUI extends JPanel {
     // Package-private injection point used only by GUI tests outside src.
     TiepNhanLichHenGUI(PhienDangNhap phien,TiepNhanBUS nguonBUS) {
         this.bus=nguonBUS;
+        this.phien=phien;
+        btnDeXuatHoSo.setVisible(false);
+        btnDeXuatHoSo.addActionListener(e->{
+            if(!dangGhi&&hoSoDaChon!=null)moDeXuat(hoSoDaChon.benhNhan().getSoDienThoai());
+        });
         vungNutLich.setOpaque(false);
         setLayout(new BorderLayout(0, 16));
         setBackground(GiaoDienChung.NEN);
@@ -128,46 +141,52 @@ public class TiepNhanLichHenGUI extends JPanel {
                 return super.getListCellRendererComponent(l,v instanceof DichVu d ? d.getTenDV()+" ("+d.getThoiGianThucHien()+" phút · "+java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("vi-VN")).format(d.getDonGia())+" đ tham khảo)" : "-- Chọn dịch vụ --",i,s,f);
             }
         });
-        timDichVu.setToolTipText("Nhập một phần tên dịch vụ để lọc danh mục");
-        timDichVu.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){public void insertUpdate(javax.swing.event.DocumentEvent e){locDichVu();}public void removeUpdate(javax.swing.event.DocumentEvent e){locDichVu();}public void changedUpdate(javax.swing.event.DocumentEvent e){locDichVu();}});
+        cboKetQuaHoSo.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                if (v instanceof HoSoTraCuu k) {
+                    BenhNhan b = k.benhNhan();
+                    v = b.getHoTen() + " · " + b.getMaBN()
+                            + (b.getNgaySinh() == null ? "" : " · " + b.getNgaySinh().format(dinhDang));
+                } else v = "Chọn đúng bệnh nhân";
+                return super.getListCellRendererComponent(l, v, i, s, f);
+            }
+        });
+        cboKetQuaHoSo.addActionListener(e -> {
+            if (dangDienDuLieu || dangGhi || !vungKetQuaHoSo.isVisible()) return;
+            chonKetQua((HoSoTraCuu) cboKetQuaHoSo.getSelectedItem());
+        });
+        btnTraHoSo.addActionListener(e -> capNhatHoSo());
+        btnTaoPhieu.addActionListener(e -> taoPhieuKham());
+        txtSDT.putClientProperty("JTextField.placeholderText", "Nhập 10 số điện thoại");
         txtSDT.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             private void doi() {
                 if (dangDienDuLieu || dangGhi)
                     return;
-                lanTraHoSo++;
-                soHoSoDaTra = "";
-                lblHoSo.setText("Tra cứu SĐT để kiểm tra hồ sơ");
-                lblHoSo.setForeground(GiaoDienChung.PHU);
-                if (tenTuHoSo != null && tenTuHoSo.equals(txtHoTen.getText()))
+                if (hoSoDaChon != null || cheDo == CheDo.TIEP_NHAN_KHONG_HEN)
                     txtHoTen.setText("");
-                tenTuHoSo = null;
-                if (dangTiepNhan && khongHenHienTai) {
-                    txtHoTen.setEditable(true);
+                if (cheDo == CheDo.TIEP_NHAN_KHONG_HEN) {
                     txtNgaySinh.setText("");
-                    txtNgaySinh.setEditable(true);
                     cboGioiTinh.setSelectedIndex(0);
-                    cboGioiTinh.setEnabled(true);
                     txtDiaChi.setText("");
-                    txtDiaChi.setEditable(true);
                 }
-                capNhatNutLuu();
+                datLaiTraCuu();
+                capNhatNhapBenhNhan();
             }
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { doi(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { doi(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { doi(); }
         });
-        txtSDT.addActionListener(e -> {
-            if (dangTiepNhan)
-                capNhatHoSo();
-            else
-                traHoSoDatLich();
-        });
+        txtSDT.addActionListener(e -> btnTraHoSo.doClick(0));
+        TimSDTGUI.goiYHoSo(txtSDT,new HoSoBenhNhanBUS(phien)::layDanhSach,
+                () -> !dangDienDuLieu && !dangGhi && deXuatDangChon==null,
+                this::capNhatHoSo, loi -> ghiTrangThaiHoSo("Chưa tải được gợi ý SĐT.", GiaoDienChung.DO));
         txtHoTen.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { capNhatNutLuu(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { capNhatNutLuu(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { capNhatNutLuu(); }
         });
         btnThemDV.addActionListener(e -> {
+            if (dangGhi || !dangDatLich()) return;
             DichVu d = (DichVu)cboDichVu.getSelectedItem();
             if (d == null) return;
             for (int i=0;i<dichVuChon.size();i++)
@@ -179,6 +198,7 @@ public class TiepNhanLichHenGUI extends JPanel {
             xoaThongBao(); capNhatDichVu();
         });
         btnBoDV.addActionListener(e -> {
+            if (dangGhi || !dangDatLich()) return;
             if (lstDichVu.getSelectedIndex()>=0) dichVuChon.remove(lstDichVu.getSelectedIndex());
             xoaThongBao(); capNhatDichVu();
         });
@@ -188,6 +208,11 @@ public class TiepNhanLichHenGUI extends JPanel {
             @Override public Component getListCellRendererComponent(JList<?> l,Object v,int index,boolean selected,boolean focus){
                 super.getListCellRendererComponent(l,v,index,selected,focus);
                 if(v instanceof DichVuLichHen d){String gia=danhMucDichVu.stream().filter(x->x.getMaDV().equals(d.getMaDV())).map(x->ThoiGian.tien(x.getDonGia())).findFirst().orElse("");setText(d.getTenDV()+" · "+d.getThoiLuong()+" phút"+(gia.isEmpty()?"":" · "+gia+" tham khảo"));setToolTipText(getText());}
+                if (!l.isEnabled()) {
+                    // VIEW khóa chọn dòng nhưng danh sách dịch vụ vẫn cần dễ đọc.
+                    setEnabled(true);
+                    setForeground(GiaoDienChung.CHU);
+                }
                 setBorder(new EmptyBorder(6,10,6,10));return this;
             }
         });
@@ -198,7 +223,7 @@ public class TiepNhanLichHenGUI extends JPanel {
         JTextField ngayXem=txtNgayXem;ngayXem.setText(ThoiGian.homNay().format(dinhDang));
         JTextField soLoc=txtLocSDT;
         soLoc.putClientProperty("JTextField.placeholderText","Tìm theo số điện thoại");
-        soLoc.setToolTipText("Nhập SĐT và nhấn Enter để lọc lịch. Để trống để xem lịch của ngày đang chọn.");
+        soLoc.setToolTipText("Nhập một phần SĐT để lọc lịch ngày hoặc lịch tuần.");
         JPanel loc=PhongCachLichHen.card();
         loc.add(PhongCachLichHen.hang(PhongCachLichHen.oNhap("Tìm kiếm SĐT",soLoc),
             PhongCachLichHen.oNhap("Ngày xem",ngayXem),PhongCachLichHen.oNhap("Nha sĩ",cboLocNhaSi),
@@ -221,23 +246,23 @@ public class TiepNhanLichHenGUI extends JPanel {
         tblNgay.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer(){
             @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean selected,boolean focus,int row,int col){
                 super.getTableCellRendererComponent(t,v,selected,false,row,col);
-                String value=String.valueOf(v);Color mau="Đã hủy".equals(value)?GiaoDienChung.DO:"Đã tiếp nhận".equals(value)?GiaoDienChung.XANH:GiaoDienChung.VANG;
+                String value=String.valueOf(v);Color mau=GiaoDienChung.mauTrangThai(v);
                 setForeground(mau);setBackground(selected?Color.decode("#EDF7F8"):row==hangHover?GiaoDienChung.NEN:Color.WHITE);
                 setFont(t.getFont().deriveFont(Font.BOLD,12f));setBorder(new EmptyBorder(10,12,10,12));setToolTipText(value);return this;
             }
         });
         tblNgay.addMouseMotionListener(new java.awt.event.MouseMotionAdapter(){public void mouseMoved(java.awt.event.MouseEvent e){int row=tblNgay.rowAtPoint(e.getPoint());if(row!=hangHover){hangHover=row;tblNgay.repaint();}}});
         tblNgay.addMouseListener(new java.awt.event.MouseAdapter(){public void mouseExited(java.awt.event.MouseEvent e){hangHover=-1;tblNgay.repaint();}public void mouseClicked(java.awt.event.MouseEvent e){if(e.getClickCount()==2&&tblNgay.getSelectedRow()>=0)moChiTiet();}});
-        int[] rong={145,220,150,220,85,175};
+        int[] rong={120,175,130,170,67,155,205};
         for(int i=0;i<rong.length;i++){tblNgay.getColumnModel().getColumn(i).setPreferredWidth(rong[i]);tblNgay.getColumnModel().getColumn(i).setMinWidth(i==4?65:i==5?145:100);}
         ngayCards.setOpaque(false);ngayCards.add(PhongCachLichHen.cuonBang(tblNgay),"BANG");ngayCards.add(PhongCachLichHen.trong(()->btnThem.doClick()),"TRONG");
         JPanel theBang=PhongCachLichHen.card();
         JPanel dauBang=new JPanel(new BorderLayout());dauBang.setOpaque(false);dauBang.add(GiaoDienChung.chu("Lịch hẹn theo ngày",16,true),BorderLayout.WEST);dauBang.add(soLich,BorderLayout.EAST);
         theBang.add(dauBang,BorderLayout.NORTH);theBang.add(ngayCards,BorderLayout.CENTER);ngay.add(theBang,BorderLayout.CENTER);
         tab.addTab("Lịch ngày",ngay);tab.addTab("Lịch tuần",taoLichTuan());
-        JPanel cheDo=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));cheDo.setOpaque(false);
+        JPanel nutCheDo=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));nutCheDo.setOpaque(false);
         JButton tabNgay=PhongCachLichHen.nut("Lịch ngày",false),tabTuan=PhongCachLichHen.nut("Lịch tuần",false);
-        cheDo.add(tabNgay);cheDo.add(tabTuan);
+        nutCheDo.add(tabNgay);nutCheDo.add(tabTuan);
         Runnable doiTab = () -> {
             GiaoDienChung.nutCheDo(tabNgay, tab.getSelectedIndex() == 0);
             GiaoDienChung.nutCheDo(tabTuan, tab.getSelectedIndex() == 1);
@@ -257,7 +282,7 @@ public class TiepNhanLichHenGUI extends JPanel {
         add(dauTrang, BorderLayout.NORTH);
         JPanel hangTacVu = new JPanel(new BorderLayout(12, 0));
         hangTacVu.setOpaque(false);
-        hangTacVu.add(cheDo, BorderLayout.WEST);
+        hangTacVu.add(nutCheDo, BorderLayout.WEST);
         hangTacVu.add(hanhDong, BorderLayout.EAST);
         JPanel trenBang = new JPanel(new BorderLayout(0, 12));
         trenBang.setOpaque(false);
@@ -280,7 +305,7 @@ public class TiepNhanLichHenGUI extends JPanel {
         btnDong.addActionListener(e->dongHopThoai());
         for(JButton b:new JButton[]{btnSua,btnLuu,btnMoi,btnHuy,btnTiepNhan,btnThemDV,btnBoDV})PhongCachLichHen.caoNut(b);
         lblThongBao.addPropertyChangeListener("text",e->{thongBaoTrang.setText(lblThongBao.getText());thongBaoTrang.setForeground(lblThongBao.getForeground());});
-        taiKham.addActionListener(e->moDeXuat(phien));
+        taiKham.addActionListener(e->moDeXuat(null));
         GiaoDienChung.nutNguyHiem(btnHuy);
         txtPhong.setEditable(false);
         txtKetThuc.setEditable(false);
@@ -317,7 +342,7 @@ public class TiepNhanLichHenGUI extends JPanel {
             }
         });
         btnLuu.addActionListener(e -> {
-            if (dangGhi || !kiemTraLienHe())
+            if (dangGhi || !dangDatLich() || !kiemTraLienHe())
                 return;
             try {
                 QuyTacDatLich.tongPhut(layDichVuChon());
@@ -327,6 +352,8 @@ public class TiepNhanLichHenGUI extends JPanel {
                         : deXuatDangChon == null ? null : deXuatDangChon.maDX());
                 h.setHoTen(txtHoTen.getText().trim());
                 h.setSoDienThoai(txtSDT.getText());
+                if (cheDo == CheDo.CREATE && hoSoDaChon != null)
+                    h.setMaBN(hoSoDaChon.benhNhan().getMaBN());
                 if (txtNgay.getNgay() == null)
                     throw new IllegalArgumentException("Chọn ngày hẹn.");
                 h.setNgayHen(txtNgay.getNgay());
@@ -345,7 +372,7 @@ public class TiepNhanLichHenGUI extends JPanel {
                     taiDuLieu();
                 }, () -> {
                     khoaKhiGhi(false);
-                    khoaForm(false);
+                    capNhatCheDoLich();
                 });
             } catch (Exception loi) {
                 thongBao(loi.getMessage());
@@ -369,7 +396,7 @@ public class TiepNhanLichHenGUI extends JPanel {
                     taiDuLieu();
                 }, () -> {
                     khoaKhiGhi(false);
-                    khoaForm(true);
+                    capNhatCheDoLich();
                 });
             }
         });
@@ -378,25 +405,14 @@ public class TiepNhanLichHenGUI extends JPanel {
             if (dangGhi)
                 return;
             if (!choBoNhap()) return;
-            dichVuChon.clear();
-            dangDienDuLieu = true;
-            tblNgay.clearSelection();
-            dangDienDuLieu = false;
-            txtHoTen.setText("");
-            txtSDT.setText("");
-            txtNgaySinh.setText("");
-            txtDiaChi.setText("");
-            txtLyDo.setText("");
-            cboNhaSi.setSelectedIndex(0);
-            cboCa.setSelectedIndex(0);
             moTiepNhan(true);
         });
-        txtSDT.addFocusListener(new FocusAdapter() {
-            public void focusLost(FocusEvent e) {
-                capNhatHoSo();
-            }
-        });
         soLoc.addActionListener(e -> {
+            xoaThongBao();
+            locDanhSach();
+        });
+        TimSDTGUI.khiNhap(soLoc,() -> {
+            if (dangGhi) return;
             xoaThongBao();
             locDanhSach();
         });
@@ -426,12 +442,15 @@ public class TiepNhanLichHenGUI extends JPanel {
                 capNhatCa();
             }
         });
+        datLaiTraCuu();
         hienFormLich();
-        khoaForm(true);
+        capNhatCheDoLich();
         taiDuLieu();
         taiCa();
         thucHien(bus::layDichVuDatLich, ds -> {
-            danhMucDichVu=ds;locDichVu();
+            danhMucDichVu = ds;
+            cboDichVu.addItem(null);
+            for (DichVu dv : ds) cboDichVu.addItem(dv);
         });
     }
 
@@ -451,14 +470,13 @@ public class TiepNhanLichHenGUI extends JPanel {
                 setForeground(GiaoDienChung.CHU);
                 if (v instanceof LichHen h) {
                     String trangThai = h.getTrangThai().getTenHienThi();
-                    String mau = h.getTrangThai() == TrangThaiLichHen.DA_HUY ? "#C43838"
-                            : h.getTrangThai() == TrangThaiLichHen.DA_DEN ? "#18794E" : "#8A6D00";
+                    String mau = String.format("#%06X",GiaoDienChung.mauTrangThai(h.getTrangThai().getTenHienThi()).getRGB()&0xFFFFFF);
                     setText("<html>" + h.getGioBatDau() + "–" + h.getGioKetThuc() + "<br>" + html(h.getHoTen()) + "<br>"
                             + html(h.getNhaSi().getHoTen()) + "<br><font color='#5B7185'>Nha sĩ</font><br>"
-                            + html(h.getMaPhong()) + "<br><font color='" + mau
+                            + html(h.getMaPhong()) + (h.getMaDX()==null?"":" · Tái khám") + "<br><font color='" + mau
                             + "'>" + trangThai + "</font></html>");
                     setToolTipText(h.getMaLH() + " · " + h.getHoTen() + " · Nha sĩ " + h.getNhaSi().getHoTen() + " · "
-                            + h.getMaPhong());
+                            + h.getMaPhong()+(h.getNhanTaiKham()==null?"":" · "+h.getNhanTaiKham()));
                     if (chon)
                         setBackground(Color.decode("#EDF7F8"));
                 } else {
@@ -550,7 +568,7 @@ public class TiepNhanLichHenGUI extends JPanel {
             case 2 -> h.getTrangThai() == TrangThaiLichHen.DA_HUY;
             default -> true;
         };
-        return hopTrangThai && h.getSoDienThoai().contains(txtLocSDT.getText().trim()) && (cboLocNhaSi.getSelectedIndex() <= 0
+        return hopTrangThai && TimSDTGUI.khop(h.getSoDienThoai(),txtLocSDT.getText().trim()) && (cboLocNhaSi.getSelectedIndex() <= 0
                 || (h.getNhaSi().getMaNV() + " · " + h.getNhaSi().getHoTen()).equals(cboLocNhaSi.getSelectedItem()));
     }
 
@@ -575,30 +593,22 @@ public class TiepNhanLichHenGUI extends JPanel {
 
     private void hienFormLich() {
         xoaThongBao();
-        dangTiepNhan = false;
-        lanTraHoSo++;
-        soHoSoDaTra = "";
-        tenTuHoSo = null;
-        khongHenHienTai = false;
-        lblHoSo.setText("Chưa kiểm tra hồ sơ");
-        lblHoSo.setForeground(GiaoDienChung.CHU);
         JPanel trai=GiaoDienChung.doc(),phai=GiaoDienChung.doc();
         PhongCachLichHen.them(trai,GiaoDienChung.chu("Bệnh nhân & dịch vụ",15,true));
-        JButton tra=PhongCachLichHen.nut("Tra cứu SĐT",false);
-        tra.addActionListener(e->traHoSoDatLich());txtSDT.putClientProperty("JTextField.placeholderText","Nhập 10 số điện thoại");
-        JPanel hangTra=new JPanel(new BorderLayout(8,0));hangTra.setOpaque(false);hangTra.add(PhongCachLichHen.oNhap("Số điện thoại *",txtSDT),BorderLayout.CENTER);
-        JPanel nutTra=new JPanel(new BorderLayout());nutTra.setOpaque(false);nutTra.add(tra,BorderLayout.SOUTH);hangTra.add(nutTra,BorderLayout.EAST);
-        PhongCachLichHen.them(trai,hangTra);PhongCachLichHen.them(trai,lblHoSo);
+        PhongCachLichHen.them(trai, hangKemNut("Số điện thoại *", txtSDT, btnTraHoSo));
+        PhongCachLichHen.them(trai, lblHoSo);
+        PhongCachLichHen.them(trai, vungKetQuaHoSo);
         PhongCachLichHen.them(trai,PhongCachLichHen.oNhap("Họ tên bệnh nhân *",txtHoTen));
-        timDichVu.putClientProperty("JTextField.placeholderText","Tìm dịch vụ theo tên");
-        PhongCachLichHen.them(trai,PhongCachLichHen.oNhap("Dịch vụ dự kiến *",timDichVu));
-        PhongCachLichHen.them(trai,PhongCachLichHen.oNhap("Chọn dịch vụ · Giá chỉ mang tính tham khảo",cboDichVu));
-        JPanel nutDV=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,0));nutDV.setOpaque(false);nutDV.add(btnBoDV);nutDV.add(btnThemDV);PhongCachLichHen.them(trai,nutDV);
+        PhongCachLichHen.them(trai, hangKemNut("Dịch vụ dự kiến *", cboDichVu, btnThemDV));
         JScrollPane ds=new JScrollPane(lstDichVu);ds.setPreferredSize(new Dimension(400,82));ds.setMinimumSize(new Dimension(0,82));ds.setMaximumSize(new Dimension(Integer.MAX_VALUE,82));ds.setBorder(BorderFactory.createLineBorder(GiaoDienChung.VIEN));
         lstDichVu.setBackground(Color.WHITE);lstDichVu.setSelectionBackground(Color.decode("#EDF7F8"));lstDichVu.setSelectionForeground(GiaoDienChung.CHU);lstDichVu.setFixedCellHeight(30);
         PhongCachLichHen.them(trai,ds);lblThoiLuong.setFont(lblThoiLuong.getFont().deriveFont(Font.BOLD,13f));
+        JPanel nutDV = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        nutDV.setOpaque(false);
+        nutDV.add(btnBoDV);
+        PhongCachLichHen.them(trai, nutDV);
         PhongCachLichHen.them(phai,GiaoDienChung.chu("Thời gian & phòng khám",15,true));
-        PhongCachLichHen.them(phai,PhongCachLichHen.hang(PhongCachLichHen.oNhap("Ngày khám *",txtNgay),PhongCachLichHen.oNhap("Ca còn chỗ *",cboCa)));
+        PhongCachLichHen.them(phai,PhongCachLichHen.hang(PhongCachLichHen.oNhap("Ngày khám *",txtNgay),PhongCachLichHen.oNhap("Ca làm việc *",cboCa)));
         PhongCachLichHen.them(phai,PhongCachLichHen.oNhap("Nha sĩ trong ca *",cboNhaSi));
         PhongCachLichHen.them(phai,PhongCachLichHen.hang(PhongCachLichHen.oNhap("Giờ bắt đầu *",cboGio),PhongCachLichHen.oNhap("Kết thúc dự kiến",txtKetThuc)));
         PhongCachLichHen.them(phai,PhongCachLichHen.oNhap("Phòng khám · Tự điền theo ca",txtPhong));
@@ -608,20 +618,40 @@ public class TiepNhanLichHenGUI extends JPanel {
         capNhatGio();
     }
 
-    private void khoaForm(boolean khoa) {
-        for (JTextField o : new JTextField[] { txtHoTen, txtSDT, txtNgay, txtLyDo })
-            o.setEditable(!khoa);
+    private JPanel hangKemNut(String nhan, JComponent oNhap, JButton nut) {
+        JPanel hang = new JPanel(new BorderLayout(8, 0));
+        hang.setOpaque(false);
+        hang.add(PhongCachLichHen.oNhap(nhan, oNhap), BorderLayout.CENTER);
+        JPanel benPhai = new JPanel(new BorderLayout());
+        benPhai.setOpaque(false);
+        benPhai.add(nut, BorderLayout.SOUTH);
+        hang.add(benPhai, BorderLayout.EAST);
+        hang.setMaximumSize(new Dimension(Integer.MAX_VALUE, hang.getPreferredSize().height));
+        return hang;
+    }
+
+    private boolean dangDatLich() {
+        return cheDo == CheDo.CREATE || cheDo == CheDo.EDIT;
+    }
+
+    private boolean dangTiepNhan() {
+        return cheDo == CheDo.TIEP_NHAN_HEN || cheDo == CheDo.TIEP_NHAN_KHONG_HEN;
+    }
+
+    private void capNhatCheDoLich() {
+        boolean khoa = dangGhi || !dangDatLich();
+        txtNgay.setEditable(!khoa);
+        txtLyDo.setEditable(!khoa);
         cboNhaSi.setEnabled(!khoa);
         cboCa.setEnabled(!khoa);
         cboGio.setEnabled(!khoa);
         cboDichVu.setEnabled(!khoa);
         lstDichVu.setEnabled(!khoa);
         btnThemDV.setEnabled(!khoa&&cboDichVu.getSelectedItem()!=null);
-        timDichVu.setEnabled(!khoa);
         btnBoDV.setEnabled(!khoa&&lstDichVu.getSelectedIndex()>=0);
         btnMoi.setEnabled(!khoa);
-        capNhatNutLuu();
-        btnThem.setEnabled(khoa);
+        capNhatNhapBenhNhan();
+        btnThem.setEnabled(!dangGhi && cheDo == CheDo.VIEW);
         boolean lichConHieuLuc = lichDangChon != null && lichDangChon.getTrangThai().conChoTiepNhan();
         btnSua.setEnabled(khoa && lichConHieuLuc);
         btnHuy.setEnabled(khoa && lichConHieuLuc);
@@ -630,13 +660,14 @@ public class TiepNhanLichHenGUI extends JPanel {
         btnHuyTrang.setVisible(lichConHieuLuc);
         // Chỉ trình bày nhóm thao tác đang dùng, không giữ ba hàng nút bị khóa.
         vungNutLich.removeAll();
-        if (khoa) {
-            vungNutLich.add(lichDangChon != null && lichDangChon.getTrangThai().conChoTiepNhan()
-                    ? GiaoDienChung.hang(btnSua, btnHuy, btnTiepNhan) : GiaoDienChung.hang(btnSua));
+        if (cheDo == CheDo.VIEW) {
+            if (lichConHieuLuc)
+                vungNutLich.add(GiaoDienChung.hang(btnSua, btnHuy, btnTiepNhan));
         } else {
             vungNutLich.add(GiaoDienChung.hang(btnMoi, btnLuu));
         }
         capNhatThongTinChon();
+        capNhatGio();
         vungNutLich.revalidate();
         vungNutLich.repaint();
     }
@@ -645,7 +676,8 @@ public class TiepNhanLichHenGUI extends JPanel {
         if (dangGhi || !choBoNhap())
             return;
         xoaFormLich();
-        khoaForm(false);
+        cheDo = CheDo.CREATE;
+        capNhatCheDoLich();
         LocalDate ngay = LocalDate.parse(txtNgayXem.getText(), dinhDang);
         txtNgay.setNgay(ngay.isBefore(ThoiGian.homNay()) ? ThoiGian.homNay() : ngay);
         taiCa();
@@ -662,7 +694,8 @@ public class TiepNhanLichHenGUI extends JPanel {
             cuaSo.dispose();
         }
         deXuatDangChon=null;
-        timDichVu.setText("");
+        cheDo = CheDo.VIEW;
+        datLaiTraCuu();
         lanTaiCa++;
         dangDienDuLieu = true;
         tblNgay.clearSelection();
@@ -688,12 +721,12 @@ public class TiepNhanLichHenGUI extends JPanel {
         cboGio.removeAllItems();
         dangDienDuLieu = false;
         hienFormLich();
-        khoaForm(true);
+        capNhatCheDoLich();
         banNhapGoc = anhNhap();
     }
 
     private void boChonLich() {
-        if (lichDangChon != null && !dangGhi && !dangTiepNhan && !txtHoTen.isEditable())
+        if (lichDangChon != null && !dangGhi && cheDo == CheDo.VIEW)
             xoaFormLich();
     }
 
@@ -710,8 +743,10 @@ public class TiepNhanLichHenGUI extends JPanel {
         if (dangGhi || lichDangChon == null || !lichDangChon.getTrangThai().conChoTiepNhan())
             return;
         xoaThongBao();
-        khoaForm(false);
-        dienDanhSachCa();
+        if (cheDo == CheDo.VIEW && trangThaiTra == TrangThaiTra.CHUA_XAC_MINH) capNhatHoSo();
+        cheDo = CheDo.EDIT;
+        capNhatCheDoLich();
+        taiCa();
         banNhapGoc = anhNhap();
         btnLuu.setText("Lưu thay đổi");
         moHopThoai("Sửa lịch hẹn");
@@ -721,14 +756,16 @@ public class TiepNhanLichHenGUI extends JPanel {
         if (dangGhi || !choBoNhap())
             return false;
         deXuatDangChon=null;
+        cheDo = CheDo.VIEW;
+        lanTaiCa++;
+        datLaiTraCuu();
         lichDangChon = h;
         dangDienDuLieu = true;
         if(h.getMaDX()!=null){String ma=h.getMaLH();thucHien(()->bus.layDeXuat(h.getMaDX()),dx->{if(lichDangChon!=null&&lichDangChon.getMaLH().equals(ma)){deXuatDangChon=dx;capNhatDichVu();}});}
         txtHoTen.setText(h.getHoTen());
         txtSDT.setText(h.getSoDienThoai());
         txtNgay.setText(h.getNgayHen().format(dinhDang));
-        txtPhong.setText(h.getMaPhong());
-        cboGio.setSelectedItem(h.getGioBatDau().toString());
+        hienCaDaLuu(h);
         txtLyDo.setText(h.getLyDoKham());
         dichVuChon.clear();
         cboDichVu.setSelectedItem(null);
@@ -736,133 +773,231 @@ public class TiepNhanLichHenGUI extends JPanel {
         lblThoiLuong.setText(dichVuChon.isEmpty() ? "Lịch cũ: chưa lưu dịch vụ dự kiến" : "Tổng: "+tongPhutChon()+" phút");
         dangDienDuLieu = false;
         hienFormLich();
-        khoaForm(true);
-        taiCa();
+        capNhatCheDoLich();
         return true;
     }
 
+    private void hienCaDaLuu(LichHen h) {
+        txtPhong.setText(h.getMaPhong());
+        cboCa.removeAllItems();
+        cboCa.addItem(h.getPhanCong() == null ? "Chưa xác định ca" : nhanCa(h.getPhanCong()));
+        cboNhaSi.removeAllItems();
+        cboNhaSi.addItem(h.getNhaSi().getMaNV() + " · " + h.getNhaSi().getHoTen());
+        cboGio.removeAllItems();
+        cboGio.addItem(h.getGioBatDau().toString());
+    }
+
     private void moTiepNhan(boolean khongHen) {
-        if (dangGhi || (!khongHen && (lichDangChon == null
-                || !lichDangChon.getTrangThai().conChoTiepNhan())))
+        if (dangGhi || (!khongHen && (cheDo != CheDo.VIEW || lichDangChon == null
+                || !lichDangChon.getTrangThai().conChoTiepNhan()
+                || !lichDangChon.getNgayHen().equals(ThoiGian.homNay()))))
             return;
+        if (khongHen) xoaFormLich();
         xoaThongBao();
-        deXuatDangChon=null;
-        dangTiepNhan = true;
-        khongHenHienTai = khongHen;
-        soHoSoDaTra = "";
-        lanTraHoSo++;
-        if (khongHen) {
-            lichDangChon = null;
-            txtNgay.setText(ThoiGian.homNay().format(dinhDang));
-            taiCa();
+        deXuatDangChon = null;
+        cheDo = khongHen ? CheDo.TIEP_NHAN_KHONG_HEN : CheDo.TIEP_NHAN_HEN;
+        datLaiTraCuu();
+        if (khongHen) txtNgay.setNgay(ThoiGian.homNay());
+
+        JPanel trai = GiaoDienChung.doc(), phai = GiaoDienChung.doc();
+        PhongCachLichHen.them(trai, GiaoDienChung.chu("Thông tin bệnh nhân", 15, true));
+        PhongCachLichHen.them(trai, hangKemNut("Số điện thoại *", txtSDT, btnTraHoSo));
+        PhongCachLichHen.them(trai, lblHoSo);
+        PhongCachLichHen.them(trai, vungKetQuaHoSo);
+        if(khongHen)PhongCachLichHen.them(trai,btnDeXuatHoSo);
+        PhongCachLichHen.them(trai, PhongCachLichHen.oNhap("Họ tên *", txtHoTen));
+        PhongCachLichHen.them(trai, PhongCachLichHen.hang(PhongCachLichHen.oNhap("Ngày sinh *", txtNgaySinh),
+                PhongCachLichHen.oNhap("Giới tính *", cboGioiTinh)));
+        PhongCachLichHen.them(trai, PhongCachLichHen.oNhap("Địa chỉ", txtDiaChi));
+
+        PhongCachLichHen.them(phai, GiaoDienChung.chu("Thông tin lần khám", 15, true));
+        if (!khongHen)
+            PhongCachLichHen.them(phai, GiaoDienChung.chu(lichDangChon.getMaLH() + " · "
+                    + lichDangChon.getGioBatDau() + "–" + lichDangChon.getGioKetThuc(), 13, false));
+        if(!khongHen&&lichDangChon.getNhanTaiKham()!=null){
+            var nhan=GiaoDienChung.chu("<html>"+html(lichDangChon.getNhanTaiKham())+"</html>",13,true);
+            nhan.setForeground(GiaoDienChung.CHU_DAO);
+            PhongCachLichHen.them(phai,nhan);
         }
-        JPanel trai=GiaoDienChung.doc(),phai=GiaoDienChung.doc();
-        PhongCachLichHen.them(trai,GiaoDienChung.chu("Thông tin bệnh nhân",15,true));
-        if(!khongHen && lichDangChon!=null)PhongCachLichHen.them(phai,GiaoDienChung.chu(lichDangChon.getMaLH()+" · "+lichDangChon.getGioBatDau()+"–"+lichDangChon.getGioKetThuc(),13,true));
-        txtSDT.setEditable(khongHen);txtHoTen.setEditable(khongHen);
-        PhongCachLichHen.them(trai,PhongCachLichHen.oNhap("Số điện thoại *",txtSDT));PhongCachLichHen.them(trai,lblHoSo);
-        PhongCachLichHen.them(trai,PhongCachLichHen.oNhap("Họ tên *",txtHoTen));
-        PhongCachLichHen.them(trai,PhongCachLichHen.hang(PhongCachLichHen.oNhap("Ngày sinh *",txtNgaySinh),PhongCachLichHen.oNhap("Giới tính *",cboGioiTinh)));
-        PhongCachLichHen.them(trai,PhongCachLichHen.oNhap("Địa chỉ",txtDiaChi));
-        cboNhaSi.setEnabled(khongHen);cboCa.setEnabled(khongHen);
-        PhongCachLichHen.them(phai,GiaoDienChung.chu("Thông tin lần khám",15,true));
-        PhongCachLichHen.them(phai,PhongCachLichHen.oNhap("Ca làm việc *",cboCa));PhongCachLichHen.them(phai,PhongCachLichHen.oNhap("Nha sĩ trong ca *",cboNhaSi));
-        PhongCachLichHen.them(phai,PhongCachLichHen.oNhap("Phòng khám",txtPhong));txtLyDo.setEditable(true);PhongCachLichHen.them(phai,PhongCachLichHen.oNhap("Lý do khám *",txtLyDo));
-        PhongCachLichHen.them(phai,GiaoDienChung.chu("<html>Khách mới được tạo hồ sơ lâu dài và phiếu khám trong cùng lần xác nhận.<br><br>Tiếp nhận thành công sẽ cấp số thứ tự và chuyển vào danh sách chờ khám.</html>",12,false));
-        JPanel p=haiCot(trai,phai);
-        JButton ve = PhongCachLichHen.nut("Về chi tiết lịch", false), tao = PhongCachLichHen.nut("Tạo phiếu khám", true);
+        cboNhaSi.setEnabled(khongHen);
+        cboCa.setEnabled(khongHen);
+        PhongCachLichHen.them(phai, PhongCachLichHen.oNhap("Ca làm việc *", cboCa));
+        PhongCachLichHen.them(phai, PhongCachLichHen.oNhap("Nha sĩ trong ca *", cboNhaSi));
+        PhongCachLichHen.them(phai, PhongCachLichHen.oNhap("Phòng khám", txtPhong));
+        txtLyDo.setEditable(true);
+        PhongCachLichHen.them(phai, PhongCachLichHen.oNhap("Lý do khám *", txtLyDo));
+
+        JButton ve = PhongCachLichHen.nut("Về chi tiết lịch", false);
         ve.addActionListener(e -> {
-            if (chonLich(lichDangChon))
-                moHopThoai("Chi tiết lịch hẹn");
-        });
-        tao.addActionListener(e -> {
-            if (dangGhi || !kiemTraLienHe())
-                return;
-            try {
-                LocalDate.parse(txtNgaySinh.getText().trim(), dinhDang);
-            } catch (DateTimeParseException loi) {
-                thongBao("Nhập ngày sinh hợp lệ theo dd/MM/yyyy.");
-                return;
-            }
-            if (cboGioiTinh.getSelectedIndex() == 0) {
-                thongBao("Chọn giới tính.");
-                return;
-            }
-            if (xacNhan("Tạo phiếu khám? Khách mới sẽ được tạo hồ sơ cùng lần tiếp nhận này.")) {
-                try {
-                    BenhNhan b = new BenhNhan();
-                    b.setHoTen(txtHoTen.getText().trim());
-                    b.setSoDienThoai(txtSDT.getText());
-                    b.setNgaySinh(LocalDate.parse(txtNgaySinh.getText(), dinhDang));
-                    b.setGioiTinh("Nam".equals(cboGioiTinh.getSelectedItem()));
-                    b.setDiaChi(txtDiaChi.getText());
-                    String ma = khongHenHienTai ? null : lichDangChon.getMaLH(), ca = caDangChon().getMaPC(),
-                            lyDo = txtLyDo.getText();
-                    tao.setEnabled(false);
-                    ve.setEnabled(false);
-                    khoaKhiGhi(true);
-                    thucHien(() -> bus.tiepNhan(ma, ca, b, lyDo), pk -> {
-                        khoaKhiGhi(false);
-                        xoaFormLich();
-                        thongBaoThanhCong("Đã tạo " + pk.getMaPhieuKham() + " · STT "
-                                + String.format("%03d", pk.getSoThuTu()) + " · Chờ khám");
-                        taiDuLieu();
-                    }, () -> {
-                        khoaKhiGhi(false);
-                        tao.setEnabled(true);
-                        ve.setEnabled(true);
-                    });
-                } catch (Exception loi) {
-                    thongBao(loi.getMessage());
-                }
-            }
+            if (!dangGhi && chonLich(lichDangChon)) moChiTiet();
         });
         JPanel nut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         nut.setOpaque(false);
-        if (!khongHen)
-            nut.add(ve);
-        nut.add(tao);
-        datForm(p,nut);banNhapGoc=anhNhap();capNhatHoSo();
-        moHopThoai(khongHen?"Tiếp nhận không hẹn":"Tiếp nhận lịch hẹn");
+        if (!khongHen) nut.add(ve);
+        nut.add(btnTaoPhieu);
+        datForm(haiCot(trai, phai), nut);
+        capNhatNhapBenhNhan();
+        if (khongHen) taiCa();
+        banNhapGoc = anhNhap();
+        if (!khongHen) capNhatHoSo();
+        moHopThoai(khongHen ? "Tiếp nhận không hẹn" : "Tiếp nhận lịch hẹn");
     }
 
-    private void capNhatHoSo() {
-        if (!dangTiepNhan)
-            return;
-        if (!txtSDT.getText().matches("0[0-9]{9}"))
-            return;
-        String sdt = txtSDT.getText();
-        if (sdt.equals(soHoSoDaTra))
-            return;
-        int lan = ++lanTraHoSo;
-        txtNgaySinh.setText("");
-        cboGioiTinh.setSelectedIndex(0);
-        txtDiaChi.setText("");
-        thucHien(() -> bus.traHoSo(sdt), b -> {
-            if (lan != lanTraHoSo || !dangTiepNhan || !txtSDT.getText().equals(sdt))
-                return;
-            soHoSoDaTra = sdt;
-            boolean co = b != null;
-            lblHoSo.setText(co ? "Đã có hồ sơ " + b.getMaBN() : "Chưa có hồ sơ — bổ sung thông tin");
-            lblHoSo.setForeground(co ? GiaoDienChung.XANH : GiaoDienChung.VANG);
-            txtNgaySinh.setEditable(!co);
-            cboGioiTinh.setEnabled(!co);
-            txtDiaChi.setEditable(!co);
-            txtHoTen.setEditable(!co && khongHenHienTai);
-            if (co) {
-                tenTuHoSo = b.getHoTen();
-                txtHoTen.setText(b.getHoTen());
-                txtNgaySinh.setText(b.getNgaySinh().format(dinhDang));
+    private void taoPhieuKham() {
+        if (dangGhi || !dangTiepNhan() || !daXacMinh() || !kiemTraLienHe()) return;
+        try {
+            BenhNhan b = new BenhNhan();
+            b.setHoTen(txtHoTen.getText().trim());
+            b.setSoDienThoai(txtSDT.getText());
+            if (hoSoDaChon != null) {
+                b.setMaBN(hoSoDaChon.benhNhan().getMaBN());
+            } else {
+                b.setNgaySinh(txtNgaySinh.getNgay());
+                if (b.getNgaySinh() == null || b.getNgaySinh().isAfter(ThoiGian.homNay()))
+                    throw new IllegalArgumentException("Chọn ngày sinh hợp lệ.");
+                if (cboGioiTinh.getSelectedIndex() == 0)
+                    throw new IllegalArgumentException("Chọn giới tính.");
+                b.setGioiTinh("Nam".equals(cboGioiTinh.getSelectedItem()));
+                b.setDiaChi(txtDiaChi.getText().trim());
+            }
+            boolean coHen = cheDo == CheDo.TIEP_NHAN_HEN;
+            String ma = coHen ? lichDangChon.getMaLH() : null;
+            String ca = coHen ? lichDangChon.getMaPC() : caDangChon().getMaPC();
+            if (ca == null) throw new IllegalArgumentException("Lịch hẹn chưa liên kết được với ca làm việc.");
+            String lyDo = txtLyDo.getText().trim();
+            if (lyDo.isBlank()) throw new IllegalArgumentException("Nhập lý do khám.");
+            if (!xacNhan("Tạo phiếu khám cho " + b.getHoTen() + " · " + b.getSoDienThoai() + "?")) return;
+            khoaKhiGhi(true);
+            thucHien(() -> bus.tiepNhan(ma, ca, b, lyDo), pk -> {
+                khoaKhiGhi(false);
+                xoaFormLich();
+                thongBaoThanhCong("Đã tạo " + pk.getMaPhieuKham() + " · STT "
+                        + String.format("%03d", pk.getSoThuTu()) + " · Chờ khám");
+                taiDuLieu();
+            }, () -> khoaKhiGhi(false));
+        } catch (IllegalArgumentException | DateTimeParseException loi) {
+            thongBao(loi.getMessage());
+        }
+    }
+
+    private void datLaiTraCuu() {
+        btnDeXuatHoSo.setVisible(false);
+        lanTraHoSo++;
+        hoSoDaChon = null;
+        trangThaiTra = TrangThaiTra.CHUA_XAC_MINH;
+        vungKetQuaHoSo.setVisible(false);
+        cboKetQuaHoSo.removeAllItems();
+        ghiTrangThaiHoSo("Chưa xác minh", GiaoDienChung.PHU);
+    }
+
+    private void ghiTrangThaiHoSo(String noiDung, Color mau) {
+        lblHoSo.setText(noiDung);
+        lblHoSo.setForeground(mau);
+    }
+
+    private boolean daXacMinh() {
+        return trangThaiTra == TrangThaiTra.DA_CHON || trangThaiTra == TrangThaiTra.KHONG_TIM_THAY;
+    }
+
+    private void capNhatNhapBenhNhan() {
+        boolean khachMoi = dangTiepNhan() && trangThaiTra == TrangThaiTra.KHONG_TIM_THAY && !dangGhi;
+        boolean nhapSDT = !dangGhi && (cheDo == CheDo.CREATE || cheDo == CheDo.TIEP_NHAN_KHONG_HEN);
+        txtSDT.setEditable(nhapSDT);
+        btnTraHoSo.setEnabled(nhapSDT && trangThaiTra != TrangThaiTra.DANG_TRA);
+        cboKetQuaHoSo.setEnabled(!dangGhi && (cheDo == CheDo.CREATE || dangTiepNhan()));
+        txtHoTen.setEditable((cheDo == CheDo.CREATE && hoSoDaChon == null && !dangGhi)
+                || (cheDo == CheDo.TIEP_NHAN_KHONG_HEN && khachMoi));
+        txtNgaySinh.setEditable(khachMoi);
+        cboGioiTinh.setEnabled(khachMoi);
+        txtDiaChi.setEditable(khachMoi);
+        btnTaoPhieu.setEnabled(!dangGhi && dangTiepNhan() && daXacMinh());
+        btnDeXuatHoSo.setEnabled(!dangGhi&&cheDo==CheDo.TIEP_NHAN_KHONG_HEN);
+        capNhatNutLuu();
+    }
+
+    private void chonKetQua(HoSoTraCuu k) {
+        hoSoDaChon = k;
+        if (k == null) {
+            trangThaiTra = TrangThaiTra.CHO_CHON;
+            if (cheDo == CheDo.TIEP_NHAN_KHONG_HEN || cheDo == CheDo.CREATE) txtHoTen.setText("");
+            if (dangTiepNhan()) {
+                txtNgaySinh.setText("");
+                txtDiaChi.setText("");
+                cboGioiTinh.setSelectedIndex(0);
+            }
+            ghiTrangThaiHoSo("Nhiều bệnh nhân cùng SĐT. Chọn đúng người.", GiaoDienChung.VANG);
+        } else {
+            trangThaiTra = TrangThaiTra.DA_CHON;
+            BenhNhan b = k.benhNhan();
+            ghiTrangThaiHoSo(k.coHoSo() ? "Đã có hồ sơ · " + b.getMaBN() : "Chưa có hồ sơ bệnh án · " + b.getMaBN(),
+                    k.coHoSo() ? GiaoDienChung.XANH : GiaoDienChung.VANG);
+            if (cheDo == CheDo.CREATE || dangTiepNhan()) txtHoTen.setText(b.getHoTen());
+            if (dangTiepNhan()) {
+                txtNgaySinh.setNgay(b.getNgaySinh());
                 cboGioiTinh.setSelectedItem(b.isGioiTinh() ? "Nam" : "Nữ");
                 txtDiaChi.setText(b.getDiaChi());
             }
-        });
+            if(cheDo==CheDo.TIEP_NHAN_KHONG_HEN&&phien!=null){
+                var so=b.getSoDienThoai();
+                thucHien(()->new DeXuatTaiKhamBUS(phien).timSDT(so),
+                        ds->btnDeXuatHoSo.setVisible(!ds.isEmpty()),null,
+                        ()->cheDo==CheDo.TIEP_NHAN_KHONG_HEN&&hoSoDaChon==k);
+            }
+        }
+        capNhatNhapBenhNhan();
+    }
+
+    private void capNhatHoSo() {
+        if (dangGhi || cheDo == CheDo.EDIT || trangThaiTra == TrangThaiTra.DANG_TRA) return;
+        String so = txtSDT.getText();
+        boolean lichDaLuu = cheDo == CheDo.VIEW || cheDo == CheDo.TIEP_NHAN_HEN;
+        LichHen lich = lichDaLuu ? lichDangChon : null;
+        if (lichDaLuu && lich == null) return;
+        String ma = lich == null ? null : lich.getMaBN();
+        if (ma == null) {
+            try {
+                bus.kiemTraSDT(so);
+            } catch (IllegalArgumentException loi) {
+                ghiTrangThaiHoSo("Chưa xác minh · SĐT phải có 10 số, bắt đầu bằng 0.", GiaoDienChung.DO);
+                return;
+            }
+        }
+        datLaiTraCuu();
+        int lan = lanTraHoSo;
+        CheDo lucTra = cheDo;
+        trangThaiTra = TrangThaiTra.DANG_TRA;
+        ghiTrangThaiHoSo("Đang xác minh hồ sơ…", GiaoDienChung.PHU);
+        capNhatNhapBenhNhan();
+        thucHien(() -> bus.traCuuHoSo(ma, so), ds -> {
+            boolean formChuaSua = banNhapGoc.equals(anhNhap());
+            if (ds.isEmpty()) {
+                trangThaiTra = TrangThaiTra.KHONG_TIM_THAY;
+                ghiTrangThaiHoSo(dangTiepNhan() ? "Chưa có hồ sơ · Chưa tìm thấy bệnh nhân"
+                        : "Chưa có hồ sơ · Sẽ tạo khi tiếp nhận", GiaoDienChung.VANG);
+                capNhatNhapBenhNhan();
+            } else if (ds.size() == 1) {
+                chonKetQua(ds.getFirst());
+            } else {
+                if (cheDo != CheDo.VIEW) {
+                    cboKetQuaHoSo.addItem(null);
+                    ds.forEach(cboKetQuaHoSo::addItem);
+                    cboKetQuaHoSo.setSelectedIndex(0);
+                    vungKetQuaHoSo.setVisible(true);
+                }
+                chonKetQua(null);
+            }
+            if (formChuaSua) banNhapGoc = anhNhap();
+        }, () -> {
+            trangThaiTra = TrangThaiTra.CHUA_XAC_MINH;
+            ghiTrangThaiHoSo("Chưa xác minh · Không tra cứu được hồ sơ", GiaoDienChung.DO);
+            capNhatNhapBenhNhan();
+        }, () -> lan == lanTraHoSo && so.equals(txtSDT.getText())
+                && (cheDo == lucTra || (lucTra == CheDo.VIEW && cheDo == CheDo.EDIT && lichDangChon == lich)));
     }
 
     private void khoaKhiGhi(boolean khoa) {
         if (khoa) {
             xoaThongBao();
-            lanTraHoSo++;
             for (JTextField o : new JTextField[] { txtHoTen, txtSDT, txtNgay, txtLyDo, txtNgaySinh, txtDiaChi }) {
                 oNhapKhiGhi.put(o, o instanceof BoChonNgay ngay ? ngay.duocChonNgay() : o.isEditable());
                 o.setEditable(false);
@@ -883,13 +1018,14 @@ public class TiepNhanLichHenGUI extends JPanel {
                 b.setEnabled(false);
         if (khoa) {
             cboDichVu.setEnabled(false); lstDichVu.setEnabled(false);
-            btnThemDV.setEnabled(false); btnBoDV.setEnabled(false);timDichVu.setEnabled(false);
+            btnThemDV.setEnabled(false); btnBoDV.setEnabled(false);
             cboCa.setEnabled(false); cboNhaSi.setEnabled(false); cboGio.setEnabled(false);
-        } else if (dangTiepNhan) {
+        } else if (dangTiepNhan()) {
             // Nếu tiếp nhận lỗi, khách không hẹn vẫn được chọn lại ca/nha sĩ để thử lại.
-            cboCa.setEnabled(khongHenHienTai);
-            cboNhaSi.setEnabled(khongHenHienTai);
+            cboCa.setEnabled(cheDo == CheDo.TIEP_NHAN_KHONG_HEN);
+            cboNhaSi.setEnabled(cheDo == CheDo.TIEP_NHAN_KHONG_HEN);
         }
+        capNhatNhapBenhNhan();
     }
 
     private <T> void thucHien(java.util.concurrent.Callable<T> viec, java.util.function.Consumer<T> xong) {
@@ -898,6 +1034,11 @@ public class TiepNhanLichHenGUI extends JPanel {
 
     private <T> void thucHien(java.util.concurrent.Callable<T> viec, java.util.function.Consumer<T> xong,
             Runnable khiLoi) {
+        thucHien(viec, xong, khiLoi, () -> true);
+    }
+
+    private <T> void thucHien(java.util.concurrent.Callable<T> viec, java.util.function.Consumer<T> xong,
+            Runnable khiLoi, java.util.function.BooleanSupplier conHopLe) {
         int lan = lanThongBao;
         new SwingWorker<T, Void>() {
             protected T doInBackground() throws Exception {
@@ -905,6 +1046,7 @@ public class TiepNhanLichHenGUI extends JPanel {
             }
 
             protected void done() {
+                if (!conHopLe.getAsBoolean()) return;
                 try {
                     xong.accept(get());
                 } catch (Exception e) {
@@ -948,7 +1090,7 @@ public class TiepNhanLichHenGUI extends JPanel {
                         danhSach.add(h);
                         bangNgay.addRow(new Object[] { h.getGioBatDau() + "–" + h.getGioKetThuc(), h.getHoTen(),
                                 h.getSoDienThoai(), h.getNhaSi().getHoTen(), h.getMaPhong(),
-                                h.getTrangThai().getTenHienThi() });
+                                h.getTrangThai().getTenHienThi(),java.util.Objects.toString(h.getNhanTaiKham(),"—") });
                     }
                 }
                 for (String t : ten)
@@ -957,8 +1099,8 @@ public class TiepNhanLichHenGUI extends JPanel {
                     cboLocNhaSi.setSelectedItem(boLoc);
                 dangDienDuLieu = false;
                 locDanhSach();
-                if (!dangTiepNhan && !txtHoTen.isEditable())
-                    khoaForm(true);
+                if (cheDo == CheDo.VIEW)
+                    capNhatCheDoLich();
             });
         } catch (DateTimeParseException e) {
             thongBao("Ngày xem theo dd/MM/yyyy.");
@@ -971,7 +1113,7 @@ public class TiepNhanLichHenGUI extends JPanel {
     }
 
     private void taiCa() {
-        if (dangDienDuLieu) return;
+        if (dangDienDuLieu || cheDo == CheDo.VIEW || cheDo == CheDo.TIEP_NHAN_HEN) return;
         try {
             LocalDate ngay = txtNgay.getNgay();
             int lan = ++lanTaiCa;
@@ -983,6 +1125,7 @@ public class TiepNhanLichHenGUI extends JPanel {
             cboGio.removeAllItems(); txtPhong.setText(""); txtKetThuc.setText("");
             dangDienDuLieu = false;
             if (ngay == null) return;
+            String lucTai = anhNhap();
             thucHien(() -> {
                 DuLieuCa k = new DuLieuCa();
                 k.ca = bus.layCa(ngay);
@@ -990,6 +1133,7 @@ public class TiepNhanLichHenGUI extends JPanel {
                 return k;
             }, k -> {
                 if (lan != lanTaiCa) return;
+                boolean daNhap = !lucTai.equals(anhNhap());
                 danhSachCa = new ArrayList<>(k.ca);
                 lichTrongNgay = new ArrayList<>(k.lich);
                 dienDanhSachCa();
@@ -998,6 +1142,7 @@ public class TiepNhanLichHenGUI extends JPanel {
                         cboCa.setSelectedItem(nhanCa(ca));cboNhaSi.setSelectedItem(nhanNhaSi(ca));break;
                     }
                 }
+                if (!daNhap && lucTai.equals(banNhapGoc)) banNhapGoc = anhNhap();
             });
         } catch (DateTimeParseException e) {
             thongBao("Ngày hẹn theo dd/MM/yyyy.");
@@ -1012,12 +1157,6 @@ public class TiepNhanLichHenGUI extends JPanel {
         return ca.getNhanVien().getMaNV() + " · " + ca.getNhanVien().getHoTen();
     }
 
-    private void locDichVu(){
-        String tu=timDichVu.getText().trim().toLowerCase(java.util.Locale.ROOT);
-        cboDichVu.removeAllItems();cboDichVu.addItem(null);
-        for(var dv:danhMucDichVu)if(dv.getTenDV().toLowerCase(java.util.Locale.ROOT).contains(tu))cboDichVu.addItem(dv);
-    }
-
     private int tongPhutChon() {
         if (dichVuChon.isEmpty()) return 0;
         return Math.max(QuyTacDatLich.tongPhut(layDichVuChon()),deXuatDangChon==null?0:deXuatDangChon.thoiLuongDuKien());
@@ -1030,7 +1169,7 @@ public class TiepNhanLichHenGUI extends JPanel {
     }
 
     private boolean caConCho(PhanCong ca) {
-        if (dangTiepNhan || !cboGio.isEnabled()) return true;
+        if (dangTiepNhan()) return true;
         int phut = tongPhutChon();
         return !QuyTacDatLich.gioTrong(ca, phut == 0 ? 15 : phut, lichTrongNgay,
                 lichDangChon == null ? null : lichDangChon.getMaLH(), ThoiGian.bayGio()).isEmpty();
@@ -1039,7 +1178,7 @@ public class TiepNhanLichHenGUI extends JPanel {
     private void capNhatDichVu() {
         try {
             lblThoiLuong.setText(dichVuChon.isEmpty() ? "Chọn dịch vụ để xem giờ trống" : "Tổng thời lượng dự kiến: " + tongPhutChon() + " phút");
-            dienDanhSachCa();
+            if (dangDatLich()) dienDanhSachCa();
         } catch (IllegalArgumentException e) {
             cboGio.removeAllItems(); txtKetThuc.setText(""); thongBao(e.getMessage());
         }
@@ -1134,7 +1273,7 @@ public class TiepNhanLichHenGUI extends JPanel {
 
     private void capNhatGio() {
         Object gio = cboGio.getSelectedItem();
-        if (!cboGio.isEnabled() && lichDangChon != null) {
+        if (cheDo == CheDo.VIEW && lichDangChon != null) {
             txtKetThuc.setText(lichDangChon.getGioKetThuc() + " · " + Duration.between(lichDangChon.getGioBatDau(),lichDangChon.getGioKetThuc()).toMinutes() + " phút");
             capNhatNutLuu();
             return;
@@ -1146,7 +1285,8 @@ public class TiepNhanLichHenGUI extends JPanel {
     }
 
     private void capNhatNutLuu() {
-        btnLuu.setEnabled(!dangGhi && !dangTiepNhan && txtHoTen.isEditable()
+        btnLuu.setEnabled(!dangGhi && dangDatLich()
+                && (cheDo == CheDo.EDIT || (trangThaiTra != TrangThaiTra.DANG_TRA && trangThaiTra != TrangThaiTra.CHO_CHON))
                 && !txtHoTen.getText().isBlank() && txtSDT.getText().matches("0[0-9]{9}")
                 && !dichVuChon.isEmpty() && cboGio.isEnabled() && cboGio.getSelectedItem() != null);
     }
@@ -1195,7 +1335,7 @@ public class TiepNhanLichHenGUI extends JPanel {
         chanForm.removeAll();chanForm.setOpaque(true);chanForm.setBackground(Color.WHITE);chanForm.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1,0,0,0,GiaoDienChung.VIEN),new EmptyBorder(12,24,16,24)));
         lblThongBao.setPreferredSize(new Dimension(700,24));
         JPanel thongTin=new JPanel(new BorderLayout(16,0));thongTin.setOpaque(false);
-        if(!dangTiepNhan)thongTin.add(lblThoiLuong,BorderLayout.WEST);
+        if(!dangTiepNhan())thongTin.add(lblThoiLuong,BorderLayout.WEST);
         thongTin.add(lblThongBao,BorderLayout.CENTER);chanForm.add(thongTin,BorderLayout.NORTH);
         JPanel hanhDong=new JPanel(new BorderLayout(12,0));hanhDong.setOpaque(false);hanhDong.add(btnDong,BorderLayout.WEST);hanhDong.add(nut,BorderLayout.CENTER);chanForm.add(hanhDong,BorderLayout.SOUTH);
         vungForm.revalidate();vungForm.repaint();chanForm.revalidate();chanForm.repaint();
@@ -1226,12 +1366,17 @@ public class TiepNhanLichHenGUI extends JPanel {
         if(!choBoNhap())return;xoaFormLich();
     }
 
-    private void moChiTiet(){if(dangGhi||lichDangChon==null)return;moHopThoai("Chi tiết lịch hẹn");}
+    private void moChiTiet() {
+        if (dangGhi || lichDangChon == null || cheDo != CheDo.VIEW) return;
+        if (trangThaiTra == TrangThaiTra.CHUA_XAC_MINH) capNhatHoSo();
+        moHopThoai("Chi tiết lịch hẹn");
+    }
 
     private void capNhatThongTinChon(){
         btnChiTiet.setEnabled(lichDangChon!=null&&!dangGhi);
         if(lichDangChon==null){thongTinChon.setText("Chọn một lịch để xem chi tiết hoặc tiếp nhận");return;}
-        var h=lichDangChon;thongTinChon.setText("<html><b>"+html(h.getHoTen())+"</b> · "+html(h.getSoDienThoai())+"<br>"+h.getGioBatDau()+"–"+h.getGioKetThuc()+" · "+html(h.getMaPhong())+" · "+h.getTrangThai().getTenHienThi()+"</html>");
+        var h=lichDangChon;thongTinChon.setText("<html><b>"+html(h.getHoTen())+"</b> · "+html(h.getSoDienThoai())+"<br>"+h.getGioBatDau()+"–"+h.getGioKetThuc()+" · "+html(h.getMaPhong())+" · "+h.getTrangThai().getTenHienThi()
+                +(h.getNhanTaiKham()==null?"":"<br>"+html(h.getNhanTaiKham()))+"</html>");
     }
 
     private void capNhatTrong(){
@@ -1242,25 +1387,24 @@ public class TiepNhanLichHenGUI extends JPanel {
         soLich.setText(tblNgay.getRowCount()+" lịch hẹn");
     }
 
-    private void traHoSoDatLich(){
-        if(dangGhi||!txtSDT.isEditable())return;String so=txtSDT.getText().trim();int lan=++lanTraHoSo;
-        try{bus.kiemTraSDT(so);}catch(Exception loi){thongBao(loi.getMessage());txtSDT.requestFocusInWindow();return;}
-        lblHoSo.setText("Đang tìm hồ sơ");
-        thucHien(() -> bus.traHoSo(so), b -> {
-            if (lan != lanTraHoSo || !so.equals(txtSDT.getText().trim()))
-                return;
-            lblHoSo.setText(b == null ? "Chưa có hồ sơ · Sẽ tạo khi tiếp nhận" : "Đã có hồ sơ · " + b.getMaBN());
-            lblHoSo.setForeground(b == null ? GiaoDienChung.VANG : GiaoDienChung.XANH);
-            if (b != null) {
-                tenTuHoSo = b.getHoTen();
-                txtHoTen.setText(tenTuHoSo);
-            }
-        });
-    }
-
-    private void moDeXuat(PhienDangNhap phien){
-        if(dangGhi)return;JDialog d=new JDialog(SwingUtilities.getWindowAncestor(this),"Đề xuất tái khám",Dialog.ModalityType.DOCUMENT_MODAL);
-        d.add(new DeXuatTaiKhamPanel(phien,dx->{if(dangGhi||!choBoNhap())return;d.dispose();themMoi();deXuatDangChon=dx;txtSDT.setText(dx.soDienThoai());txtHoTen.setText(dx.hoTen());txtLyDo.setText(dx.lyDo());txtNgay.setNgay(dx.tuNgay().isBefore(ThoiGian.homNay())?ThoiGian.homNay():dx.tuNgay());dichVuChon.clear();dx.dichVu().forEach(dichVuChon::addElement);capNhatDichVu();taiCa();thongBao("Chọn ca và xác nhận giờ hẹn theo đề xuất "+dx.maDX());}));
+    private void moDeXuat(String so){
+        if(dangGhi)return;
+        Window owner=hopThoai==null?SwingUtilities.getWindowAncestor(this):hopThoai;
+        JDialog d=new JDialog(owner,"Đề xuất tái khám",Dialog.ModalityType.DOCUMENT_MODAL);
+        d.add(new DeXuatTaiKhamPanel(phien,so,dx->{
+            d.dispose();
+            if(dangGhi||!choBoNhap())return;
+            // Đợi dialog chọn đề xuất trả quyền điều khiển về form lịch.
+            SwingUtilities.invokeLater(()->{
+                themMoi();deXuatDangChon=dx;txtSDT.setText(dx.soDienThoai());txtHoTen.setText(dx.hoTen());
+                txtLyDo.setText(dx.lyDo());txtNgay.setNgay(dx.tuNgay().isBefore(ThoiGian.homNay())?ThoiGian.homNay():dx.tuNgay());
+                dichVuChon.clear();dx.dichVu().forEach(dichVuChon::addElement);capNhatDichVu();taiCa();
+                String huongDan=dx.denNgay()==null?"Ngày gợi ý "+dx.tuNgay().format(dinhDang)
+                        +" · Chọn ngày phù hợp, rồi chọn ca và giờ":"Chọn ca và giờ trong khoảng ngày đề xuất";
+                thongBao(huongDan+" · "+DeXuatTaiKham.nhanTaiKham(dx.tenPhacDo(),dx.tenDot())
+                        +(dx.tenBuoi()==null?"":" · "+dx.tenBuoi()));
+            });
+        }));
         d.setSize(Math.min(1050,getGraphicsConfiguration().getBounds().width-80),480);d.setLocationRelativeTo(this);d.setVisible(true);
     }
 
@@ -1272,7 +1416,7 @@ public class TiepNhanLichHenGUI extends JPanel {
     }
 
     private boolean choBoNhap() {
-        return !(txtHoTen.isEditable() || dangTiepNhan) || banNhapGoc.equals(anhNhap())
+        return cheDo == CheDo.VIEW || banNhapGoc.equals(anhNhap())
                 || xacNhan("Bỏ nội dung chưa lưu?");
     }
 

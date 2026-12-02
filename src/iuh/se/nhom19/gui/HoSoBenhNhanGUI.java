@@ -1,7 +1,6 @@
 package iuh.se.nhom19.gui;
 
 import java.time.*;
-import java.util.*;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -11,15 +10,18 @@ import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.utils.*;
 
 public class HoSoBenhNhanGUI extends ManHinhGUI {
+    private static final String GOI_Y = "Nhập một phần SĐT để tìm bệnh nhân.";
     private final HoSoBenhNhanBUS bus;
-    private List<BenhNhan> ds = new ArrayList<>();
+    private List<BenhNhan> ds = List.of();
     private BenhNhan chon;
     private int lanTim, lanLichSu;
     private final JTextField tim = new JTextField(), ma = new JTextField(), ten = new JTextField(),
             sdt = new JTextField(), diaChi = new JTextField();
     private final BoChonNgay sinh = new BoChonNgay(LocalDate.of(2000, 1, 1));
     private final JComboBox<String> gioiTinh = new JComboBox<>(new String[] { "Nam", "Nữ" });
-    private final JLabel ketQuaTim = GiaoDienChung.chu("Nhập số điện thoại để tra cứu bệnh nhân", 12, false);
+    private final JLabel ketQuaTim = GiaoDienChung.chu(GOI_Y, 12, false);
+    private final JButton timKiem = PhongCachLichHen.nut("Tìm kiếm", true);
+    private final Timer goiY = new Timer(275, e -> timHoSo());
     private final javax.swing.table.DefaultTableModel lichSu = new javax.swing.table.DefaultTableModel(
             new String[] { "Ngày", "Nha sĩ", "Lý do", "Trạng thái" }, 0) {
         public boolean isCellEditable(int r, int c) {
@@ -28,10 +30,14 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
     };
 
     public HoSoBenhNhanGUI(PhienDangNhap phien) {
+        this(new HoSoBenhNhanBUS(phien));
+    }
+
+    HoSoBenhNhanGUI(HoSoBenhNhanBUS bus) {
         super("Hồ sơ bệnh nhân", "Mã BN", "Họ tên", "SĐT", "Ngày sinh", "Giới tính");
-        bus = new HoSoBenhNhanBUS(phien);
-        themLoc(GiaoDienChung.oNhap("Số điện thoại bệnh nhân", tim));
-        JButton timKiem = GiaoDienChung.nut("Tìm kiếm", true);
+        this.bus = bus;
+        goiY.setRepeats(false);
+        themLoc(PhongCachLichHen.oNhap("Số điện thoại bệnh nhân", tim));
         themLoc(timKiem);
         timKiem.addActionListener(e -> timHoSo());
         tim.addActionListener(e -> timHoSo());
@@ -41,11 +47,11 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
             public void changedUpdate(DocumentEvent e) { kiemTraTuKhoa(); }
 
             private void kiemTraTuKhoa() {
-                // Đổi tiêu chí phải bỏ kết quả cũ ngay, kể cả truy vấn trước chưa trả về.
+                goiY.stop();
                 lanTim++;
                 hienKetQua(List.of());
-                xoaThongBao();
-                ketQuaTim.setText("Nhập số điện thoại để tra cứu bệnh nhân");
+                ketQuaTim.setText(GOI_Y);
+                if (HoSoBenhNhanBUS.tuKhoaSDTHopLe(tim.getText().trim())) goiY.restart();
             }
         });
         dong("Mã bệnh nhân", ma);
@@ -54,7 +60,9 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
         dong("Địa chỉ", diaChi);
         nutForm();
         them.setVisible(false);
-        JScrollPane cuon = new JScrollPane(new JTable(lichSu));
+        JTable bangLichSu=new JTable(lichSu);
+        PhongCachLichHen.toMauCotTrangThai(bangLichSu);
+        JScrollPane cuon = new JScrollPane(bangLichSu);
         cuon.setPreferredSize(new java.awt.Dimension(0, 180));
         JPanel duoi = new JPanel(new java.awt.BorderLayout(0, 6));
         duoi.setOpaque(false);
@@ -92,6 +100,7 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
             }
         });
         sua.addActionListener(e -> {
+            goiY.stop();
             lanTim++;
             khoa(true);
             ma.setEditable(false);
@@ -126,6 +135,7 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
     }
 
     private void timHoSo() {
+        goiY.stop();
         if (!dangXuLy && boNhap()) {
             thongBao.setText(" ");
             tai();
@@ -137,17 +147,19 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
     }
 
     private void tai(String ketQua) {
+        goiY.stop();
         String tu = tim.getText().trim();
         int lan = ++lanTim;
         hienKetQua(List.of());
         if (tu.isBlank()) {
-            ketQuaTim.setText("Nhập số điện thoại để tra cứu bệnh nhân");
+            ketQuaTim.setText(GOI_Y);
             if (ketQua != null)
                 bao(ketQua, false);
             return;
         }
-        if (!tu.matches("0[0-9]{9}")) {
-            bao("SĐT phải có 10 số, bắt đầu bằng 0.", true);
+        if (!HoSoBenhNhanBUS.tuKhoaSDTHopLe(tu)) {
+            ketQuaTim.setText(GOI_Y);
+            bao("Nhập từ 1 đến 10 chữ số để tìm bệnh nhân.", true);
             return;
         }
         ketQuaTim.setText(" ");
@@ -162,7 +174,13 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
                 try {
                     List<BenhNhan> m = get();
                     hienKetQua(m);
-                    ketQuaTim.setText(m.isEmpty() ? "Không tìm thấy bệnh nhân có SĐT này." : "Đã tìm thấy hồ sơ bệnh nhân.");
+                    if (m.isEmpty()) {
+                        ketQuaTim.setText("Không tìm thấy bệnh nhân có SĐT chứa " + tu + ".");
+                    } else if (m.size() == HoSoBenhNhanBUS.GIOI_HAN_GOI_Y && tu.length() < 10) {
+                        ketQuaTim.setText("Hiện " + m.size() + " gợi ý. Nhập thêm số để thu hẹp kết quả.");
+                    } else {
+                        ketQuaTim.setText("Tìm thấy " + m.size() + " hồ sơ. Chọn một dòng để xem.");
+                    }
                     if (ketQua != null)
                         bao(ketQua, false);
                 } catch (Exception loi) {
@@ -198,5 +216,20 @@ public class HoSoBenhNhanGUI extends ManHinhGUI {
         gioiTinh.setSelectedIndex(chon == null || chon.isGioiTinh() ? 0 : 1);
         khoa(false);
         ghiNhan();
+    }
+
+    @Override
+    protected void khoa(boolean suaForm) {
+        super.khoa(suaForm);
+        tim.setEnabled(!suaForm);
+        timKiem.setEnabled(!suaForm);
+    }
+
+    @Override
+    public void removeNotify() {
+        goiY.stop();
+        lanTim++;
+        lanLichSu++;
+        super.removeNotify();
     }
 }

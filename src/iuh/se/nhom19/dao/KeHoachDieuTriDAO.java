@@ -5,8 +5,31 @@ import java.util.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
 public class KeHoachDieuTriDAO {
+    public static final String SQL_BAO_GIA="14_BAO_GIA_DIEU_TRI_THEO_DON_VI.sql";
+    public record HangTuVan(String maKHDT,String benhNhan,String soDienThoai,String ten,String nhaSi,
+                           int soDot,java.math.BigDecimal gia) { }
+
+    public static boolean coThoaThuan(Connection c) throws SQLException {
+        return GiaoDichDAO.coCot(c,"KeHoachDieuTri","maGoiDieuTri");
+    }
+
+    public static void canThoaThuan(Connection c) throws SQLException {
+        LenhDAO.canBang(c,"KeHoachDieuTri","maGoiDieuTri",GoiDieuTriDAO.SCRIPT);
+    }
+
+    public static boolean coBaoGia(Connection c) throws SQLException {
+        return GiaoDichDAO.coCot(c,"KeHoachDieuTri","tinhTheoDonVi");
+    }
+
+    public static boolean choPhatSinh(Connection c,String maDot) throws SQLException {
+        return coBaoGia(c)&&!LenhDAO.doc(c,"SELECT maDot FROM dbo.DotDieuTri WHERE maDot=? AND choXacNhanPhatSinh=1",
+                r->r.getString(1),maDot).isEmpty();
+    }
+
     public List<KeHoachDieuTri> lay(Connection c,String bn)throws SQLException {
         LenhDAO.canBang(c,"KeHoachDieuTri","maKHDT","09_PHAC_DO_DIEU_TRI.sql");
+        boolean v4=coThoaThuan(c),v5=coBaoGia(c),v6=BuoiDieuTriDAO.coBuoi(c);
+        boolean coGia=GiaoDichDAO.coCot(c,"KeHoachDieuTri","tongGiaTriThoaThuan");
         var ds=LenhDAO.doc(c,"SELECT * FROM dbo.KeHoachDieuTri WHERE maBN=? ORDER BY ngayLap DESC",r->{
             var k=new KeHoachDieuTri();
             k.setMaKHDT(r.getString("maKHDT"));
@@ -19,9 +42,23 @@ public class KeHoachDieuTriDAO {
             k.setBatDau(r.getObject("batDau",LocalDate.class));
             k.setKetThuc(r.getObject("ketThuc",LocalDate.class));
             k.setChiPhiDuKien(r.getBigDecimal("chiPhiDuKien"));
+            if(coGia)k.setGiaThoaThuan(r.getBigDecimal("tongGiaTriThoaThuan"));
             k.setTrangThai(TrangThaiKeHoach.valueOf(r.getString("trangThai")));
             k.setGhiChu(r.getString("ghiChu"));
             k.setCapNhat(r.getTimestamp("capNhat").toLocalDateTime());
+            if(v5)k.setTinhTheoDonVi(r.getBoolean("tinhTheoDonVi"));
+            if(v6)k.setChoDuyetNgoaiLe(r.getBoolean("choDuyetNgoaiLe"));
+            if (v4) {
+                k.setMaGoiDieuTri(r.getString("maGoiDieuTri"));
+                k.setPhamViDieuTri(r.getString("phamViDieuTri"));
+                k.setChanDoanLienQuan(r.getString("chanDoanLienQuan"));
+                k.setBenhNhanDongY(r.getObject("benhNhanDongY",Boolean.class));
+                k.setGhiChuThoaThuan(r.getString("ghiChuThoaThuan"));
+                k.setMaNVTuvan(r.getString("maNVTuvan"));
+                k.setLucTuVan(r.getObject("lucTuVan",LocalDateTime.class));
+                k.setMaNVChotGia(r.getString("maNVChotGia"));
+                k.setLucChotGia(r.getObject("lucChotGia",LocalDateTime.class));
+            }
             return k;
         }
         ,bn);
@@ -29,6 +66,7 @@ public class KeHoachDieuTriDAO {
         return ds;
     }
     public List<DotDieuTri> layDot(Connection c,String ma)throws SQLException {
+        boolean v4=coThoaThuan(c),v5=coBaoGia(c),v6=BuoiDieuTriDAO.coBuoi(c);
         var ds=LenhDAO.doc(c,"SELECT * FROM dbo.DotDieuTri WHERE maKHDT=? ORDER BY thuTu",r->{
             var d=new DotDieuTri();
             d.setMaDot(r.getString("maDot"));
@@ -44,24 +82,241 @@ public class KeHoachDieuTriDAO {
             d.setMaPhieuKhamThucHien(r.getString("maPhieuKhamThucHien"));
             d.setGhiChu(r.getString("ghiChu"));
             d.setChiPhiDuKien(r.getBigDecimal("chiPhiDuKien"));
+            if(v5)d.setChoXacNhanPhatSinh(r.getBoolean("choXacNhanPhatSinh"));
+            if (v4) {
+                d.setPhamViDieuTri(r.getString("phamViDieuTri"));
+                d.setSoBuoiDuKien(r.getInt("soBuoiDuKien"));
+                d.setSoTienDeXuat(r.getBigDecimal("soTienDeXuat"));
+            }
             return d;
         }
         ,ma);
+        if (GiaoDichDAO.coDotNhieuLuot(c))
+            for (var d : ds) {
+                d.setCacPhieu(LenhDAO.doc(c, """
+                        SELECT x.maPhieuKham FROM dbo.DotDieuTriPhieuKham x JOIN dbo.PhieuKham p ON p.maPhieuKham=x.maPhieuKham
+                        WHERE x.maDot=? ORDER BY p.thoiDiemTiepNhan,x.maPhieuKham
+                        """, r -> r.getString(1), d.getMaDot()));
+                d.setDichVuDuKien(LenhDAO.doc(c, "SELECT maDV FROM dbo.DotDieuTriDichVu WHERE maDot=? ORDER BY thuTu",
+                        r -> r.getString(1), d.getMaDot()));
+                if(v5)d.setBaoGia(baoGiaDot(c,d.getMaDot()));
+                if(v6)d.setCacBuoi(new BuoiDieuTriDAO().theoDot(c,d.getMaDot()));
+            }
         if(GiaoDichDAO.coCot(c,"LichHen","maDX"))for(var d:ds){
             var lich=LenhDAO.doc(c,"SELECT h.maLH,h.ngayHen,h.gioBatDau,h.trangThai FROM dbo.LichHen h JOIN dbo.DeXuatTaiKham dx ON dx.maDX=h.maDX WHERE dx.maDotDieuTri=? ORDER BY h.ngayHen DESC",r->r.getString(1)+" · "+r.getDate(2)+" · "+r.getTime(3)+("DA_HUY".equals(r.getString(4))?" · Đã hủy":"DA_DEN".equals(r.getString(4))?" · Đã tiếp nhận":" · Chờ tiếp nhận"),d.getMaDot());
             d.setLichHenHienThi(String.join("; ",lich));
         }
         return ds;
     }
+
+    public List<HangTuVan> layChoTuVan(Connection c) throws SQLException {
+        canThoaThuan(c);
+        return layChoTuVan(c,false);
+    }
+
+    public List<HangTuVan> layChoTuVan(Connection c,boolean choQuanLy) throws SQLException {
+        boolean coNgoaiLe=BuoiDieuTriDAO.coBuoi(c);
+        if(choQuanLy&&!coNgoaiLe)return List.of();
+        String locGia=coNgoaiLe?" AND k.choDuyetNgoaiLe="+(choQuanLy?"1":"0"):"";
+        if(coBaoGia(c))return LenhDAO.doc(c,"""
+                SELECT k.maKHDT,b.hoTen,b.soDienThoai,
+                    CASE WHEN ps.maDot IS NULL THEN k.ten ELSE k.ten+N' · Phát sinh' END,n.hoTen,
+                    CASE WHEN ps.maDot IS NULL THEN (SELECT COUNT(*) FROM dbo.DotDieuTri d WHERE d.maKHDT=k.maKHDT) ELSE 1 END,
+                    COALESCE(ps.chiPhiDuKien,k.chiPhiDuKien,CASE WHEN g.dangApDung=1 THEN g.gia END)
+                FROM dbo.KeHoachDieuTri k JOIN dbo.BenhNhan b ON b.maBN=k.maBN
+                JOIN dbo.NhanVien n ON n.maNV=k.maNhaSiLap
+                LEFT JOIN dbo.GoiDieuTri g ON g.maGoi=k.maGoiDieuTri
+                LEFT JOIN dbo.DotDieuTri ps ON ps.maKHDT=k.maKHDT AND ps.choXacNhanPhatSinh=1
+                WHERE (k.trangThai='CHO_XAC_NHAN_CHI_PHI' OR (k.trangThai='DANG_THUC_HIEN' AND ps.maDot IS NOT NULL))%s
+                ORDER BY k.ngayLap,k.maKHDT
+                """.formatted(locGia),r->new HangTuVan(r.getString(1),r.getString(2),r.getString(3),r.getString(4),
+                r.getString(5),r.getInt(6),r.getBigDecimal(7)));
+        return LenhDAO.doc(c,"""
+                SELECT k.maKHDT,b.hoTen,b.soDienThoai,k.ten,n.hoTen,
+                    (SELECT COUNT(*) FROM dbo.DotDieuTri d WHERE d.maKHDT=k.maKHDT),
+                    COALESCE(k.chiPhiDuKien,CASE WHEN g.dangApDung=1 THEN g.gia END)
+                FROM dbo.KeHoachDieuTri k JOIN dbo.BenhNhan b ON b.maBN=k.maBN
+                JOIN dbo.NhanVien n ON n.maNV=k.maNhaSiLap
+                JOIN dbo.GoiDieuTri g ON g.maGoi=k.maGoiDieuTri
+                WHERE k.trangThai='CHO_XAC_NHAN_CHI_PHI' ORDER BY k.ngayLap,k.maKHDT
+                """,r->new HangTuVan(r.getString(1),r.getString(2),r.getString(3),r.getString(4),
+                        r.getString(5),r.getInt(6),r.getBigDecimal(7)));
+    }
+
+    public List<String> dichVuTrongGoi(Connection c,String maKHDT) throws SQLException {
+        return LenhDAO.doc(c,"SELECT maDV FROM dbo.KeHoachDichVuGoi WHERE maKHDT=? ORDER BY maDV",
+                r->r.getString(1),maKHDT);
+    }
+
+    public List<DongBaoGiaDieuTri> baoGiaDot(Connection c,String maDot) throws SQLException {
+        boolean v6=BuoiDieuTriDAO.coBuoi(c);
+        Map<String,Map<Integer,java.math.BigDecimal>> theoDV=new HashMap<>();
+        if(v6) LenhDAO.doc(c,"SELECT maDV,rang,donGia FROM dbo.DotBaoGiaRang WHERE maDot=?",
+                r->{theoDV.computeIfAbsent(r.getString(1),k->new TreeMap<>()).put(r.getInt(2),r.getBigDecimal(3));return r.getString(1);},maDot);
+        return LenhDAO.doc(c,"""
+                SELECT maDV,tenBaoGia,donViBaoGia,donGiaBaoGia,soLuongBaoGia,phamViBaoGia,rangBaoGia,hamBaoGia%s
+                FROM dbo.DotDieuTriDichVu WHERE maDot=? AND tenBaoGia IS NOT NULL ORDER BY thuTu
+                """.formatted(v6?",lyDoNgoaiLe":""),r->{
+                    String rang=r.getString(7);
+                    Set<Integer> fdi=new TreeSet<>();
+                    if(rang!=null)for(String so:rang.split(",")) fdi.add(Integer.parseInt(so));
+                    var giaRang=theoDV.getOrDefault(r.getString(1),Map.of());
+                    String lyDo=v6?r.getString(9):null;
+                    return new DongBaoGiaDieuTri(r.getString(1),r.getString(2),r.getString(3),r.getBigDecimal(4),
+                            r.getInt(5),DichVu.PhamVi.valueOf(r.getString(6)),fdi,r.getString(8),giaRang,
+                            lyDo==null?null:giaRang.values().stream().findFirst().orElse(null),lyDo);
+                },maDot);
+    }
+
+    public boolean coBanNhapChuaGia(Connection c)throws SQLException {
+        return !LenhDAO.doc(c,"""
+                SELECT name FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID('dbo.DotDieuTriDichVu')
+                    AND name='CK_DTDV_BaoGiaHoacNhap'
+                """,r->r.getString(1)).isEmpty();
+    }
+
+    public void luuBaoGia(Connection c,KeHoachDieuTri k,boolean them) throws SQLException {
+        if(!them)xoaCacDotNhap(c,k.getMaKHDT());
+        luu(c,k,them);
+        LenhDAO.ghi(c,"UPDATE dbo.KeHoachDieuTri SET tinhTheoDonVi=1,maGoiDieuTri=NULL WHERE maKHDT=?",k.getMaKHDT());
+        for(var d:k.getCacDot()) luuDongBaoGia(c,d);
+        if(BuoiDieuTriDAO.coBuoi(c))LenhDAO.ghi(c,"""
+                UPDATE dbo.KeHoachDieuTri SET choDuyetNgoaiLe=?,chanDoanLienQuan=?,maPhieuKhamKhoiTao=?,maNVDuyetNgoaiLe=NULL,
+                    lucDuyetNgoaiLe=NULL WHERE maKHDT=?
+                """,k.isChoDuyetNgoaiLe(),k.getChanDoanLienQuan(),k.getMaPhieuKhamKhoiTao(),k.getMaKHDT());
+    }
+
+    public void themPhatSinh(Connection c,KeHoachDieuTri k,DotDieuTri d,LocalDateTime luc) throws SQLException {
+        themDot(c,k.getMaKHDT(),d);
+        luuDichVuDuKien(c,d);
+        luuDongBaoGia(c,d);
+        LenhDAO.ghi(c,"UPDATE dbo.KeHoachDieuTri SET capNhat=? WHERE maKHDT=?",luc,k.getMaKHDT());
+        if(BuoiDieuTriDAO.coBuoi(c))LenhDAO.ghi(c,"""
+                UPDATE dbo.KeHoachDieuTri SET choDuyetNgoaiLe=? WHERE maKHDT=?
+                """,k.isChoDuyetNgoaiLe(),k.getMaKHDT());
+    }
+
+    public boolean duyetNgoaiLe(Connection c,String ma,String nguoi,LocalDateTime luc) throws SQLException {
+        return LenhDAO.ghi(c,"""
+                UPDATE dbo.KeHoachDieuTri SET choDuyetNgoaiLe=0,maNVDuyetNgoaiLe=?,lucDuyetNgoaiLe=?,capNhat=?
+                WHERE maKHDT=? AND choDuyetNgoaiLe=1
+                """,nguoi,luc,luc,ma)==1;
+    }
+
+    private void luuDongBaoGia(Connection c,DotDieuTri d) throws SQLException {
+        boolean v6=BuoiDieuTriDAO.coBuoi(c);
+        LenhDAO.ghi(c,"UPDATE dbo.DotDieuTri SET soBuoiDuKien=?,phamViDieuTri=?,choXacNhanPhatSinh=? WHERE maDot=?",
+                d.getSoBuoiDuKien(),d.getPhamViDieuTri(),d.isChoXacNhanPhatSinh(),d.getMaDot());
+        for(var row:d.getBaoGia()) {
+            String fdi=row.rang().isEmpty()?null:String.join(",",row.rang().stream().sorted().map(String::valueOf).toList());
+            if(LenhDAO.ghi(c,"""
+                    UPDATE dbo.DotDieuTriDichVu SET tenBaoGia=?,donViBaoGia=?,donGiaBaoGia=?,soLuongBaoGia=?,
+                        phamViBaoGia=?,rangBaoGia=?,hamBaoGia=? WHERE maDot=? AND maDV=?
+                    """,row.ten(),row.donVi(),row.donGia(),row.soLuong(),row.phamVi(),fdi,row.ham(),d.getMaDot(),row.maDV())!=1)
+                throw new SQLException("Không lưu được dòng báo giá.");
+            if(v6){
+                LenhDAO.ghi(c,"UPDATE dbo.DotDieuTriDichVu SET lyDoNgoaiLe=? WHERE maDot=? AND maDV=?",
+                        row.lyDoNgoaiLe(),d.getMaDot(),row.maDV());
+                for(var gia:row.giaRang().entrySet())LenhDAO.ghi(c,
+                        "INSERT dbo.DotBaoGiaRang(maDot,maDV,rang,donGia) VALUES(?,?,?,?)",
+                        d.getMaDot(),row.maDV(),gia.getKey(),gia.getValue());
+            }
+        }
+        if(v6)new BuoiDieuTriDAO().them(c,d.getMaDot(),d.getCacBuoi());
+    }
+
+    public void xacNhanPhatSinh(Connection c,DotDieuTri d,String nguoi,LocalDateTime luc,String ghiChu) throws SQLException {
+        if(LenhDAO.ghi(c,"""
+                UPDATE dbo.DotDieuTri SET choXacNhanPhatSinh=0,maNVXacNhanBaoGia=?,lucXacNhanBaoGia=?,
+                    ghiChuXacNhanBaoGia=?,soTienDeXuat=chiPhiDuKien
+                WHERE maDot=? AND maKHDT=? AND choXacNhanPhatSinh=1
+                """,nguoi,luc,ghiChu,d.getMaDot(),d.getMaKHDT())!=1 ||
+                LenhDAO.ghi(c,"""
+                UPDATE dbo.KeHoachDieuTri SET tongGiaTriThoaThuan=tongGiaTriThoaThuan+?,
+                    chiPhiDuKien=chiPhiDuKien+?,capNhat=? WHERE maKHDT=? AND tinhTheoDonVi=1
+                    AND trangThai='DANG_THUC_HIEN' AND tongGiaTriThoaThuan IS NOT NULL
+                """,d.getChiPhiDuKien(),d.getChiPhiDuKien(),luc,d.getMaKHDT())!=1)
+            throw new IllegalArgumentException("Báo giá phát sinh vừa thay đổi.");
+    }
+
+    public boolean dichVuThuocDot(Connection c,String maKHDT,String maDot,String maDV) throws SQLException {
+        if (!coThoaThuan(c)) return true;
+        if(coBaoGia(c)&&!LenhDAO.doc(c,"SELECT maKHDT FROM dbo.KeHoachDieuTri WHERE maKHDT=? AND tinhTheoDonVi=1",
+                r->r.getString(1),maKHDT).isEmpty())
+            return !choPhatSinh(c,maDot)&&baoGiaDot(c,maDot).stream().anyMatch(r->r.maDV().equals(maDV));
+        return !LenhDAO.doc(c,"""
+                SELECT k.maKHDT FROM dbo.KeHoachDieuTri k WHERE k.maKHDT=? AND
+                  (k.maGoiDieuTri IS NULL OR (
+                    k.benhNhanDongY=1 AND k.lucChotGia IS NOT NULL
+                    AND EXISTS(SELECT 1 FROM dbo.KeHoachDichVuGoi g WHERE g.maKHDT=k.maKHDT AND g.maDV=?)
+                    AND EXISTS(SELECT 1 FROM dbo.DotDieuTriDichVu d WHERE d.maDot=? AND d.maDV=?)))
+                """,r->r.getString(1),maKHDT,maDV,maDot,maDV).isEmpty();
+    }
+
+    public void luuBanNhapV4(Connection c,KeHoachDieuTri k,GoiDieuTri g,boolean them) throws SQLException {
+        if (!them) xoaCacDotNhap(c,k.getMaKHDT());
+        luu(c,k,them);
+        LenhDAO.ghi(c,"UPDATE dbo.KeHoachDieuTri SET maGoiDieuTri=?,phamViDieuTri=?,chanDoanLienQuan=? WHERE maKHDT=?",
+                g.maGoi(),k.getPhamViDieuTri(),k.getChanDoanLienQuan(),k.getMaKHDT());
+        for (var d:k.getCacDot())
+            LenhDAO.ghi(c,"UPDATE dbo.DotDieuTri SET phamViDieuTri=?,soBuoiDuKien=? WHERE maDot=? AND maKHDT=?",
+                    d.getPhamViDieuTri(),d.getSoBuoiDuKien(),d.getMaDot(),k.getMaKHDT());
+        for (String dv:g.dichVu())
+            LenhDAO.ghi(c,"INSERT dbo.KeHoachDichVuGoi(maKHDT,maDV) VALUES(?,?)",k.getMaKHDT(),dv);
+    }
+
+    private void xoaCacDotNhap(Connection c,String ma) throws SQLException {
+        if(BuoiDieuTriDAO.coBuoi(c)){
+            String dot="SELECT maDot FROM dbo.DotDieuTri WHERE maKHDT=?";
+            LenhDAO.ghi(c,"DELETE FROM dbo.BuoiDieuTriDichVu WHERE maBuoi IN (SELECT maBuoi FROM dbo.BuoiDieuTri WHERE maDot IN ("+dot+"))",ma);
+            LenhDAO.ghi(c,"DELETE FROM dbo.BuoiDieuTri WHERE maDot IN ("+dot+")",ma);
+            LenhDAO.ghi(c,"DELETE FROM dbo.DotBaoGiaRang WHERE maDot IN ("+dot+")",ma);
+        }
+        LenhDAO.ghi(c,"DELETE FROM dbo.DotDieuTriDichVu WHERE maDot IN (SELECT maDot FROM dbo.DotDieuTri WHERE maKHDT=?)",ma);
+        LenhDAO.ghi(c,"DELETE FROM dbo.DotDieuTri WHERE maKHDT=?",ma);
+        LenhDAO.ghi(c,"DELETE FROM dbo.KeHoachDichVuGoi WHERE maKHDT=?",ma);
+    }
+
+    public void luuTuVan(Connection c,String ma,boolean dongY,String ghiChu,String nguoi,LocalDateTime luc,
+                        java.math.BigDecimal gia,Map<String,java.math.BigDecimal> deXuat) throws SQLException {
+        for (var x:deXuat.entrySet())
+            if (LenhDAO.ghi(c,"UPDATE dbo.DotDieuTri SET soTienDeXuat=? WHERE maDot=? AND maKHDT=?",
+                    x.getValue(),x.getKey(),ma)!=1) throw new SQLException("Đợt điều trị vừa thay đổi.");
+        if (gia==null) {
+            if (LenhDAO.ghi(c,"""
+                    UPDATE dbo.KeHoachDieuTri SET benhNhanDongY=?,ghiChuThoaThuan=?,maNVTuvan=?,lucTuVan=?,capNhat=?
+                    WHERE maKHDT=? AND trangThai='CHO_XAC_NHAN_CHI_PHI'
+                    """,dongY,ghiChu,nguoi,luc,luc,ma)!=1)
+                throw new IllegalArgumentException("Phác đồ vừa thay đổi.");
+        } else if (LenhDAO.ghi(c,"""
+                UPDATE dbo.KeHoachDieuTri SET benhNhanDongY=1,ghiChuThoaThuan=?,maNVTuvan=?,lucTuVan=?,capNhat=?,
+                  tongGiaTriThoaThuan=?,maNVChotGia=?,lucChotGia=?,trangThai='DANG_THUC_HIEN'
+                WHERE maKHDT=? AND trangThai='CHO_XAC_NHAN_CHI_PHI' AND tongGiaTriThoaThuan IS NULL
+                """,ghiChu,nguoi,luc,luc,gia,nguoi,luc,ma)!=1) {
+            throw new IllegalArgumentException("Phác đồ đã xác nhận hoặc vừa thay đổi.");
+        }
+    }
     public void luu(Connection c,KeHoachDieuTri k,boolean them)throws SQLException {
+        boolean moi = GiaoDichDAO.coDotNhieuLuot(c);
         if(them)LenhDAO.ghi(c,"INSERT dbo.KeHoachDieuTri(maKHDT,maBN,maNhaSiLap,maPhieuKhamKhoiTao,ten,mucTieu,ngayLap,batDau,ketThuc,chiPhiDuKien,trangThai,ghiChu,capNhat) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",k.getMaKHDT(),k.getMaBN(),k.getMaNhaSiLap(),k.getMaPhieuKhamKhoiTao(),k.getTen(),k.getMucTieu(),k.getNgayLap(),k.getBatDau(),k.getKetThuc(),k.getChiPhiDuKien(),k.getTrangThai(),k.getGhiChu(),k.getCapNhat());
         else if(LenhDAO.ghi(c,"UPDATE dbo.KeHoachDieuTri SET ten=?,mucTieu=?,batDau=?,ketThuc=?,chiPhiDuKien=?,trangThai=?,ghiChu=?,capNhat=? WHERE maKHDT=?",k.getTen(),k.getMucTieu(),k.getBatDau(),k.getKetThuc(),k.getChiPhiDuKien(),k.getTrangThai(),k.getGhiChu(),k.getCapNhat(),k.getMaKHDT())!=1)throw new SQLException("Kế hoạch vừa thay đổi.");
         for(var d:k.getCacDot()) {
-            if(d.getMaDot()==null){
-                d.setMaDot("DT"+UUID.randomUUID().toString().replace("-",""));
-                LenhDAO.ghi(c,"INSERT dbo.DotDieuTri(maDot,maKHDT,thuTu,ten,noiDung,maDV,thoiLuong,tuNgay,denNgay,trangThai,maPhieuKhamThucHien,ghiChu,chiPhiDuKien) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",d.getMaDot(),k.getMaKHDT(),d.getThuTu(),d.getTen(),d.getNoiDung(),d.getMaDV(),d.getThoiLuong(),d.getTuNgay(),d.getDenNgay(),d.getTrangThai(),d.getMaPhieuKhamThucHien(),d.getGhiChu(),d.getChiPhiDuKien());
-            }
+            if(d.getMaDot()==null) themDot(c,k.getMaKHDT(),d);
             else LenhDAO.ghi(c,"UPDATE dbo.DotDieuTri SET ten=?,noiDung=?,maDV=?,thoiLuong=?,tuNgay=?,denNgay=?,trangThai=?,maPhieuKhamThucHien=?,ghiChu=?,chiPhiDuKien=? WHERE maDot=? AND maKHDT=?",d.getTen(),d.getNoiDung(),d.getMaDV(),d.getThoiLuong(),d.getTuNgay(),d.getDenNgay(),d.getTrangThai(),d.getMaPhieuKhamThucHien(),d.getGhiChu(),d.getChiPhiDuKien(),d.getMaDot(),k.getMaKHDT());
+            if (moi && d.getTrangThai()==TrangThaiDot.CHUA_LEN_LICH) luuDichVuDuKien(c,d);
         }
+    }
+
+    private void themDot(Connection c,String ma,DotDieuTri d) throws SQLException {
+        d.setMaDot("DT"+UUID.randomUUID().toString().replace("-",""));
+        d.setMaKHDT(ma);
+        LenhDAO.ghi(c,"INSERT dbo.DotDieuTri(maDot,maKHDT,thuTu,ten,noiDung,maDV,thoiLuong,tuNgay,denNgay,trangThai,maPhieuKhamThucHien,ghiChu,chiPhiDuKien) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",d.getMaDot(),ma,d.getThuTu(),d.getTen(),d.getNoiDung(),d.getMaDV(),d.getThoiLuong(),d.getTuNgay(),d.getDenNgay(),d.getTrangThai(),d.getMaPhieuKhamThucHien(),d.getGhiChu(),d.getChiPhiDuKien());
+    }
+
+    private void luuDichVuDuKien(Connection c,DotDieuTri d) throws SQLException {
+        LenhDAO.ghi(c,"DELETE dbo.DotDieuTriDichVu WHERE maDot=?",d.getMaDot());
+        int i=0;
+        for(String dv:d.getDichVuDuKien())
+            LenhDAO.ghi(c,"INSERT dbo.DotDieuTriDichVu(maDot,maDV,thuTu) VALUES(?,?,?)",d.getMaDot(),dv,++i);
     }
 }

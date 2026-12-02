@@ -27,3 +27,48 @@ Sau schema nền 03/04/05 và hủy mềm 06, đọc và chạy lần lượt c�
 Các file mới chỉ được kiểm thử runtime qua bản ánh xạ sang bảng # tạm; chưa áp dụng trên bảng nghiệp vụ thật. PENDING_DB_VALIDATION vẫn còn cho FK/bảng thường, concurrency và GUI native. Hướng dẫn đầy đủ, quyết định hai nguồn dòng hóa đơn và kết quả kiểm thử ở [FINAL_REPORT](../docs/codex-tasks/FINAL_REPORT.md); checklist thủ công ở [MANUAL_VALIDATION](../docs/codex-tasks/MANUAL_VALIDATION.md).
 
 Cài mới: sau nền 01/02 vẫn cần 07–11. Script 06 đã nằm trong schema 01 nhưng có thể chạy lại phù hợp; DB rất cũ cần đối chiếu 03/04/05. Không nạp demo hoặc reset DB để nâng cấp.
+
+## Nâng cấp luồng Nha sĩ và Thu ngân
+
+Với DB đang dùng, đóng ứng dụng, sao lưu rồi áp dụng các script nâng cấp còn thiếu theo thứ tự. Sau 07–11, chạy **`12_LUOT_KHAM_VA_THU_THEO_DOT.sql`** trong SSMS. Với DB mới, chạy 01/02, sau đó chạy 07–12 theo thứ tự. Mở lại ứng dụng sau khi kiểm tra kết quả SQL.
+
+Script 12 thêm lưu nháp có phiên bản, phạm vi răng của dịch vụ, liên kết nhiều phiếu trong một đợt và thông tin phiếu chốt đợt. Các truy vấn cuối script liệt kê dữ liệu phân bổ lịch sử cần đối chiếu, nếu có. Xem [báo cáo triển khai và các bước xác nhận](../docs/BAO_CAO_TRIEN_KHAI_NHA_SI_THU_NGAN.md).
+
+## Nâng cấp tư vấn và thỏa thuận điều trị V4
+
+Trên DB đang dùng, sao lưu rồi chạy [script 13](13_TU_VAN_VA_THOA_THUAN_DIEU_TRI.sql) trong SSMS sau khi đã chạy script 12. Để cài mới, chạy 01/02 rồi chạy 07–13 theo thứ tự. Kiểm tra đúng database `DENTAFLOW_SWING_DB` trước khi thực thi.
+
+1. Vào **Quản lý → Gói điều trị**. Tạo gói, chọn các dịch vụ bao gồm, nhập giá đã duyệt và bật áp dụng. Có thể để trống giá trong thời gian chờ duyệt.
+2. Vào **Nha sĩ → Khám hiện tại → Tạo phác đồ**. Chọn gói và tạo các đợt cùng form, rồi chọn **Lưu & chuyển tư vấn chi phí**.
+3. Vào **Lễ tân → Tư vấn điều trị**. Mở hồ sơ, chia tiền theo đợt và xác nhận khi bệnh nhân đồng ý. Tổng phân bổ phải bằng giá gói đã duyệt.
+4. Trong lượt khám, liên kết với đợt đang thực hiện. Hoàn tất đợt và chốt lượt để khoản đến hạn xuất hiện ở **Thu ngân**. Dịch vụ ngoài gói được tính riêng trên cùng hóa đơn.
+
+Phác đồ lịch sử tiếp tục dùng dữ liệu giá đã lưu. Script mới bổ sung danh mục, thành phần gói tại thời điểm chuyển tư vấn, người xác nhận thỏa thuận và chi phí theo đợt. Lượt triển khai kiểm thử trên bảng tạm SQL Server. Xác minh khóa ngoại và nâng cấp trên DB thật ở trạng thái `PENDING_DB_VALIDATION`.
+
+## Báo giá phác đồ theo đơn vị V5
+
+Trên database đang dùng, sao lưu và chạy [script 14](14_BAO_GIA_DIEU_TRI_THEO_DON_VI.sql) trong SSMS sau script 13. Với database mới, dùng 01/02 rồi 07–14 theo thứ tự. Script 14 giữ lịch sử giá và hóa đơn của các phác đồ cũ. Kiểm chứng trên database đang sử dụng vẫn ở trạng thái `PENDING_DB_VALIDATION`.
+
+1. Trong **Quản lý → Dịch vụ**, bật dịch vụ dùng thử. Ví dụ, đặt Điều trị tủy đơn vị **Răng**, phạm vi **Chọn răng FDI** và giá **1.000.000 đ**.
+2. Từ phiếu đang khám, chọn **Tạo phác đồ**, chọn 16, 26, 36 và đặt **2 buổi dự kiến**. Giá dự kiến là **3.000.000 đ**. Thử chọn 46 và 47 để kiểm tra giá **5.000.000 đ**, rồi bỏ hai răng đó trước khi gửi báo giá.
+3. **Lễ tân → Tư vấn điều trị** xác nhận khi bệnh nhân đồng ý. Để thêm răng sau xác nhận, vào **Phác đồ điều trị → Thao tác khác → Bổ sung răng hoặc dịch vụ**. Khoản phát sinh được đặt trong một đợt riêng và xuất hiện lại ở màn tư vấn.
+4. Ghi nhận lượt đầu trên răng 16 và để đợt tiếp tục. Tạo đề xuất bằng **Ngày gợi ý**, **Lý do tái khám** và **Đợt cần tiếp tục**. Sau khi chốt lượt đầu, đặt lịch từ đề xuất, tiếp nhận và bắt đầu khám. Kiểm tra hai răng còn lại được điền sẵn trong màn thêm dịch vụ.
+5. Sau khi ghi nhận răng 26 và 36, thêm dịch vụ ngoài phác đồ **Lấy cao răng** giá **250.000 đ**. Chốt lượt và đợt. Thu ngân cần thu **3.250.000 đ**, trong đó **3.000.000 đ** được tính vào tiến độ phác đồ.
+
+## Giá theo nhóm răng và phác đồ nhiều buổi
+
+Chạy [script 15](15_GIA_NHOM_RANG_VA_BUOI_DIEU_TRI.sql) trong SSMS sau khi DB đã có migration 14. Sao lưu database và đóng ứng dụng trước khi nâng cấp. Với DB cài mới, sau 01/02 chạy các migration 07–15 theo thứ tự. Script 15 thêm cấu hình giá, đơn giá báo theo răng và liên kết buổi, lịch hẹn, phiếu khám. Các phác đồ đã lưu được đọc theo cấu trúc sẵn có. Bảng giá mới do Quản lý nhập từ ứng dụng.
+
+1. **Quản lý → Dịch vụ**. Mở dịch vụ tính theo răng, bật **Áp dụng giá theo nhóm răng** và nhập giá từng nhóm sử dụng. Ô bỏ trống khiến lựa chọn thuộc nhóm đó chưa thể ghi theo giá chính thức.
+2. **Nha sĩ → Khám hiện tại → Phác đồ điều trị**. Tạo phác đồ, chọn phạm vi trên sơ đồ răng rồi thêm hai buổi trong cùng đợt. Bật tùy chọn dùng phiếu hiện tại cho buổi đầu khi lượt khám này có thực hiện điều trị. Lưu nháp để tiếp tục sửa hoặc gửi báo giá cho Lễ tân.
+3. Nếu có giá ngoại lệ kèm lý do, **Quản lý → Dịch vụ → Duyệt giá ngoại lệ** xử lý trước. **Lễ tân → Tư vấn điều trị** xác nhận khi bệnh nhân đồng ý. Phiếu đang khám sẽ được gắn vào buổi đầu nếu đã chọn ở bước 2.
+4. Hoàn tất lượt đầu. Từ phiếu đã khám, tạo đề xuất cho buổi kế tiếp. **Lễ tân → Đề xuất tái khám** tự tải hàng chờ. Chọn đề xuất, đặt lịch theo giờ và ca còn trống. Nếu lịch bị hủy, chọn lại đề xuất ở trạng thái **Cần đặt lại lịch**.
+5. Tiếp nhận lịch mới để tạo phiếu buổi 2. Nha sĩ ghi công việc đã làm, đánh dấu hoàn thành đợt khi đủ phạm vi và đủ buổi rồi hoàn tất phiếu. **Thu ngân** lập hóa đơn với một khoản đợt. Dịch vụ ngoài phác đồ, nếu có, được tính riêng.
+
+Xác minh nâng cấp và khóa ngoại trên các bảng nghiệp vụ vẫn ở trạng thái `PENDING_DB_VALIDATION`. Bộ kiểm thử `tests/ChayPrompt0206.ps1 -SQL` thực hiện kịch bản trên các bảng tạm SQL Server.
+
+## Form phác đồ ba bước
+
+Sau script 15, chạy [script 16](16_BAN_NHAP_PHAC_DO_CHUA_DU_GIA.sql) để bật lưu nháp khi một nhóm răng chưa có giá. Script thay ràng buộc của dòng báo giá để có thể lưu phạm vi răng và số lượng với đơn giá chưa xác định. Cài mới dùng nền 01/02 và các migration 07–16 theo thứ tự. Việc gửi Lễ tân vẫn cần dự toán đầy đủ. Giá ngoại lệ đi qua hàng chờ duyệt của Quản lý.
+
+Vào **Nha sĩ → Khám hiện tại → Phác đồ điều trị**. Điền thông tin chung và chọn thời điểm bắt đầu, thêm dịch vụ vào từng đợt rồi kiểm tra dự toán. **Lưu nháp** và **Gửi xác nhận chi phí** đều đóng form và tải chi tiết phác đồ sau khi lưu thành công. Lịch hẹn cho buổi dự kiến được lưu khi Lễ tân đặt lịch từ đề xuất tái khám.

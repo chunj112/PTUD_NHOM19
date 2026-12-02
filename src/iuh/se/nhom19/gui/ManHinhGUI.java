@@ -11,7 +11,7 @@ import javax.swing.table.*;
 /** Khung bảng trái/form phải. Không chứa SQL hoặc quy tắc nghiệp vụ. */
 public class ManHinhGUI extends JPanel {
     protected final JPanel trai = new JPanel(new BorderLayout(0, 10)), form = GiaoDienChung.the(),
-            loc = new JPanel(new GridBagLayout());
+            loc = new JPanel(new GridBagLayout()), khungBang = GiaoDienChung.the();
     protected final JLabel thongBao = GiaoDienChung.chu(" ", 12, false);
     protected final DefaultTableModel model;
     protected final JTable bang;
@@ -47,19 +47,15 @@ public class ManHinhGUI extends JPanel {
                 super.getTableCellRendererComponent(t, v, s, false, r, c);
                 if (v instanceof java.time.LocalDate ngay)
                     setText(ngay.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")));
-                String chu = String.valueOf(v);
-                setForeground(chu.startsWith("Đã") || chu.equals("Hoạt động") || chu.equals("Đang áp dụng")
-                        ? GiaoDienChung.XANH
-                        : chu.startsWith("Chờ") || chu.startsWith("Chưa") ? GiaoDienChung.VANG
-                                : chu.startsWith("Ngừng") ? GiaoDienChung.DO : GiaoDienChung.CHU);
+                setForeground("Trạng thái".equals(t.getColumnName(c))?GiaoDienChung.mauTrangThai(v)
+                        :s?t.getSelectionForeground():t.getForeground());
                 setBorder(new EmptyBorder(4, 8, 4, 8));
                 return this;
             }
         });
-        JPanel the = GiaoDienChung.the();
-        the.setLayout(new BorderLayout());
-        the.add(new JScrollPane(bang));
-        trai.add(the, BorderLayout.CENTER);
+        khungBang.setLayout(new BorderLayout());
+        khungBang.add(new JScrollPane(bang));
+        trai.add(khungBang, BorderLayout.CENTER);
         JPanel phai = new JPanel(new BorderLayout());
         phai.setOpaque(false);
         phai.setPreferredSize(new Dimension(400, 0));
@@ -149,6 +145,8 @@ public class ManHinhGUI extends JPanel {
             s.append(b.getSelectedIndex());
         else if (c instanceof JCheckBox b)
             s.append(b.isSelected());
+        else if (c instanceof JList<?> list)
+            s.append(java.util.Arrays.toString(list.getSelectedIndices()));
         else if (c instanceof Container p)
             for (Component con : p.getComponents())
                 s.append(anh(con)).append('|');

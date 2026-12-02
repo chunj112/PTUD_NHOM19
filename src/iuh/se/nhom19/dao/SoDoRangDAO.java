@@ -18,6 +18,19 @@ public class SoDoRangDAO {
         }
         return ds;
     }
+    public List<TinhTrangRang> layGanNhat(Connection c, String benhNhan, String phieuHienTai) throws SQLException {
+        sanSang(c);
+        return LenhDAO.doc(c, """
+                WITH Xep AS (
+                  SELECT t.*,ROW_NUMBER() OVER(PARTITION BY t.soRangFDI
+                    ORDER BY p.thoiDiemTiepNhan DESC,p.maPhieuKham DESC) AS rn
+                  FROM dbo.TinhTrangRang t JOIN dbo.PhieuKham p ON p.maPhieuKham=t.maPhieuKham
+                  WHERE p.maBN=? AND p.maPhieuKham<>? AND p.trangThaiKham='DA_KHAM'
+                )
+                SELECT * FROM Xep WHERE rn=1 ORDER BY soRangFDI
+                """, r -> new TinhTrangRang(r.getInt("soRangFDI"),r.getString("matRang"),r.getString("tinhTrang"),
+                        r.getString("giaiDoan"),r.getString("ghiChu")), benhNhan, phieuHienTai);
+    }
     public void luu(Connection c,String ma,String nv,List<TinhTrangRang> ds) throws SQLException {
         sanSang(c);
         for(var d:ds) {

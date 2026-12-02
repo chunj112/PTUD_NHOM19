@@ -19,7 +19,7 @@ public class BoChonNgay extends JTextField {
     }
 
     public BoChonNgay(LocalDate ngay) {
-        super(ngay.format(DANG));
+        super(ngay==null?"":ngay.format(DANG));
         super.setEditable(false);
         setToolTipText("Bấm để chọn ngày trên lịch");
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

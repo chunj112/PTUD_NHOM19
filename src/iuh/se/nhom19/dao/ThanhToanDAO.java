@@ -4,6 +4,21 @@ import java.sql.*;
 import iuh.se.nhom19.entity.ThanhToan;
 
 public class ThanhToanDAO {
+    public ThanhToan timDaThu(Connection c, String hoaDon) throws SQLException {
+        return LenhDAO.doc(c,"""
+                SELECT * FROM dbo.ThanhToan WHERE maHD=? AND trangThaiThanhToan='DA_THANH_TOAN'
+                """,r->{
+            var t=new ThanhToan();
+            t.setMaHD(hoaDon);
+            t.setMaThanhToan(r.getString("maThanhToan"));
+            t.setNgayThanhToan(r.getTimestamp("ngayThanhToan").toLocalDateTime());
+            t.setSoTien(r.getBigDecimal("soTien"));
+            t.setPhuongThucThanhToan(iuh.se.nhom19.entity.enums.PhuongThucThanhToan.valueOf(
+                    r.getString("phuongThucThanhToan")));
+            t.setTrangThaiThanhToan(iuh.se.nhom19.entity.enums.TrangThaiThanhToan.DA_THANH_TOAN);
+            return t;
+        },hoaDon).stream().findFirst().orElse(null);
+    }
     public void them(Connection c, ThanhToan t) throws SQLException {
         try (PreparedStatement s = c.prepareStatement(
                 "INSERT dbo.ThanhToan(maThanhToan,maHD,ngayThanhToan,phuongThucThanhToan,trangThaiThanhToan,soTien) VALUES(?,?,?,?,?,?)")) {

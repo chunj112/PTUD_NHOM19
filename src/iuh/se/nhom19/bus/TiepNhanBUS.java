@@ -70,12 +70,27 @@ public class TiepNhanBUS {
         try(var c=ConnectDB.layKetNoi()){QuyenBUS.kiemTra(c,phien,ChucVu.LE_TAN);return new DeXuatTaiKhamDAO().tim(c,ma);}
     }
 
-    public BenhNhan traHoSo(String sdt) throws SQLException, IOException {
+    public record HoSoTraCuu(BenhNhan benhNhan, boolean coHoSo) { }
+
+    /** Mã nội bộ chỉ dùng cho lịch đã lưu. Tra cứu do Lễ tân nhập dùng đúng SĐT. */
+    public List<HoSoTraCuu> traCuuHoSo(String maBenhNhan, String sdt) throws SQLException, IOException {
         kiemTraQuyen();
-        kiemTraSDT(sdt);
         try (Connection c = ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
-            return benhNhanDAO.timTheoSDT(c, sdt);
+            List<BenhNhan> ds;
+            if (maBenhNhan != null) {
+                BenhNhan b = benhNhanDAO.timTheoMa(c, maBenhNhan);
+                if (b == null)
+                    throw new IllegalArgumentException("Không xác minh được mã bệnh nhân gắn với lịch hẹn.");
+                ds = List.of(b);
+            } else {
+                kiemTraSDT(sdt);
+                ds = benhNhanDAO.layTheoSDT(c, sdt, false);
+            }
+            List<HoSoTraCuu> ketQua = new ArrayList<>();
+            for (BenhNhan b : ds)
+                ketQua.add(new HoSoTraCuu(b, hoSoDAO.daCoHoSo(c, b.getMaBN())));
+            return ketQua;
         }
     }
 
@@ -114,6 +129,11 @@ public class TiepNhanBUS {
                     cu = lichHenDAO.khoaLich(c, h.getMaLH());
                     if (cu == null || !cu.getTrangThai().conChoTiepNhan())
                         throw new IllegalArgumentException("Chỉ sửa lịch còn chờ tiếp nhận. Lịch đã tiếp nhận hoặc đã hủy chỉ được xem.");
+                    if (!cu.getSoDienThoai().equals(h.getSoDienThoai()) || !cu.getHoTen().trim().equals(h.getHoTen().trim()))
+                        throw new IllegalArgumentException("Không đổi bệnh nhân hoặc SĐT của lịch hẹn đã lưu.");
+                    h.setMaBN(cu.getMaBN());
+                } else if (h.getMaBN() != null) {
+                    xacDinhBenhNhan(c, h.getSoDienThoai(), h.getMaBN(), h.getHoTen());
                 }
                 if(cu!=null) h.setMaDX(cu.getMaDX());
                 // Đọc lại danh mục trong transaction, không tin thời lượng gửi từ GUI.
@@ -229,7 +249,13 @@ public class TiepNhanBUS {
                         || hen.getGioKetThuc().isAfter(ca.getGioKetThuc())))
                     throw new IllegalArgumentException("Ca không khớp nha sĩ và giờ của lịch hẹn.");
                 // Kiểm tra lại SĐT trong transaction, không tin trạng thái hồ sơ ở GUI.
-                BenhNhan b = benhNhanDAO.timTheoSDT(c, thongTin.getSoDienThoai());
+                String maChon = thongTin.getMaBN();
+                if (hen != null && hen.getMaBN() != null) {
+                    if (maChon != null && !hen.getMaBN().equals(maChon))
+                        throw new IllegalArgumentException("Hồ sơ không khớp bệnh nhân trên lịch hẹn.");
+                    maChon = hen.getMaBN();
+                }
+                BenhNhan b = xacDinhBenhNhan(c, thongTin.getSoDienThoai(), maChon, thongTin.getHoTen());
                 if (b == null) {
                     if (thongTin.getHoTen() == null || thongTin.getHoTen().isBlank()
                             || thongTin.getHoTen().length() > 120)
@@ -238,14 +264,12 @@ public class TiepNhanBUS {
                         throw new IllegalArgumentException("Nhập ngày sinh hợp lệ.");
                     if (thongTin.getDiaChi() != null && thongTin.getDiaChi().length() > 255)
                         throw new IllegalArgumentException("Địa chỉ tối đa 255 ký tự.");
-                    b = thongTin;
                     GiaoDichDAO.canMaBenhNhanTheoThang(c);
                     int soBenhNhan = boDemDAO.laySo(c, "BENH_NHAN_THANG", ngay.withDayOfMonth(1));
-                    b.setMaBN(dinhDangMaBenhNhan(ngay, soBenhNhan));
+                    b = new BenhNhan(dinhDangMaBenhNhan(ngay, soBenhNhan), thongTin.getHoTen().trim(),
+                            thongTin.isGioiTinh(), thongTin.getNgaySinh(), thongTin.getSoDienThoai(), thongTin.getDiaChi());
                     benhNhanDAO.them(c, b);
-                } else if (!b.getHoTen().equalsIgnoreCase(thongTin.getHoTen().trim()))
-                    throw new IllegalArgumentException("SĐT thuộc hồ sơ khác. Tra cứu và xác minh lại bệnh nhân.");
-                if(hen!=null && hen.getMaBN()!=null && !hen.getMaBN().equals(b.getMaBN())) throw new IllegalArgumentException("Hồ sơ không khớp bệnh nhân trên lịch hẹn.");
+                }
                 if (phieuDAO.coPhieuChuaHoanTat(c, b.getMaBN(), ngay))
                     throw new IllegalArgumentException(
                             "Bệnh nhân đã có phiếu chờ/đang khám hôm nay. Không tiếp nhận trùng.");
@@ -266,6 +290,7 @@ public class TiepNhanBUS {
                 p.setLyDo(lyDo);
                 p.setThoiDiemTiepNhan(luc);
                 phieuDAO.them(c, p, Timestamp.valueOf(luc));
+                DeXuatTaiKhamBUS.ganPhieuHen(c,p,hen);
                 if (maLH != null)
                     lichHenDAO.danhDauDaDen(c, maLH, b.getMaBN());
                 c.commit();
@@ -275,6 +300,19 @@ public class TiepNhanBUS {
                 throw loi;
             }
         }
+    }
+
+    private BenhNhan xacDinhBenhNhan(Connection c, String sdt, String maChon, String hoTen) throws SQLException {
+        List<BenhNhan> ds = benhNhanDAO.layTheoSDT(c, sdt, true);
+        if (maChon == null && ds.isEmpty())
+            return null;
+        if (maChon == null && ds.size() > 1)
+            throw new IllegalArgumentException("Có nhiều bệnh nhân cùng SĐT. Hãy chọn đúng người sau khi tra cứu.");
+        BenhNhan b = maChon == null ? ds.getFirst() : ds.stream()
+                .filter(n -> maChon.equals(n.getMaBN())).findFirst().orElse(null);
+        if (b == null || !b.getHoTen().trim().equalsIgnoreCase(hoTen.trim()))
+            throw new IllegalArgumentException("Thông tin không khớp hồ sơ. Tra cứu và xác minh lại bệnh nhân.");
+        return b;
     }
 
     private static String dinhDangMaBenhNhan(LocalDate ngay, int so) {

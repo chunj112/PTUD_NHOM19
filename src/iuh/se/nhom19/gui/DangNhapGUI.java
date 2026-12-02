@@ -95,6 +95,7 @@ public class DangNhapGUI extends JPanel {
                         phien.batDau(tk);
                         txtMatKhau.setText("");
                         cuaSo.setContentPane(new KhungChinhGUI(cuaSo, phien));
+                        GiaoDienChung.datKichThuocCuaSo(cuaSo, true);
                         cuaSo.getRootPane().setDefaultButton(null);
                         cuaSo.revalidate();
                         cuaSo.repaint();

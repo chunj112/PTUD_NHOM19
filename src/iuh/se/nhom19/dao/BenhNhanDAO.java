@@ -1,28 +1,60 @@
 package iuh.se.nhom19.dao;
 
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 import iuh.se.nhom19.entity.BenhNhan;
 
 public class BenhNhanDAO {
     public BenhNhan timTheoSDT(Connection c, String dt) throws SQLException {
+        List<BenhNhan> ds = layTheoSDT(c, dt, true);
+        if (ds.size() > 1)
+            throw new IllegalArgumentException("Có nhiều bệnh nhân cùng SĐT. Cần xác minh đúng người.");
+        return ds.isEmpty() ? null : ds.getFirst();
+    }
+
+    public List<BenhNhan> layTheoSDT(Connection c, String dt, boolean khoa) throws SQLException {
         if (dt == null || !dt.matches("0[0-9]{9}"))
             throw new IllegalArgumentException("SĐT phải có 10 số, bắt đầu bằng 0.");
-        try (PreparedStatement s = c
-                .prepareStatement("SELECT * FROM dbo.BenhNhan WITH(UPDLOCK,HOLDLOCK) WHERE soDienThoai=?")) {
+        List<BenhNhan> ds = new ArrayList<>();
+        String sql = "SELECT * FROM dbo.BenhNhan " + (khoa ? "WITH(UPDLOCK,HOLDLOCK) " : "")
+                + "WHERE soDienThoai=? ORDER BY maBN";
+        try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setString(1, dt);
             try (ResultSet r = s.executeQuery()) {
-                if (!r.next())
-                    return null;
-                BenhNhan b = new BenhNhan();
-                b.setMaBN(r.getString("maBN"));
-                b.setHoTen(r.getString("hoTen"));
-                b.setNgaySinh(r.getDate("ngaySinh").toLocalDate());
-                b.setGioiTinh(r.getBoolean("gioiTinh"));
-                b.setSoDienThoai(dt);
-                b.setDiaChi(r.getString("diaChi"));
-                return b;
+                while (r.next()) ds.add(doc(r));
             }
         }
+        return ds;
+    }
+
+    public List<BenhNhan> layTheoMotPhanSDT(Connection c, String so, int gioiHan) throws SQLException {
+        return LenhDAO.doc(c, """
+                SELECT TOP (?) * FROM dbo.BenhNhan
+                WHERE soDienThoai LIKE ?
+                ORDER BY CASE WHEN soDienThoai LIKE ? THEN 0 ELSE 1 END, soDienThoai, maBN
+                """, this::doc, gioiHan, "%" + so + "%", so + "%");
+    }
+
+    public BenhNhan timTheoMa(Connection c, String maBN) throws SQLException {
+        try (PreparedStatement s = c.prepareStatement("SELECT * FROM dbo.BenhNhan WHERE maBN=?")) {
+            s.setString(1, maBN);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() ? doc(r) : null;
+            }
+        }
+    }
+
+    private BenhNhan doc(ResultSet r) throws SQLException {
+        BenhNhan b = new BenhNhan();
+        b.setMaBN(r.getString("maBN"));
+        b.setHoTen(r.getString("hoTen"));
+        Date ngaySinh = r.getDate("ngaySinh");
+        b.setNgaySinh(ngaySinh == null ? null : ngaySinh.toLocalDate());
+        b.setGioiTinh(r.getBoolean("gioiTinh"));
+        b.setSoDienThoai(r.getString("soDienThoai"));
+        b.setDiaChi(r.getString("diaChi"));
+        return b;
     }
 
     public void them(Connection c, BenhNhan b) throws SQLException {
@@ -55,16 +87,7 @@ public class BenhNhanDAO {
             s.setString(4, tu);
             s.setString(5, tu);
             try (ResultSet r = s.executeQuery()) {
-                while (r.next()) {
-                    BenhNhan b = new BenhNhan();
-                    b.setMaBN(r.getString("maBN"));
-                    b.setHoTen(r.getString("hoTen"));
-                    b.setSoDienThoai(r.getString("soDienThoai"));
-                    b.setNgaySinh(r.getDate("ngaySinh").toLocalDate());
-                    b.setGioiTinh(r.getBoolean("gioiTinh"));
-                    b.setDiaChi(r.getString("diaChi"));
-                    ds.add(b);
-                }
+                while (r.next()) ds.add(doc(r));
             }
         }
         return ds;

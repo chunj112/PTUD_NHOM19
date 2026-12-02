@@ -16,6 +16,23 @@ public class GiaoDienChung {
     public static final Color VANG = Color.decode("#8A6D00");
     private static Font phong = new Font("Segoe UI", Font.PLAIN, 13);
 
+    public static void datKichThuocCuaSo(JFrame cuaSo, boolean lamViec) {
+        GraphicsConfiguration manHinh = cuaSo.getGraphicsConfiguration();
+        Rectangle vung = manHinh.getBounds();
+        Insets le = Toolkit.getDefaultToolkit().getScreenInsets(manHinh);
+        vung.x += le.left;
+        vung.y += le.top;
+        vung.width -= le.left + le.right;
+        vung.height -= le.top + le.bottom;
+        cuaSo.setResizable(false);
+        if (!lamViec) {
+            int rong = Math.min(1040, vung.width);
+            int cao = Math.min(650, vung.height);
+            vung.setBounds(vung.x + (vung.width - rong) / 2, vung.y + (vung.height - cao) / 2, rong, cao);
+        }
+        cuaSo.setBounds(vung);
+    }
+
     public static void caiDat() {
         com.formdev.flatlaf.FlatLightLaf.setup();
         try {
@@ -52,15 +69,31 @@ public class GiaoDienChung {
         UIManager.put("ComboBox.selectionBackground", Color.decode("#EDF7F8"));
         UIManager.put("ComboBox.selectionForeground", CHU);
         UIManager.put("ComboBox.popupBackground", Color.WHITE);
-        UIManager.put("Button.default.foreground", Color.WHITE);
-        UIManager.put("Button.default.background", CHU_DAO);
-        UIManager.put("Button.default.hoverForeground", Color.WHITE);
-        UIManager.put("Button.default.pressedForeground", Color.WHITE);
-        UIManager.put("Button.default.focusedForeground", Color.WHITE);
-        UIManager.put("Button.default.hoverBackground", Color.decode("#066676"));
-        UIManager.put("Button.default.pressedBackground", Color.decode("#054F5B"));
+        UIManager.put("Button.default.foreground", Color.BLACK);
+        UIManager.put("Button.default.background", Color.WHITE);
+        UIManager.put("Button.default.hoverForeground", Color.BLACK);
+        UIManager.put("Button.default.pressedForeground", Color.BLACK);
+        UIManager.put("Button.default.focusedForeground", Color.BLACK);
+        UIManager.put("Button.default.focusedBackground", Color.WHITE);
+        UIManager.put("Button.default.hoverBackground", Color.decode("#F8FAFC"));
+        UIManager.put("Button.default.pressedBackground", Color.decode("#F1F5F9"));
         UIManager.put("Button.disabledText", PHU);
         UIManager.put("Button.disabledBackground", VIEN);
+    }
+
+    static Color mauTrangThai(Object giaTri) {
+        String s=String.valueOf(giaTri).strip();
+        if(s.equals("Đã hủy")||s.startsWith("Ngừng")||s.equals("Tạm dừng"))return DO;
+        if(s.startsWith("Chờ")||s.startsWith("Chưa")||s.startsWith("Cần đặt lại"))return VANG;
+        if(s.equals("Hoạt động")||s.equals("Đang áp dụng")||s.startsWith("Đã")||s.equals("Hoàn thành"))return XANH;
+        if(s.startsWith("Đang"))return CHU_DAO;
+        return CHU;
+    }
+
+    static JLabel nhanTrangThai(Object giaTri) {
+        var nhan=chu(String.valueOf(giaTri),13,true);
+        nhan.setForeground(mauTrangThai(giaTri));
+        return nhan;
     }
 
     public static JLabel chu(String noiDung, int co, boolean dam) {
@@ -137,6 +170,10 @@ public class GiaoDienChung {
                 +"; hoverBackground:"+hover+"; pressedBackground:"+pressed
                 +"; hoverForeground:"+foreground+"; pressedForeground:"+foreground+"; focusedForeground:"+foreground
                 +"; focusedBackground:"+hex(nen)+"; borderColor:"+hex(vien)
+                +"; default.background:"+hex(nen)+"; default.foreground:"+foreground
+                +"; default.hoverBackground:"+hover+"; default.pressedBackground:"+pressed
+                +"; default.hoverForeground:"+foreground+"; default.pressedForeground:"+foreground
+                +"; default.focusedForeground:"+foreground+"; default.focusedBackground:"+hex(nen)
                 +"; disabledBackground:#E2E8F0; disabledText:#64748B; disabledBorderColor:#E2E8F0"
                 +"; focusedBorderColor:#087E91; focusWidth:1; innerFocusWidth:0");
         nut.setForeground(nut.isEnabled()?chu:PHU);
@@ -227,7 +264,7 @@ public class GiaoDienChung {
         for (Component o : cacO)
             if (chiCoNut) pnl.add(o);
             else themBoLoc(pnl, o);
-        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, chiCoNut ? 32 : 50));
+        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, chiCoNut ? pnl.getPreferredSize().height : 50));
         return pnl;
     }
 

@@ -18,10 +18,23 @@ public class LichHenDAO {
     public List<LichHen> layDanhSach(Connection c, LocalDate tu, LocalDate den, boolean baoGomDaHuy)
             throws SQLException {
         boolean moi = GiaoDichDAO.coCot(c, "LichHen", "maPC");
-        String phong = moi ? "(SELECT pc.maPhong FROM dbo.PhanCong pc WHERE pc.maPC=lh.maPC)"
+        boolean taiKham=GiaoDichDAO.coCot(c,"LichHen","maDX");
+        boolean buoi=BuoiDieuTriDAO.coBuoi(c);
+        String phong = moi ? "pc.maPhong"
                 : "(SELECT CASE WHEN COUNT(*)=1 THEN MIN(pc.maPhong) END FROM dbo.PhanCong pc WHERE pc.maNV=lh.maNhaSi AND pc.ngayLam=lh.ngayHen AND pc.gioBatDau<=lh.gioBatDau AND pc.gioKetThuc>=lh.gioKetThuc)";
-        String sql = "SELECT lh.*,nv.hoTen AS tenNhaSi," + phong
-                + " AS phong FROM dbo.LichHen lh JOIN dbo.NhanVien nv ON nv.maNV=lh.maNhaSi WHERE lh.ngayHen BETWEEN ? AND ? AND (?=1 OR lh.trangThai<>'DA_HUY') ORDER BY CASE WHEN lh.trangThai='DA_DEN' THEN 1 WHEN lh.trangThai='DA_HUY' THEN 2 ELSE 0 END,lh.ngayHen,lh.gioBatDau";
+        String sql = "SELECT lh.*,nv.hoTen AS tenNhaSi," + phong + " AS phong"
+                + (moi ? ",pc.caLam,pc.gioBatDau AS batDauCa,pc.gioKetThuc AS ketThucCa" : "")
+                + (taiKham ? ",kh.ten AS tenPhacDo,dd.ten AS tenDot" : "")
+                + (buoi ? ",b.ten AS tenBuoi" : "")
+                + " FROM dbo.LichHen lh JOIN dbo.NhanVien nv ON nv.maNV=lh.maNhaSi"
+                + (moi ? " LEFT JOIN dbo.PhanCong pc ON pc.maPC=lh.maPC" : "")
+                + (taiKham ? """
+                     LEFT JOIN dbo.DeXuatTaiKham dx ON dx.maDX=lh.maDX
+                     LEFT JOIN dbo.DotDieuTri dd ON dd.maDot=dx.maDotDieuTri
+                     LEFT JOIN dbo.KeHoachDieuTri kh ON kh.maKHDT=dd.maKHDT
+                    """ : "")
+                + (buoi ? " LEFT JOIN dbo.BuoiDieuTri b ON b.maBuoi=lh.maBuoiDieuTri " : "")
+                + " WHERE lh.ngayHen BETWEEN ? AND ? AND (?=1 OR lh.trangThai<>'DA_HUY') ORDER BY CASE WHEN lh.trangThai='DA_DEN' THEN 1 WHEN lh.trangThai='DA_HUY' THEN 2 ELSE 0 END,lh.ngayHen,lh.gioBatDau";
         List<LichHen> ds = new ArrayList<>();
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setDate(1, java.sql.Date.valueOf(tu));
@@ -31,7 +44,11 @@ public class LichHenDAO {
                 while (r.next()) {
                     LichHen h = new LichHen();
                     h.setMaLH(r.getString("maLH"));
-                    if(GiaoDichDAO.coCot(c,"LichHen","maDX")) h.setMaDX(r.getString("maDX"));
+                    if(taiKham) {
+                        h.setMaDX(r.getString("maDX"));
+                        h.setNguonTaiKham(r.getString("tenPhacDo"),r.getString("tenDot"));
+                    }
+                    if(buoi)h.setBuoiDieuTri(r.getString("maBuoiDieuTri"),r.getString("tenBuoi"));
                     if (moi)
                         h.setMaPC(r.getString("maPC"));
                     h.setMaBN(r.getString("maBN"));
@@ -47,6 +64,13 @@ public class LichHenDAO {
                     nv.setMaNV(r.getString("maNhaSi"));
                     nv.setHoTen(r.getString("tenNhaSi"));
                     h.setNhaSi(nv);
+                    if (moi && r.getString("caLam") != null) {
+                        PhanCong ca = new PhanCong();
+                        ca.setCaLam(CaLam.valueOf(r.getString("caLam")));
+                        ca.setGioBatDau(r.getTime("batDauCa").toLocalTime());
+                        ca.setGioKetThuc(r.getTime("ketThucCa").toLocalTime());
+                        h.setPhanCong(ca);
+                    }
                     ds.add(h);
                 }
             }
@@ -121,7 +145,7 @@ public class LichHenDAO {
 
     public void luu(Connection c, LichHen h, boolean them) throws SQLException {
         String sql = them
-                ? "INSERT dbo.LichHen(hoTen,soDienThoai,ngayHen,maNhaSi,gioBatDau,gioKetThuc,lyDoKham,maPC,maLH) VALUES(?,?,?,?,?,?,?,?,?)"
+                ? "INSERT dbo.LichHen(hoTen,soDienThoai,ngayHen,maNhaSi,gioBatDau,gioKetThuc,lyDoKham,maPC,maLH,maBN) VALUES(?,?,?,?,?,?,?,?,?,?)"
                 : "UPDATE dbo.LichHen SET hoTen=?,soDienThoai=?,ngayHen=?,maNhaSi=?,gioBatDau=?,gioKetThuc=?,lyDoKham=?,maPC=? WHERE maLH=? AND trangThai IN ('CHO_XAC_NHAN','DA_XAC_NHAN')";
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setString(1, h.getHoTen());
@@ -133,6 +157,7 @@ public class LichHenDAO {
             s.setString(7, h.getLyDoKham());
             s.setString(8, h.getMaPC());
             s.setString(9, h.getMaLH());
+            if (them) s.setString(10, h.getMaBN());
             if (s.executeUpdate() != 1)
                 throw new SQLException("Lịch đã thay đổi, hãy tải lại.");
         }

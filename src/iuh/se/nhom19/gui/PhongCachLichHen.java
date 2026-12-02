@@ -77,6 +77,22 @@ final class PhongCachLichHen {
                 setHorizontalAlignment(tuan?CENTER:LEFT);setBorder(new EmptyBorder(8,12,8,12));return this;
             }
         });
+        toMauCotTrangThai(t);
+    }
+
+    static void toMauCotTrangThai(JTable bang) {
+        for(int i=0;i<bang.getColumnCount();i++)if("Trạng thái".equals(bang.getColumnName(i))){
+            bang.getColumnModel().getColumn(i).setCellRenderer(new DefaultTableCellRenderer() {
+                @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean s,boolean f,int r,int c) {
+                    super.getTableCellRendererComponent(t,v,s,false,r,c);
+                    setForeground(GiaoDienChung.mauTrangThai(v));
+                    setHorizontalAlignment(LEFT);
+                    setBorder(new EmptyBorder(0,12,0,12));
+                    setToolTipText(v==null?null:v.toString());
+                    return this;
+                }
+            });
+        }
     }
 
     static JScrollPane cuonBang(JTable t) {

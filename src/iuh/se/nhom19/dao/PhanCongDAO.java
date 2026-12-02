@@ -7,6 +7,13 @@ import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
 
 public class PhanCongDAO {
+    public record AnhHuong(boolean coLich, boolean coPhieu, boolean dangKham, LocalTime lichKetThucMuonNhat,
+            LocalDateTime mocKhamMuonNhat) {
+        public boolean daPhatSinh() {
+            return coLich || coPhieu;
+        }
+    }
+
     public List<PhanCong> layKhoang(Connection c, LocalDate tu, LocalDate den) throws SQLException {
         List<PhanCong> ds = new ArrayList<>();
         try (PreparedStatement s = c.prepareStatement(
@@ -96,28 +103,55 @@ public class PhanCongDAO {
         return ds;
     }
 
-    public boolean daDuocDung(Connection c, PhanCong pc) throws SQLException {
-        // Kiểm tra cả dữ liệu cũ chưa có maPC, không xóa ca chỉ vì liên kết mới đang
-        // NULL.
-        String sql = "SELECT 1 WHERE EXISTS(SELECT 1 FROM dbo.LichHen WHERE maNhaSi=? AND ngayHen=? AND trangThai<>'DA_HUY' AND gioBatDau<CAST(? AS time) AND gioKetThuc>CAST(? AS time)) OR EXISTS(SELECT 1 FROM dbo.PhieuKham WHERE maNhaSi=? AND ngayKham=? AND maPhong=?)";
+    public AnhHuong layAnhHuong(Connection c, PhanCong pc) throws SQLException {
+        boolean coMaCaLich = GiaoDichDAO.coCot(c, "LichHen", "maPC");
+        boolean coMaCaPhieu = GiaoDichDAO.coCot(c, "PhieuKham", "maPC");
+        // Ưu tiên khóa ngoại. Với dữ liệu cũ, giữ bảo thủ các lượt cùng nha sĩ/ngày/phòng.
+        String sql = """
+                SELECT (SELECT COUNT(*) FROM Lich) AS soLich,
+                       (SELECT MAX(gioKetThuc) FROM Lich WHERE trangThai<>'DA_HUY') AS lichMuonNhat,
+                       (SELECT COUNT(*) FROM Phieu) AS soPhieu,
+                       (SELECT COUNT(*) FROM Phieu WHERE trangThaiKham='DANG_KHAM') AS dangKham,
+                       (SELECT MAX(mocKham) FROM Phieu) AS khamMuonNhat
+                """;
+        String lichCu = "maNhaSi=? AND ngayHen=? AND gioBatDau<CAST(? AS time) AND gioKetThuc>CAST(? AS time)";
+        String phieuCu = "maNhaSi=? AND ngayKham=? AND maPhong=?";
+        String mocKham = "thoiDiemTiepNhan";
+        if (GiaoDichDAO.coCot(c, "PhieuKham", "thoiDiemBatDau")
+                && GiaoDichDAO.coCot(c, "PhieuKham", "thoiDiemHoanTat"))
+            mocKham = "COALESCE(thoiDiemHoanTat,thoiDiemBatDau,thoiDiemTiepNhan)";
+        sql = "WITH Lich AS (SELECT gioKetThuc,trangThai FROM dbo.LichHen WHERE "
+                + (coMaCaLich ? "maPC=? OR (maPC IS NULL AND " + lichCu + ")" : lichCu)
+                + "), Phieu AS (SELECT trangThaiKham," + mocKham + " AS mocKham FROM dbo.PhieuKham WHERE "
+                + (coMaCaPhieu ? "maPC=? OR (maPC IS NULL AND " + phieuCu + ")" : phieuCu) + ") " + sql;
         try (PreparedStatement s = c.prepareStatement(sql)) {
-            s.setString(1, pc.getNhanVien().getMaNV());
-            s.setDate(2, java.sql.Date.valueOf(pc.getNgayLam()));
-            s.setTime(3, Time.valueOf(pc.getGioKetThuc()));
-            s.setTime(4, Time.valueOf(pc.getGioBatDau()));
-            s.setString(5, pc.getNhanVien().getMaNV());
-            s.setDate(6, java.sql.Date.valueOf(pc.getNgayLam()));
-            s.setString(7, pc.getPhong() == null ? null : pc.getPhong().getMaPhong());
+            int i = 1;
+            if (coMaCaLich) s.setString(i++, pc.getMaPC());
+            s.setString(i++, pc.getNhanVien().getMaNV());
+            s.setDate(i++, java.sql.Date.valueOf(pc.getNgayLam()));
+            s.setTime(i++, Time.valueOf(pc.getGioKetThuc()));
+            s.setTime(i++, Time.valueOf(pc.getGioBatDau()));
+            if (coMaCaPhieu) s.setString(i++, pc.getMaPC());
+            s.setString(i++, pc.getNhanVien().getMaNV());
+            s.setDate(i++, java.sql.Date.valueOf(pc.getNgayLam()));
+            s.setString(i, pc.getPhong() == null ? null : pc.getPhong().getMaPhong());
             try (ResultSet r = s.executeQuery()) {
-                return r.next();
+                r.next();
+                Time lichMuon = r.getTime("lichMuonNhat");
+                Timestamp khamMuon = r.getTimestamp("khamMuonNhat");
+                return new AnhHuong(r.getInt("soLich") > 0, r.getInt("soPhieu") > 0, r.getInt("dangKham") > 0,
+                        lichMuon == null ? null : lichMuon.toLocalTime(),
+                        khamMuon == null ? null : khamMuon.toLocalDateTime());
             }
         }
     }
 
-    public void luu(Connection c, PhanCong pc, boolean them) throws SQLException {
-        String sql = them
+    public void luu(Connection c, PhanCong pc, String maCu, String maMoi) throws SQLException {
+        boolean doiMa = maCu != null && !maCu.equals(maMoi);
+        String sql = maCu == null
                 ? "INSERT dbo.PhanCong(maNV,maPhong,ngayLam,gioBatDau,gioKetThuc,caLam,noiDungCongViec,maPC) VALUES(?,?,?,?,?,?,?,?)"
-                : "UPDATE dbo.PhanCong SET maNV=?,maPhong=?,ngayLam=?,gioBatDau=?,gioKetThuc=?,caLam=?,noiDungCongViec=? WHERE maPC=?";
+                : "UPDATE dbo.PhanCong SET maNV=?,maPhong=?,ngayLam=?,gioBatDau=?,gioKetThuc=?,caLam=?,noiDungCongViec=?"
+                        + (doiMa ? ",maPC=?" : "") + " WHERE maPC=?";
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setString(1, pc.getNhanVien().getMaNV());
             s.setString(2, pc.getPhong() == null ? null : pc.getPhong().getMaPhong());
@@ -126,7 +160,8 @@ public class PhanCongDAO {
             s.setTime(5, Time.valueOf(pc.getGioKetThuc()));
             s.setString(6, pc.getCaLam().name());
             s.setString(7, pc.getNoiDungCongViec());
-            s.setString(8, pc.getMaPC());
+            s.setString(8, maMoi);
+            if (doiMa) s.setString(9, maCu);
             if (s.executeUpdate() != 1)
                 throw new SQLException("Phân công không còn tồn tại.");
         }

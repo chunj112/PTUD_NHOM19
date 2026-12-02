@@ -6,6 +6,8 @@ import iuh.se.nhom19.entity.enums.TrangThaiLichHen;
 public class LichHen {
     private String maLH;
     private String maDX;
+    private String maBuoiDieuTri,tenBuoiTaiKham;
+    private String tenPhacDoTaiKham, tenDotTaiKham;
     private String maBN;
     private NhanVien nhaSi;
     private LocalDate ngayHen;
@@ -17,6 +19,7 @@ public class LichHen {
     private TrangThaiLichHen trangThai;
     private String maPhong;
     private String maPC;
+    private PhanCong phanCong;
     private java.util.List<DichVuLichHen> dichVuDuKien = new java.util.ArrayList<>();
 
     public LichHen() {
@@ -135,6 +138,14 @@ public class LichHen {
         this.maPC = maPC;
     }
 
+    public PhanCong getPhanCong() {
+        return phanCong;
+    }
+
+    public void setPhanCong(PhanCong phanCong) {
+        this.phanCong = phanCong;
+    }
+
     public java.util.List<DichVuLichHen> getDichVuDuKien() { return dichVuDuKien; }
 
     public void setDichVuDuKien(java.util.List<DichVuLichHen> dichVuDuKien) {
@@ -143,4 +154,11 @@ public class LichHen {
 
     public String getMaDX() { return maDX; }
     public void setMaDX(String value) { maDX=value; }
+    public String getMaBuoiDieuTri(){return maBuoiDieuTri;}
+    public void setBuoiDieuTri(String id,String ten){maBuoiDieuTri=id;tenBuoiTaiKham=ten;}
+    public void setNguonTaiKham(String phacDo,String dot) { tenPhacDoTaiKham=phacDo;tenDotTaiKham=dot; }
+    public String getNhanTaiKham() {
+        return maDX==null?null:DeXuatTaiKham.nhanTaiKham(tenPhacDoTaiKham,tenDotTaiKham)
+                +(tenBuoiTaiKham==null?"":" · "+tenBuoiTaiKham);
+    }
 }
