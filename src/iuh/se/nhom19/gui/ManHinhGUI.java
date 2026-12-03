@@ -22,6 +22,15 @@ public class ManHinhGUI extends JPanel {
     private String banDau = "";
 
     public ManHinhGUI(String tieuDe, String... cot) {
+        this(tieuDe, new DefaultTableModel(cot, 0) {
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
+        });
+    }
+
+    protected ManHinhGUI(String tieuDe, DefaultTableModel model) {
         setLayout(new BorderLayout(0, 14));
         setBorder(new EmptyBorder(22, 24, 22, 24));
         setBackground(GiaoDienChung.NEN);
@@ -29,13 +38,9 @@ public class ManHinhGUI extends JPanel {
         trai.setOpaque(false);
         loc.setOpaque(false);
         trai.add(loc, BorderLayout.NORTH);
-        model = new DefaultTableModel(cot, 0) {
-            public boolean isCellEditable(int r, int c) {
-                return false;
-            }
-        };
+        this.model = model;
         bang = new JTable(model);
-        bang.setRowHeight(38);
+        bang.setRowHeight(GiaoDienChung.kichThuoc(38));
         bang.setFillsViewportHeight(true);
         bang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         bang.getTableHeader().setReorderingAllowed(false);
@@ -49,18 +54,20 @@ public class ManHinhGUI extends JPanel {
                     setText(ngay.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")));
                 setForeground("Trạng thái".equals(t.getColumnName(c))?GiaoDienChung.mauTrangThai(v)
                         :s?t.getSelectionForeground():t.getForeground());
-                setBorder(new EmptyBorder(4, 8, 4, 8));
+                setBorder(GiaoDienChung.khoangDem(4, 8, 4, 8));
                 return this;
             }
         });
         khungBang.setLayout(new BorderLayout());
-        khungBang.add(new JScrollPane(bang));
+        JScrollPane cuonBang = new JScrollPane(bang);
+        cuonBang.setColumnHeaderView(bang.getTableHeader());
+        khungBang.add(cuonBang);
         trai.add(khungBang, BorderLayout.CENTER);
         JPanel phai = new JPanel(new BorderLayout());
         phai.setOpaque(false);
         phai.setPreferredSize(new Dimension(400, 0));
         phai.setMinimumSize(new Dimension(340, 0));
-        JScrollPane cuon = new JScrollPane(form);
+        JScrollPane cuon = new JScrollPane(GiaoDienChung.doDayVien() > 1 ? new FormCuon(form) : form);
         cuon.setBorder(null);
         cuon.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         phai.add(cuon, BorderLayout.CENTER);
@@ -75,6 +82,29 @@ public class ManHinhGUI extends JPanel {
         sua.setEnabled(false);
         moi.setEnabled(false);
         luu.setEnabled(false);
+    }
+
+    private static final class FormCuon extends JPanel implements Scrollable {
+        FormCuon(JPanel form) {
+            super(new BorderLayout());
+            add(form);
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+
+        @Override public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return GiaoDienChung.kichThuoc(16);
+        }
+
+        @Override public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(1, visibleRect.height - GiaoDienChung.kichThuoc(16));
+        }
+
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+
+        @Override public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof JViewport v && getPreferredSize().height <= v.getExtentSize().height;
+        }
     }
 
     protected void dong(String nhan, JComponent o) {
@@ -134,10 +164,10 @@ public class ManHinhGUI extends JPanel {
     }
 
     protected void ghiNhan() {
-        banDau = anh(form);
+        banDau = anhThanhPhan(form);
     }
 
-    private String anh(Component c) {
+    protected String anhThanhPhan(Component c) {
         StringBuilder s = new StringBuilder();
         if (c instanceof javax.swing.text.JTextComponent t)
             s.append(t.getText());
@@ -149,12 +179,12 @@ public class ManHinhGUI extends JPanel {
             s.append(java.util.Arrays.toString(list.getSelectedIndices()));
         else if (c instanceof Container p)
             for (Component con : p.getComponents())
-                s.append(anh(con)).append('|');
+                s.append(anhThanhPhan(con)).append('|');
         return s.toString();
     }
 
     protected boolean boNhap() {
-        return !dangSua || banDau.equals(anh(form)) || JOptionPane.showConfirmDialog(this, "Bỏ nội dung chưa lưu?",
+        return !dangSua || banDau.equals(anhThanhPhan(form)) || JOptionPane.showConfirmDialog(this, "Bỏ nội dung chưa lưu?",
                 "Xác nhận", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 

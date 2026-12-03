@@ -26,6 +26,8 @@ Kết quả ngày 25/11/2026 có 18 kiểm tra Swing và 45 kiểm tra SQL đạ
 
 Chạy `./tests/ChayPrompt0206.ps1` (44 assertion/nhóm GUI/validator). Thêm `-SQL` để chạy KiemThuSQLPrompt0206: 82 assertion trên bảng # cục bộ, sử dụng BUS/DAO thật; migration 07–11 được đổi đích sang bảng tạm và thử hai lần. Driver ánh xạ chỉ đăng ký trong process test, không nằm trong src.
 
+`KiemThuXepCa` chạy cùng kịch bản trên để kiểm tra đủ 21 vị trí mỗi ngày, giới hạn hai ca mỗi người, luân phiên qua ngày, giữ phân công đã có và báo đúng khi thiếu người.
+
 SQL Server bỏ qua FK bảng tạm. Các test này không chứng minh FK bảng thường, hai kết nối đồng thời hay ngắt mạng thật. Bảng thật chỉ đọc hash trước/sau để xác nhận không đổi. Không chạy migration lên bảng thật. Log ở build-kiem-tra/prompt0206/*.log; dùng JDK21 và có thể đổi -Jdk.
 
 

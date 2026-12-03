@@ -1,9 +1,13 @@
 package iuh.se.nhom19.gui;
 
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import javax.swing.*;
 import javax.swing.border.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 public class GiaoDienChung {
     public static final Color CHU_DAO = Color.decode("#087E91");
@@ -14,6 +18,8 @@ public class GiaoDienChung {
     public static final Color DO = Color.decode("#C43838");
     public static final Color XANH = Color.decode("#18794E");
     public static final Color VANG = Color.decode("#8A6D00");
+    static final float TY_LE_QUAN_LY = 1.15f;
+    private static float tyLe = 1f;
     private static Font phong = new Font("Segoe UI", Font.PLAIN, 13);
 
     public static void datKichThuocCuaSo(JFrame cuaSo, boolean lamViec) {
@@ -40,10 +46,7 @@ public class GiaoDienChung {
         } catch (Exception loi) {
             System.err.println("Không đọc được Inter.ttf; dùng Segoe UI.");
         }
-        for (Object khoa : UIManager.getDefaults().keySet().toArray()) {
-            if (khoa.toString().endsWith(".font"))
-                UIManager.put(khoa, phong);
-        }
+        datTyLeQuanLy(false);
         UIManager.put("Panel.background", NEN);
         UIManager.put("Label.foreground", CHU);
         UIManager.put("Table.selectionBackground", Color.decode("#E7F4F6"));
@@ -81,6 +84,42 @@ public class GiaoDienChung {
         UIManager.put("Button.disabledBackground", VIEN);
     }
 
+    // Ứng dụng desktop chỉ có một phiên đăng nhập trong cửa sổ chính.
+    static void datTyLeQuanLy(boolean laQuanLy) {
+        tyLe = laQuanLy ? TY_LE_QUAN_LY : 1f;
+        Font macDinh = phong.deriveFont(coChu(13f));
+        for (Object khoa : UIManager.getDefaults().keySet().toArray()) {
+            if (khoa.toString().endsWith(".font")) UIManager.put(khoa, macDinh);
+        }
+    }
+
+    static float coChu(float goc) {
+        return goc * tyLe;
+    }
+
+    static int kichThuoc(int goc) {
+        return Math.round(goc * tyLe);
+    }
+
+    static int doDayVien() {
+        return tyLe == 1f ? 1 : 2;
+    }
+
+    static LineBorder vien(Color mau) {
+        return new LineBorder(mau, doDayVien());
+    }
+
+    static EmptyBorder khoangDem(int tren, int trai, int duoi, int phai) {
+        return new EmptyBorder(kichThuoc(tren), kichThuoc(trai), kichThuoc(duoi), kichThuoc(phai));
+    }
+
+    static void chuaDuChuCot(JTable bang, int cot, String mau) {
+        var tieuDe = bang.getTableHeader();
+        int rongTieuDe = tieuDe.getFontMetrics(tieuDe.getFont()).stringWidth(bang.getColumnName(cot)) + kichThuoc(24);
+        int rongNoiDung = bang.getFontMetrics(bang.getFont()).stringWidth(mau) + kichThuoc(20);
+        bang.getColumnModel().getColumn(cot).setMinWidth(Math.max(rongTieuDe, rongNoiDung));
+    }
+
     static Color mauTrangThai(Object giaTri) {
         String s=String.valueOf(giaTri).strip();
         if(s.equals("Đã hủy")||s.startsWith("Ngừng")||s.equals("Tạm dừng"))return DO;
@@ -98,7 +137,7 @@ public class GiaoDienChung {
 
     public static JLabel chu(String noiDung, int co, boolean dam) {
         JLabel nhan = new JLabel(noiDung);
-        nhan.setFont(phong.deriveFont(dam ? Font.BOLD : Font.PLAIN, co));
+        nhan.setFont(phong.deriveFont(dam ? Font.BOLD : Font.PLAIN, coChu(co)));
         nhan.setForeground(CHU);
         return nhan;
     }
@@ -107,22 +146,22 @@ public class GiaoDienChung {
         JButton nut = new JButton(ten);
         // FlatLaf style covers normal, hover, pressed, focused and disabled states.
         // Reapply after updateComponentTreeUI as well as enable/disable changes.
-        nut.setFont(phong.deriveFont(Font.BOLD, 12f));
+        nut.setFont(phong.deriveFont(Font.BOLD, coChu(12f)));
         nut.setForeground(chinh ? Color.WHITE : CHU);
         nut.setBackground(chinh ? CHU_DAO : Color.WHITE);
         nut.setOpaque(false);
         nut.setContentAreaFilled(true);
         nut.setFocusPainted(true);
         if(!(UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf))
-            nut.setBorder(new CompoundBorder(new LineBorder(chinh ? CHU_DAO : VIEN), new EmptyBorder(8, 12, 8, 12)));
+            nut.setBorder(new CompoundBorder(vien(chinh ? CHU_DAO : VIEN), khoangDem(8, 12, 8, 12)));
         nut.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         nut.putClientProperty("mauChu", chinh ? Color.WHITE : CHU);
         nut.putClientProperty("mauVien", chinh ? CHU_DAO : VIEN);
         nut.putClientProperty("mauNen", chinh ? CHU_DAO : Color.WHITE);
         nut.addPropertyChangeListener("enabled", e -> capNhatNut(nut));
         nut.addPropertyChangeListener("UI", e -> capNhatNut(nut));
-        nut.setPreferredSize(new Dimension(nut.getPreferredSize().width, 32));
-        nut.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        nut.setPreferredSize(new Dimension(nut.getPreferredSize().width, kichThuoc(32)));
+        nut.setMaximumSize(new Dimension(Integer.MAX_VALUE, kichThuoc(32)));
         capNhatKichThuocNut(nut);
         nut.addPropertyChangeListener(e -> {
             String tenThuocTinh = e.getPropertyName();
@@ -154,6 +193,11 @@ public class GiaoDienChung {
         capNhatNut(nut);
     }
 
+    static void leNgangNut(JButton nut, int le) {
+        nut.putClientProperty("leNgang", le);
+        capNhatNut(nut);
+    }
+
     private static void capNhatNut(JButton nut) {
         Color chu = (Color) nut.getClientProperty("mauChu");
         Color vien = (Color) nut.getClientProperty("mauVien");
@@ -166,7 +210,8 @@ public class GiaoDienChung {
         if(UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf
                 && !(nut.getBorder() instanceof com.formdev.flatlaf.ui.FlatButtonBorder))
             nut.setBorder(UIManager.getBorder("Button.border"));
-        nut.putClientProperty("FlatLaf.style", "arc:10; background:"+hex(nen)+"; foreground:"+foreground
+        nut.putClientProperty("FlatLaf.style", "arc:10; borderWidth:"+doDayVien()+"; default.borderWidth:"+doDayVien()
+                +"; background:"+hex(nen)+"; foreground:"+foreground
                 +"; hoverBackground:"+hover+"; pressedBackground:"+pressed
                 +"; hoverForeground:"+foreground+"; pressedForeground:"+foreground+"; focusedForeground:"+foreground
                 +"; focusedBackground:"+hex(nen)+"; borderColor:"+hex(vien)
@@ -178,10 +223,12 @@ public class GiaoDienChung {
                 +"; focusedBorderColor:#087E91; focusWidth:1; innerFocusWidth:0");
         nut.setForeground(nut.isEnabled()?chu:PHU);
         nut.setBackground(nut.isEnabled()?nen:VIEN);
-        nut.setMargin(new Insets(7,12,7,12));
+        int le = kichThuoc(nut.getClientProperty("leNgang") instanceof Integer leRieng ? leRieng : 12);
+        nut.setMargin(new Insets(kichThuoc(7), le, kichThuoc(7), le));
         // Use the FlatLaf border to retain keyboard focus indication.
         if(!(UIManager.getLookAndFeel() instanceof com.formdev.flatlaf.FlatLaf))
-            nut.setBorder(new CompoundBorder(new LineBorder(nut.isEnabled()?vien:VIEN),new EmptyBorder(8,12,8,12)));
+            nut.setBorder(new CompoundBorder(vien(nut.isEnabled()?vien:VIEN),khoangDem(8,12,8,12)));
+        if (tyLe > 1f) capNhatKichThuocNut(nut);
     }
 
     private static String hex(Color c) { return String.format("#%02X%02X%02X",c.getRed(),c.getGreen(),c.getBlue()); }
@@ -197,8 +244,8 @@ public class GiaoDienChung {
         tab.setUI(new javax.swing.plaf.basic.BasicTabbedPaneUI() {
             protected void installDefaults() {
                 super.installDefaults();
-                tabInsets = new Insets(8, 14, 8, 14);
-                contentBorderInsets = new Insets(10, 0, 0, 0);
+                tabInsets = new Insets(kichThuoc(8), kichThuoc(14), kichThuoc(8), kichThuoc(14));
+                contentBorderInsets = new Insets(kichThuoc(10), 0, 0, 0);
             }
 
             protected void paintTabBackground(Graphics g, int viTri, int chiSo, int x, int y, int w, int h,
@@ -210,7 +257,8 @@ public class GiaoDienChung {
             protected void paintTabBorder(Graphics g, int viTri, int chiSo, int x, int y, int w, int h, boolean chon) {
                 if (chon) {
                     g.setColor(CHU_DAO);
-                    g.fillRect(x, y + h - 2, w, 2);
+                    int day = kichThuoc(2);
+                    g.fillRect(x, y + h - day, w, day);
                 }
             }
 
@@ -227,19 +275,19 @@ public class GiaoDienChung {
         JPanel pnl = doc();
         pnl.setOpaque(true);
         pnl.setBackground(Color.WHITE);
-        pnl.setBorder(new CompoundBorder(new LineBorder(VIEN), new EmptyBorder(12, 12, 12, 12)));
+        pnl.setBorder(new CompoundBorder(vien(VIEN), khoangDem(12, 12, 12, 12)));
         return pnl;
     }
 
     public static JPanel oNhap(String ten, JComponent o) {
-        JPanel pnl = new JPanel(new BorderLayout(0, 4));
+        JPanel pnl = new JPanel(new BorderLayout(0, kichThuoc(4)));
         pnl.setOpaque(false);
         JLabel nhan = chu(ten.endsWith("*")
                 ? "<html>" + ten.substring(0, ten.length() - 1) + "<font color='#C43838'>*</font></html>"
                 : ten, 11, false);
         pnl.add(nhan, BorderLayout.NORTH);
         if (o instanceof JTextField truong) {
-            o.setBorder(new CompoundBorder(new LineBorder(VIEN), new EmptyBorder(6, 8, 6, 8)));
+            o.setBorder(new CompoundBorder(vien(VIEN), khoangDem(6, 8, 6, 8)));
             truong.setBackground(truong instanceof BoChonNgay ? Color.WHITE : truong.isEditable() ? Color.WHITE : NEN);
             // Các form đặt lịch tái sử dụng ô nhập; chỉ gắn listener một lần.
             if (!Boolean.TRUE.equals(truong.getClientProperty("daGanMauNhap"))) {
@@ -247,11 +295,13 @@ public class GiaoDienChung {
                         e -> truong.setBackground(truong.isEditable() ? Color.WHITE : NEN));
                 truong.putClientProperty("daGanMauNhap", true);
             }
+        } else if (o instanceof JComboBox<?> && doDayVien() > 1) {
+            o.putClientProperty("FlatLaf.style", "borderWidth:" + doDayVien());
         }
-        o.setPreferredSize(new Dimension(160, 32));
-        o.setMinimumSize(new Dimension(0, 32));
+        o.setPreferredSize(new Dimension(160, kichThuoc(32)));
+        o.setMinimumSize(new Dimension(0, kichThuoc(32)));
         pnl.add(o, BorderLayout.CENTER);
-        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
+        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, kichThuoc(50)));
         return pnl;
     }
 
@@ -264,11 +314,56 @@ public class GiaoDienChung {
         for (Component o : cacO)
             if (chiCoNut) pnl.add(o);
             else themBoLoc(pnl, o);
-        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, chiCoNut ? pnl.getPreferredSize().height : 50));
+        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, chiCoNut ? pnl.getPreferredSize().height : kichThuoc(50)));
         return pnl;
     }
 
     /** Ô lọc giãn theo chiều ngang; nút giữ kích thước vừa chữ và thẳng đáy ô nhập. */
+    static void theoDoiNhap(JTextField o, Runnable capNhat) {
+        o.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { capNhat.run(); }
+            public void removeUpdate(DocumentEvent e) { capNhat.run(); }
+            public void changedUpdate(DocumentEvent e) { capNhat.run(); }
+        });
+    }
+
+    static void ganLocKhiTim(JTextField tim, JComboBox<String> locThai, String macDinh,
+            String trangThaiKhiTim, Runnable loc) {
+        class TuChonTrangThai extends MouseAdapter {
+            private boolean daTuChon;
+            private boolean coTuKhoa;
+
+            @Override public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && tim.isEnabled() && macDinh.equals(locThai.getSelectedItem())) {
+                    locThai.setSelectedItem(trangThaiKhiTim);
+                    daTuChon = true;
+                }
+            }
+
+            void doiTrangThai() {
+                daTuChon = false;
+                loc.run();
+            }
+
+            void doiTuKhoa() {
+                boolean dangCoTuKhoa = !tim.getText().isBlank();
+                boolean xoaTuKhoa = coTuKhoa && !dangCoTuKhoa;
+                coTuKhoa = dangCoTuKhoa;
+                if (xoaTuKhoa && daTuChon) {
+                    // Một lần thay từ khóa có thể phát sự kiện xóa rồi chèn trong cùng lượt nhập.
+                    SwingUtilities.invokeLater(() -> {
+                        if (daTuChon && tim.getText().isBlank()) locThai.setSelectedItem(macDinh);
+                    });
+                }
+                loc.run();
+            }
+        }
+        var tuChon = new TuChonTrangThai();
+        tim.addMouseListener(tuChon);
+        locThai.addActionListener(e -> tuChon.doiTrangThai());
+        theoDoiNhap(tim, tuChon::doiTuKhoa);
+    }
+
     public static void themBoLoc(JPanel hang, Component o) {
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = hang.getComponentCount();

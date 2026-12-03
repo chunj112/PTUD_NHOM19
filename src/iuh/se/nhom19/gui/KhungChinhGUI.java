@@ -44,7 +44,8 @@ public class KhungChinhGUI extends JPanel {
         String[] muc;
         switch (nv.getChucVu()) {
         case NHAN_VIEN_QUAN_LY:
-            muc = new String[] { "Dashboard", "Nhân sự & tài khoản", "Phân công", "Dịch vụ", "Gói điều trị", "Báo cáo" };
+            muc = new String[] { "Dashboard", "Nhân sự & tài khoản", "Phân công", "Bệnh nhân & hồ sơ", "Dịch vụ",
+                    "Gói điều trị", "Báo cáo" };
             break;
         case LE_TAN:
             muc = new String[] { "Dashboard", "Tiếp nhận & Lịch hẹn", "Hồ sơ bệnh nhân", "Tư vấn điều trị", "Thu ngân", "Lịch làm việc" };
@@ -59,9 +60,9 @@ public class KhungChinhGUI extends JPanel {
             JButton nut = GiaoDienChung.nut(ten, false);
             nut.setHorizontalAlignment(SwingConstants.LEFT);
             nut.setBorder(new EmptyBorder(8, 12, 8, 12));
-            nut.setPreferredSize(new Dimension(nut.getPreferredSize().width, 40));
+            nut.setPreferredSize(new Dimension(nut.getPreferredSize().width, GiaoDienChung.kichThuoc(40)));
             nut.setMinimumSize(nut.getPreferredSize());
-            nut.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            nut.setMaximumSize(new Dimension(Integer.MAX_VALUE, GiaoDienChung.kichThuoc(40)));
             nut.addActionListener(e -> {
                 if (!phien.daDangNhap())
                     return;
@@ -84,6 +85,8 @@ public class KhungChinhGUI extends JPanel {
                     hienThi(new NhanSuGUI(phien));
                 else if (ten.equals("Phân công") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
                     hienThi(new PhanCongGUI(phien));
+                else if (ten.equals("Bệnh nhân & hồ sơ") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
+                    hienThi(new QuanLyBenhNhanGUI(phien));
                 else if (ten.equals("Dịch vụ") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
                     hienThi(new DichVuGUI(phien));
                 else if (ten.equals("Gói điều trị") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
@@ -121,8 +124,8 @@ public class KhungChinhGUI extends JPanel {
         JPanel workspace = new JPanel(new BorderLayout());
         JPanel top = new JPanel(new BorderLayout(12, 0));
         top.setBackground(Color.WHITE);
-        top.setBorder(new EmptyBorder(10, 18, 10, 18));
-        top.setPreferredSize(new Dimension(0, 52));
+        top.setBorder(GiaoDienChung.khoangDem(10, 18, 10, 18));
+        top.setPreferredSize(new Dimension(0, GiaoDienChung.kichThuoc(52)));
         top.add(lblDuongDan, BorderLayout.CENTER);
         JButton dangXuat = GiaoDienChung.nut("Đăng xuất", false);
         JButton thoat = GiaoDienChung.nut("Thoát ứng dụng", false);
@@ -143,6 +146,7 @@ public class KhungChinhGUI extends JPanel {
                 return;
             phien.ketThuc();
             noiDung.removeAll();
+            GiaoDienChung.datTyLeQuanLy(false);
             cuaSo.setContentPane(new DangNhapGUI(cuaSo, phien));
             GiaoDienChung.datKichThuocCuaSo(cuaSo, false);
             cuaSo.revalidate();

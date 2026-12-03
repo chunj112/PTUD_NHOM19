@@ -6,6 +6,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import iuh.se.nhom19.bus.TaiKhoanBUS;
 import iuh.se.nhom19.entity.TaiKhoan;
+import iuh.se.nhom19.entity.enums.ChucVu;
 import iuh.se.nhom19.utils.PhienDangNhap;
 
 public class DangNhapGUI extends JPanel {
@@ -94,6 +95,7 @@ public class DangNhapGUI extends JPanel {
                         tk.setMatKhau(null); // Phiên chỉ giữ thông tin sử dụng sau đăng nhập.
                         phien.batDau(tk);
                         txtMatKhau.setText("");
+                        GiaoDienChung.datTyLeQuanLy(tk.getNhanVien().getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY);
                         cuaSo.setContentPane(new KhungChinhGUI(cuaSo, phien));
                         GiaoDienChung.datKichThuocCuaSo(cuaSo, true);
                         cuaSo.getRootPane().setDefaultButton(null);

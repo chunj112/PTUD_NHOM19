@@ -3,8 +3,8 @@
 Java 21 · Swing · JDBC · SQL Server. Project Eclipse Java thuần, không có Maven/JavaFX.
 
 1. Import **Existing Projects into Workspace**, chọn thư mục `DentaFlowSwing` và JDK 21.
-2. Cài mới: đọc `database/README.md`, chạy 01 rồi 02. Máy đã có database bản trước: xem nâng cấp **03** (schema cũ), **04** (đặt lịch theo dịch vụ) và **05** (mã bệnh nhân theo tháng), không chạy lại 01.
-3. Copy `database.properties.example` thành `database.properties`, điền SQL login local. Không đưa file cấu hình thật lên Git.
+2. Tạo database bằng các file **01–07** trong `database/tao_moi` để có cả demo và danh mục nha khoa mở rộng. Nếu chỉ cần schema và danh mục nền, chạy **01–05**. [Hướng dẫn database](database/README.md)
+3. Dùng `databaseName=DENTAFLOW_SWING_DB` trong `database.properties`. File cấu hình thật chứa thông tin đăng nhập và dùng cục bộ.
 4. DB trống: chạy `iuh.se.nhom19.main.TaoTaiKhoanQuanLy` một lần. Các nhân viên tiếp theo tạo tại **Nhân sự & tài khoản**.
 5. Chạy `iuh.se.nhom19.main.KhoiDong` bằng **Run As → Java Application**.
 
@@ -14,7 +14,7 @@ Cấu trúc: `gui → bus → dao → connectDB → SQL`; `entity` và `utils` d
 
 ## Kiểm tra luồng trực tiếp trên ứng dụng
 
-Bộ cài 01/02 không tạo lịch/phiếu/nhân viên mẫu. Giữ tài khoản và dữ liệu đang sử dụng; nhân viên, phân công, lịch và phiếu mới tạo qua giao diện. Hai phòng PK01/PK02 và năm dịch vụ nền có trong 02.
+Bước 05 tạo các vị trí PK001–PK003 và bàn lễ tân P001. Bước 06 nạp demo tháng 12. Database đang dùng chuyển sang nghiệp vụ ba ca qua [migration 18](database/18_BA_CA_VA_DINH_MUC_PHAN_CONG.sql).
 
 Không còn các main kiểm thử hoặc chế độ preview trong màn tiếp nhận. Hai main còn sử dụng:
 
@@ -23,7 +23,9 @@ Không còn các main kiểm thử hoặc chế độ preview trong màn tiếp 
 
 Các bước tự kiểm tra: [docs/HUONG_DAN_TEST_TREN_GIAO_DIEN.md](docs/HUONG_DAN_TEST_TREN_GIAO_DIEN.md).
 
-Ứng dụng dùng giờ hệ thống theo múi giờ Việt Nam. Khung phân công là 08:00–12:00 cho ca sáng và 13:30–23:00 cho ca chiều. Khi tạo ca hôm nay, chọn giờ bắt đầu sau giờ hiện tại.
+Ứng dụng dùng giờ Việt Nam. Ba ca theo khung 08:00–12:00, 13:00–17:00 và 18:00–22:00, với một giờ nghỉ giữa hai ca liên tiếp. Mỗi ca cần một nha sĩ và một y tá cho từng phòng PK001–PK003 và một lễ tân cho bàn P001. Mỗi nhân viên làm tối đa hai ca mỗi ngày.
+
+Trong **Quản lý → Phân công**, chọn ngày rồi bấm **Xếp ca tự động** để bổ sung các vị trí trống trong những ca chưa bắt đầu. Ứng dụng giữ các phân công đã có, cân đối số ca trong ngày và dùng lịch bảy ngày trước để luân phiên nhân viên. Bảng đầu lịch hiện số vị trí đã xếp của từng ca. Rê chuột trên ô còn thiếu để xem phòng và chức vụ cần bổ sung. Lễ tân chỉ thấy ca có đủ nha sĩ và y tá khi đặt lịch mới.
 
 Nếu đang dùng database bản cũ, đóng ứng dụng và xem thứ tự nâng cấp 03/04/05 trong database/README.md. Không chạy lại file 01 trên database đã có. Quy tắc mã `BNyyMMxxxx` và cách chuyển mã cũ: [MA_BENH_NHAN_THEO_THANG.md](docs/MA_BENH_NHAN_THEO_THANG.md).
 
@@ -31,7 +33,7 @@ Hủy lịch hiện chuyển sang trạng thái Đã hủy và giữ lịch sử
 
 ## Dữ liệu demo tùy chọn
 
-Script minh họa cũ ở `database/demo`, không phải bước cài đặt và không tự chạy khi mở ứng dụng. Bộ demo đã được dọn theo yêu cầu; tài liệu demo cũ chỉ là kịch bản tham khảo, không bảo đảm các tài khoản/lịch còn tồn tại. Không nạp lại nếu muốn tự kiểm tra từ dữ liệu nhập qua giao diện.
+Demo tháng 12 nằm ở [file 06](database/tao_moi/06_DEMO_NGHIEP_VU_20261202_20261210.sql). File xếp luân phiên nha sĩ, y tá và lễ tân qua ba ca mỗi ngày.
 
 ## Khám bệnh, QR và hóa đơn PDF
 
@@ -43,7 +45,7 @@ Kích thước/màu nút, form đặt lịch gọn, mã dư đã dọn và lý d
 
 ## Demo đặt lịch → tiếp nhận → khám → thanh toán
 
-Chuẩn bị một ca Nha sĩ và đặt lịch trong khoảng giờ của ca đó. Khi ca bắt đầu, Lễ tân tiếp nhận, Nha sĩ hoàn tất phiếu khám có dịch vụ đã lưu, rồi Lễ tân lập hóa đơn và thu tiền trong màn Thu ngân.
+Xếp một nha sĩ và một y tá cùng ca, cùng phòng rồi đặt lịch trong khoảng giờ của ca đó. Khi ca bắt đầu, Lễ tân tiếp nhận, Nha sĩ hoàn tất phiếu khám có dịch vụ đã lưu, rồi Lễ tân lập hóa đơn và thu tiền trong màn Thu ngân.
 
 
 ## Bàn giao Prompt 02–06 (25/11/2026)

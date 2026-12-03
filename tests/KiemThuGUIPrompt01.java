@@ -152,7 +152,7 @@ public class KiemThuGUIPrompt01 {
         NguonLich() {
             super(null);
             NhanVien ns = new NhanVien(); ns.setMaNV("NV003"); ns.setHoTen("Nha sĩ xem trước");
-            PhongKham p = new PhongKham(); p.setMaPhong("PK01");
+            PhongKham p = new PhongKham(); p.setMaPhong("PK001");
             ca.setMaPC("CA-XEM-TRUOC"); ca.setNhanVien(ns); ca.setPhong(p);
             ca.setNgayLam(ThoiGian.homNay().plusDays(1)); ca.setCaLam(CaLam.CHIEU);
             ca.setGioBatDau(LocalTime.of(18, 0)); ca.setGioKetThuc(LocalTime.of(23, 0));
@@ -166,7 +166,7 @@ public class KiemThuGUIPrompt01 {
             catch (InterruptedException loi) { Thread.currentThread().interrupt(); }
             if (loiLuu) throw new SQLException("Lỗi kết nối xem trước");
             h.setMaLH("LH-XEM-TRUOC"); h.setNhaSi(ca.getNhanVien());
-            h.setMaPhong("PK01"); h.setGioKetThuc(h.getGioBatDau().plusMinutes(15));
+            h.setMaPhong("PK001"); h.setGioKetThuc(h.getGioBatDau().plusMinutes(15));
             h.setTrangThai(TrangThaiLichHen.CHO_XAC_NHAN); lich.add(h);
             return h.getMaLH();
         }

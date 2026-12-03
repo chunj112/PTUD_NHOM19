@@ -1,5 +1,7 @@
 package iuh.se.nhom19.gui;
 
+import static iuh.se.nhom19.gui.GiaoDienChung.kichThuoc;
+
 import java.awt.*;
 import java.util.*;
 import java.util.List;
@@ -14,17 +16,20 @@ public class DashboardGUI extends JPanel {
     private final JLabel loi = GiaoDienChung.chu(" ", 12, false);
 
     public DashboardGUI(PhienDangNhap phien, Consumer<String> dieuHuong) {
+        this(phien.getTaiKhoan().getNhanVien().getChucVu(), new DashboardBUS(phien), dieuHuong);
+    }
+
+    DashboardGUI(ChucVu role, DashboardBUS bus, Consumer<String> dieuHuong) {
         setLayout(new BorderLayout());
         setBackground(GiaoDienChung.NEN);
         setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
-        ChucVu role = phien.getTaiKhoan().getNhanVien().getChucVu();
         JPanel noiDung = GiaoDienChung.doc();
         GiaoDienChung.them(noiDung, GiaoDienChung
                 .chu(role == ChucVu.NHAN_VIEN_QUAN_LY ? "Tổng quan phòng khám" : "Dashboard " + role, 22, true));
         JPanel chiSo = new JPanel(new GridLayout(1, 4, 12, 0));
         chiSo.setOpaque(false);
-        chiSo.setPreferredSize(new Dimension(0, 112));
-        chiSo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 112));
+        chiSo.setPreferredSize(new Dimension(0, kichThuoc(112)));
+        chiSo.setMaximumSize(new Dimension(Integer.MAX_VALUE, kichThuoc(112)));
         GiaoDienChung.them(noiDung, chiSo);
         JPanel bangChinh = new JPanel(new BorderLayout(12, 0));
         bangChinh.setOpaque(false);
@@ -52,7 +57,7 @@ public class DashboardGUI extends JPanel {
         add(loi, BorderLayout.SOUTH);
         new SwingWorker<Map<String, Object>, Void>() {
             protected Map<String, Object> doInBackground() throws Exception {
-                return new DashboardBUS(phien).tai();
+                return bus.tai();
             }
 
             @SuppressWarnings("unchecked")
@@ -113,7 +118,7 @@ public class DashboardGUI extends JPanel {
         for (Object[] row : ds)
             m.addRow(row);
         JTable t = new JTable(m);
-        t.setRowHeight(38);
+        t.setRowHeight(kichThuoc(38));
         t.setRowSelectionAllowed(false);
         t.setCellSelectionEnabled(false);
         t.setFocusable(false);
@@ -127,7 +132,9 @@ public class DashboardGUI extends JPanel {
             }
         });
         JScrollPane cuon = new JScrollPane(t);
-        cuon.setPreferredSize(new Dimension(650, Math.min(290, Math.max(135, ds.size() * 38 + 35))));
+        cuon.setColumnHeaderView(t.getTableHeader());
+        if (GiaoDienChung.doDayVien() > 1) cuon.setBorder(GiaoDienChung.vien(GiaoDienChung.VIEN));
+        cuon.setPreferredSize(new Dimension(650, kichThuoc(Math.min(290, Math.max(135, ds.size() * 38 + 35)))));
         p.add(cuon);
         return p;
     }

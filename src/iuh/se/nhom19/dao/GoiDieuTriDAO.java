@@ -30,6 +30,14 @@ public class GoiDieuTriDAO {
         return new GoiDieuTri(g.maGoi(),g.ten(),g.gia(),g.ghiChu(),g.dangApDung(),dichVu);
     }
 
+    public void capNhatTrangThai(Connection c, String maGoi, boolean dangApDung, String nguoi, LocalDateTime luc)
+            throws SQLException {
+        LenhDAO.canBang(c, "GoiDieuTri", "maGoi", SCRIPT);
+        if (LenhDAO.ghi(c, "UPDATE dbo.GoiDieuTri SET dangApDung=?,maNVCapNhat=?,capNhat=? WHERE maGoi=?",
+                dangApDung, nguoi, luc, maGoi) != 1)
+            throw new IllegalArgumentException("Gói điều trị không còn tồn tại.");
+    }
+
     public void luu(Connection c,GoiDieuTri g,String nguoi,LocalDateTime luc,boolean them) throws SQLException {
         if (them) {
             LenhDAO.ghi(c,"INSERT dbo.GoiDieuTri(ten,gia,ghiChu,dangApDung,maNVCapNhat,capNhat,maGoi) VALUES(?,?,?,?,?,?,?)",

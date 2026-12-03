@@ -22,11 +22,13 @@ BEGIN TRY
         THROW 51101, N'Chưa có bảng PhongKham/DichVu. Chạy file 01 trước.', 1;
 
     BEGIN TRANSACTION;
-    -- IF NOT EXISTS: đã có mã thì giữ nguyên, chưa có mới thêm.
-    IF NOT EXISTS (SELECT 1 FROM dbo.PhongKham WHERE maPhong='PK01')
-        INSERT dbo.PhongKham(maPhong,tenPhong) VALUES ('PK01',N'Phòng khám 01');
-    IF NOT EXISTS (SELECT 1 FROM dbo.PhongKham WHERE maPhong='PK02')
-        INSERT dbo.PhongKham(maPhong,tenPhong) VALUES ('PK02',N'Phòng khám 02');
+    -- Dùng tên để nhận diện phòng hiện có. SQL Server cấp mã cho phòng mới.
+    IF OBJECT_ID(N'dbo.SeqPhongKham',N'SO') IS NULL
+        THROW 51102, N'Cần chuẩn hóa mã phòng bằng migration 17 trước khi bổ sung danh mục.', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.PhongKham WHERE tenPhong=N'Phòng khám 01')
+        INSERT dbo.PhongKham(tenPhong) VALUES (N'Phòng khám 01');
+    IF NOT EXISTS (SELECT 1 FROM dbo.PhongKham WHERE tenPhong=N'Phòng khám 02')
+        INSERT dbo.PhongKham(tenPhong) VALUES (N'Phòng khám 02');
 
     -- Thời lượng dự kiến theo danh mục; Quản lý có thể điều chỉnh trên GUI.
     IF NOT EXISTS (SELECT 1 FROM dbo.DichVu WHERE maDV='DV001')

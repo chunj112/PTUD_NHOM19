@@ -4,6 +4,7 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 import iuh.se.nhom19.entity.BenhNhan;
+import iuh.se.nhom19.entity.ThongTinBenhNhan;
 
 public class BenhNhanDAO {
     public BenhNhan timTheoSDT(Connection c, String dt) throws SQLException {
@@ -34,6 +35,20 @@ public class BenhNhanDAO {
                 WHERE soDienThoai LIKE ?
                 ORDER BY CASE WHEN soDienThoai LIKE ? THEN 0 ELSE 1 END, soDienThoai, maBN
                 """, this::doc, gioiHan, "%" + so + "%", so + "%");
+    }
+
+    public List<ThongTinBenhNhan> layDanhSachQuanLy(Connection c) throws SQLException {
+        return LenhDAO.doc(c, """
+                SELECT b.*, h.maHSBA FROM dbo.BenhNhan b
+                LEFT JOIN dbo.HoSoBenhAn h ON h.maBN=b.maBN
+                LEFT JOIN (
+                    SELECT maBN, MAX(COALESCE(thoiDiemHoanTat, thoiDiemBatDau, thoiDiemTiepNhan)) AS lanKhamGanNhat
+                    FROM dbo.PhieuKham
+                    WHERE trangThaiKham='DA_KHAM'
+                    GROUP BY maBN
+                ) k ON k.maBN=b.maBN
+                ORDER BY k.lanKhamGanNhat DESC,b.hoTen,b.maBN
+                """, r -> new ThongTinBenhNhan(doc(r), r.getString("maHSBA")));
     }
 
     public BenhNhan timTheoMa(Connection c, String maBN) throws SQLException {

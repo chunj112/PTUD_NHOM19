@@ -84,6 +84,15 @@ public class PhanCong {
         this.caLam = caLam;
     }
 
+    public boolean dungKhungCa() {
+        return caLam != null && caLam.dungKhung(gioBatDau, gioKetThuc);
+    }
+
+    public boolean trungCa(CaLam ca) {
+        return caLam == ca || gioBatDau.isBefore(ca.getGioMuonNhat())
+                && gioKetThuc.isAfter(ca.getGioSomNhat());
+    }
+
     public String getNoiDungCongViec() {
         return noiDungCongViec;
     }
@@ -94,7 +103,7 @@ public class PhanCong {
 
     @Override
     public String toString() {
-        return (caLam == CaLam.SANG ? "Sáng" : "Chiều") + " · " + gioBatDau + "–" + gioKetThuc + " · "
+        return caLam + " · " + gioBatDau + "–" + gioKetThuc + " · "
                 + getMaPhongHienThi();
     }
 

@@ -13,6 +13,10 @@ public class HoSoBenhNhanBUS {
     public static final int GIOI_HAN_GOI_Y = 30;
     private final PhienDangNhap phien;
     private final BenhNhanDAO dao = new BenhNhanDAO();
+    private final HoSoBenhAnDAO benhAnDAO = new HoSoBenhAnDAO();
+    private final PhieuKhamDAO phieuKhamDAO = new PhieuKhamDAO();
+
+    public record BenhAnQuanLy(HoSoBenhAn benhAn, List<PhieuKham> lichSu) { }
 
     public HoSoBenhNhanBUS(PhienDangNhap phien) {
         this.phien = phien;
@@ -38,7 +42,15 @@ public class HoSoBenhNhanBUS {
     }
 
     public void luu(BenhNhan b) throws SQLException, IOException {
-        if (b.getMaBN() == null)
+        capNhat(b, ChucVu.LE_TAN);
+    }
+
+    public void luuQuanLy(BenhNhan b) throws SQLException, IOException {
+        capNhat(b, ChucVu.NHAN_VIEN_QUAN_LY);
+    }
+
+    private void capNhat(BenhNhan b, ChucVu chucVu) throws SQLException, IOException {
+        if (b.getMaBN() == null || b.getMaBN().isBlank())
             throw new IllegalArgumentException("Hồ sơ mới được tạo trong luồng tiếp nhận.");
         if (b.getHoTen() == null || b.getHoTen().isBlank() || b.getHoTen().length() > 120 || b.getNgaySinh() == null
                 || b.getNgaySinh().isAfter(ThoiGian.homNay()))
@@ -51,7 +63,7 @@ public class HoSoBenhNhanBUS {
             c.setAutoCommit(false);
             try {
                 GiaoDichDAO.khoa(c);
-                QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
+                QuyenBUS.kiemTra(c, phien, chucVu);
                 BenhNhan cu = dao.timTheoSDT(c, b.getSoDienThoai());
                 if (cu != null && !cu.getMaBN().equals(b.getMaBN()))
                     throw new IllegalArgumentException("SĐT thuộc bệnh nhân khác.");
@@ -68,6 +80,32 @@ public class HoSoBenhNhanBUS {
         try (Connection c = ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
             return dao.layLichSuTiepNhan(c, maBN);
+        }
+    }
+
+    public List<ThongTinBenhNhan> layDanhSachQuanLy() throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+            return dao.layDanhSachQuanLy(c);
+        }
+    }
+
+    public BenhAnQuanLy layBenhAnQuanLy(String maBN) throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+            HoSoBenhAn benhAn = benhAnDAO.timTheoBenhNhan(c, maBN, false);
+            return new BenhAnQuanLy(benhAn, benhAn == null ? List.of() : phieuKhamDAO.layLichSu(c, maBN));
+        }
+    }
+
+    public PhieuKham layPhieuKhamQuanLy(String maBN, String maPhieu) throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+            PhieuKham p = phieuKhamDAO.timTheoMa(c, maPhieu, false);
+            if (p == null || !p.getBenhNhan().getMaBN().equals(maBN) || p.getTrangThaiKham() != TrangThaiKham.DA_KHAM)
+                throw new IllegalArgumentException("Không tìm thấy phiếu khám đã hoàn tất của bệnh nhân này.");
+            p.setDanhSachDichVu(new ChiTietPhieuKhamDAO().layTheoPhieu(c, maPhieu));
+            return p;
         }
     }
 }

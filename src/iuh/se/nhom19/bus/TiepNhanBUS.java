@@ -43,7 +43,7 @@ public class TiepNhanBUS {
         kiemTraQuyen();
         try (Connection c = ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
-            return phanCongDAO.layCa(c, ngay);
+            return phanCongDAO.layCaDatLich(c, ngay);
         }
     }
 
@@ -155,16 +155,16 @@ public class TiepNhanBUS {
                 }
                 h.setDichVuDuKien(duKien);
                 int phut = QuyTacDatLich.tongPhut(duKien);
-                PhanCong caDeXuat=phanCongDAO.khoaCa(c,maCa,h.getNgayHen());
-                if(caDeXuat==null)throw new IllegalArgumentException("Chọn ca còn hiệu lực.");
-                h.setNhaSi(caDeXuat.getNhanVien());
+                PhanCong ca = phanCongDAO.khoaCa(c, maCa, h.getNgayHen());
+                if (ca == null)
+                    throw new IllegalArgumentException("Chọn ca còn hiệu lực có đủ nha sĩ và y tá.");
+                h.setNhaSi(ca.getNhanVien());
                 phut=DeXuatTaiKhamBUS.kiemTraDat(c,h,cu,phut);
                 // Không cho phép cộng giờ tràn sang ngày mới.
                 if (h.getGioBatDau().toSecondOfDay() + phut * 60 >= 24 * 3600)
                     throw new IllegalArgumentException("Khoảng hẹn phải kết thúc trong ngày.");
                 h.setGioKetThuc(h.getGioBatDau().plusMinutes(phut));
-                PhanCong ca = phanCongDAO.khoaCa(c, maCa, h.getNgayHen());
-                if (ca == null || h.getGioBatDau().isBefore(ca.getGioBatDau())
+                if (h.getGioBatDau().isBefore(ca.getGioBatDau())
                         || h.getGioKetThuc().isAfter(ca.getGioKetThuc())
                         || h.getGioKetThuc().isBefore(h.getGioBatDau()))
                     throw new IllegalArgumentException("Toàn bộ thời lượng dịch vụ phải nằm trong ca nha sĩ.");
@@ -240,9 +240,11 @@ public class TiepNhanBUS {
                     if (!hen.getSoDienThoai().equals(thongTin.getSoDienThoai()))
                         throw new IllegalArgumentException("SĐT không khớp lịch hẹn.");
                 }
-                PhanCong ca = phanCongDAO.khoaCa(c, maCa, ngay);
+                PhanCong ca = phanCongDAO.khoaCa(c, maCa, ngay, hen != null && Objects.equals(hen.getMaPC(), maCa));
                 if (ca == null || !luc.toLocalTime().isBefore(ca.getGioKetThuc()))
-                    throw new IllegalArgumentException("Chọn ca hôm nay còn hiệu lực.");
+                    throw new IllegalArgumentException("Chọn ca nha sĩ hôm nay còn hiệu lực.");
+                if (hen == null && luc.toLocalTime().isBefore(ca.getGioBatDau()))
+                    throw new IllegalArgumentException("Chọn ca nha sĩ đang diễn ra khi tiếp nhận không hẹn.");
                 if (hen != null && (!java.util.Objects.equals(hen.getMaPC(), ca.getMaPC())
                         || !hen.getNhaSi().getMaNV().equals(ca.getNhanVien().getMaNV())
                         || hen.getGioBatDau().isBefore(ca.getGioBatDau())

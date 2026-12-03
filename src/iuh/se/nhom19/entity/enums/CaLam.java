@@ -4,7 +4,8 @@ import java.time.LocalTime;
 
 public enum CaLam {
     SANG("Ca sáng", LocalTime.of(8, 0), LocalTime.NOON),
-    CHIEU("Ca chiều", LocalTime.of(14, 30), LocalTime.of(23, 59));
+    CHIEU("Ca chiều", LocalTime.of(13, 0), LocalTime.of(17, 0)),
+    TOI("Ca tối", LocalTime.of(18, 0), LocalTime.of(22, 0));
 
     private final String tenHienThi;
     private final LocalTime gioSomNhat;
@@ -26,6 +27,10 @@ public enum CaLam {
 
     public LocalTime getGioMuonNhat() {
         return gioMuonNhat;
+    }
+
+    public boolean dungKhung(LocalTime batDau, LocalTime ketThuc) {
+        return gioSomNhat.equals(batDau) && gioMuonNhat.equals(ketThuc);
     }
 
     @Override

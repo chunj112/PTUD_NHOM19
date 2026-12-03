@@ -10,6 +10,7 @@ import iuh.se.nhom19.entity.enums.*;
 import iuh.se.nhom19.utils.*;
 
 public class DichVuBUS {
+    public static final String MA_DICH_VU_CO_BAN = "DV001";
     private final PhienDangNhap phien;
     private final DichVuDAO dao = new DichVuDAO();
 
@@ -22,6 +23,27 @@ public class DichVuBUS {
             QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
             return dao.layTatCa(c);
         }
+    }
+
+    public void capNhatTrangThai(String maDV, boolean dangApDung) throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            c.setAutoCommit(false);
+            try {
+                GiaoDichDAO.khoa(c);
+                QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+                kiemTraTrangThai(maDV, dangApDung);
+                dao.capNhatTrangThai(c, maDV, dangApDung);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
+
+    private static void kiemTraTrangThai(String maDV, boolean dangApDung) {
+        if (!dangApDung && maDV != null && MA_DICH_VU_CO_BAN.equalsIgnoreCase(maDV.strip()))
+            throw new IllegalArgumentException("Khám răng cơ bản phải luôn áp dụng.");
     }
 
     public String luu(DichVu d) throws SQLException, IOException {
@@ -47,8 +69,7 @@ public class DichVuBUS {
                 GiaoDichDAO.khoa(c);
                 QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
                 boolean them = d.getMaDV() == null;
-                if ("DV001".equals(d.getMaDV()) && !d.isDangApDung())
-                    throw new IllegalArgumentException("Khám răng cơ bản phải luôn áp dụng.");
+                kiemTraTrangThai(d.getMaDV(), d.isDangApDung());
                 List<DichVu> ds = dao.layTatCa(c);
                 for (DichVu cu : ds)
                     if (!Objects.equals(cu.getMaDV(), d.getMaDV())

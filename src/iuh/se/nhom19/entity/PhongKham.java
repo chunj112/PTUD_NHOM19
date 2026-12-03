@@ -1,8 +1,11 @@
 package iuh.se.nhom19.entity;
 
-import java.time.*;
+import java.util.List;
 
 public class PhongKham {
+    public static final String MA_BAN_LE_TAN = "P001";
+    public static final List<String> PHONG_DIEU_TRI = List.of("PK001", "PK002", "PK003");
+
     private String maPhong;
     private String tenPhong;
     private boolean trangThaiHoatDong = true;
@@ -38,5 +41,13 @@ public class PhongKham {
 
     public void setTrangThaiHoatDong(boolean trangThaiHoatDong) {
         this.trangThaiHoatDong = trangThaiHoatDong;
+    }
+
+    public boolean isBanLeTan() {
+        return MA_BAN_LE_TAN.equals(maPhong);
+    }
+
+    public boolean isPhongDieuTri() {
+        return maPhong != null && PHONG_DIEU_TRI.contains(maPhong);
     }
 }

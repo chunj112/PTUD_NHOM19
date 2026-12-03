@@ -495,7 +495,7 @@ function propose(){
 function bookProposal(id){
   const x=state.proposals.find(m=>m.id===id), date=x.day<state.day?state.day:x.day;
   openModal('Đặt lịch từ đề xuất',modalForm('book-form',
-    `<div class="soft"><strong>${person(x.patient).name}</strong><br><small>${esc(x.reason)} · Nha sĩ ${dentist} · PK01</small></div>` +
+    `<div class="soft"><strong>${person(x.patient).name}</strong><br><small>${esc(x.reason)} · Nha sĩ ${dentist} · PK001</small></div>` +
     field('Ngày hẹn',`<input type="date" name="day" min="${state.day}" value="${date}" required>`) +
     field('Giờ trống',select('time',possibleSlots(date,x.minutes).map(t=>[t,t]),'','required')),
     'Xác nhận đặt lịch'),'book');
@@ -509,9 +509,9 @@ function showCheckIn(id,walk){
   if(walk&&bookedToday(p)) return reject('Bệnh nhân đã có lịch hôm nay. Tiếp nhận theo lịch đã đặt.');
   openModal('Tiếp nhận bệnh nhân',modalForm('checkin-form',
     personCard(p,badge('Hồ sơ hiện có','done')) + (a?
-      `<div class="soft"><strong>${appointmentType(a)}</strong><br><small>${dateText(a.date)} · ${a.time} · ${dentist} · PK01</small></div>`
+      `<div class="soft"><strong>${appointmentType(a)}</strong><br><small>${dateText(a.date)} · ${a.time} · ${dentist} · PK001</small></div>`
       : field('Lý do khám',`<input name="reason" maxlength="120" required value="Tái khám">`)) +
-    '<small>Nha sĩ Nguyễn Minh Khang · Phòng PK01</small>','Tạo phiếu khám'),'checkin');
+    '<small>Nha sĩ Nguyễn Minh Khang · Phòng PK001</small>','Tạo phiếu khám'),'checkin');
   $('checkin-form').dataset.patient=p;
   $('checkin-form').dataset.appointment=a?.id ?? '';
 }

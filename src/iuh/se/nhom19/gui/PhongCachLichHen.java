@@ -1,8 +1,9 @@
 package iuh.se.nhom19.gui;
 
+import static iuh.se.nhom19.gui.GiaoDienChung.kichThuoc;
+
 import java.awt.*;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import javax.swing.table.*;
 
 /** Thành phần trình bày dùng chung cho trang lịch và các dialog; không chứa nghiệp vụ. */
@@ -15,10 +16,14 @@ final class PhongCachLichHen {
                 Graphics2D h=(Graphics2D)g.create();
                 h.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
                 h.setColor(Color.WHITE);h.fillRoundRect(0,0,getWidth()-1,getHeight()-1,12,12);
-                h.setColor(GiaoDienChung.VIEN);h.drawRoundRect(0,0,getWidth()-1,getHeight()-1,12,12);h.dispose();
+                int day = GiaoDienChung.doDayVien();
+                h.setColor(GiaoDienChung.VIEN);
+                h.setStroke(new BasicStroke(day));
+                h.drawRoundRect(day / 2, day / 2, getWidth() - day, getHeight() - day, 12, 12);
+                h.dispose();
             }
         };
-        p.setOpaque(false);p.setLayout(new BorderLayout(12,12));p.setBorder(new EmptyBorder(16,16,16,16));return p;
+        p.setOpaque(false);p.setLayout(new BorderLayout(12,12));p.setBorder(GiaoDienChung.khoangDem(16,16,16,16));return p;
     }
 
     static JButton nut(String chu,boolean chinh) {
@@ -26,34 +31,42 @@ final class PhongCachLichHen {
     }
 
     static void caoNut(JButton b) {
-        Dimension d=b.getPreferredSize();b.setPreferredSize(new Dimension(d.width,40));
-        b.setMinimumSize(new Dimension(d.width,40));b.setMaximumSize(new Dimension(Integer.MAX_VALUE,40));
+        Dimension d=b.getPreferredSize();
+        int cao = kichThuoc(40);
+        b.setPreferredSize(new Dimension(d.width,cao));
+        b.setMinimumSize(new Dimension(d.width,cao));b.setMaximumSize(new Dimension(Integer.MAX_VALUE,cao));
     }
 
     static JPanel oNhap(String ten,JComponent o) {
+        return oNhap(ten, o, 7);
+    }
+
+    static JPanel oNhap(String ten, JComponent o, int khoangCach) {
         JLabel nhan=GiaoDienChung.chu(ten,12,false);nhan.setLabelFor(o);
-        JPanel p=new JPanel(new BorderLayout(0,7));p.setOpaque(false);p.add(nhan,BorderLayout.NORTH);p.add(o,BorderLayout.CENTER);
+        JPanel p=new JPanel(new BorderLayout(0,kichThuoc(khoangCach)));p.setOpaque(false);p.add(nhan,BorderLayout.NORTH);p.add(o,BorderLayout.CENTER);
         o.setFont(UIManager.getFont("TextField.font"));
-        o.setPreferredSize(new Dimension(180,40));o.setMinimumSize(new Dimension(0,40));
+        o.setPreferredSize(new Dimension(180,kichThuoc(40)));o.setMinimumSize(new Dimension(0,kichThuoc(40)));
         o.setForeground(GiaoDienChung.CHU);o.setBackground(Color.WHITE);
         if(o instanceof JTextField t) {
             t.setBorder(UIManager.getBorder("TextField.border"));
-            t.putClientProperty("FlatLaf.style","arc:8; margin:8,10,8,10; borderColor:#E2E8F0; focusedBorderColor:#087E91; focusWidth:1");
+            t.putClientProperty("FlatLaf.style","arc:8; margin:8,10,8,10; borderColor:#E2E8F0; focusedBorderColor:#087E91; focusWidth:1"
+                    + "; borderWidth:" + GiaoDienChung.doDayVien());
         }
         if(o instanceof JComboBox<?> c) {
             c.setMaximumRowCount(9);
-            c.putClientProperty("FlatLaf.style","arc:8; background:#FFFFFF; foreground:#172B3A; buttonBackground:#FFFFFF; buttonArrowColor:#64748B; buttonSeparatorWidth:0; padding:7,10,7,10; focusedBorderColor:#087E91; focusWidth:1; popupBackground:#FFFFFF");
+            c.putClientProperty("FlatLaf.style","arc:8; background:#FFFFFF; foreground:#172B3A; buttonBackground:#FFFFFF; buttonArrowColor:#64748B; buttonSeparatorWidth:0; padding:7,10,7,10; focusedBorderColor:#087E91; focusWidth:1; popupBackground:#FFFFFF"
+                    + "; borderWidth:" + GiaoDienChung.doDayVien());
         }
         if(o instanceof BoChonNgay) {
             o.putClientProperty("JTextField.trailingIcon",lichIcon(18,GiaoDienChung.PHU));
             o.putClientProperty("JTextField.placeholderText","Chọn ngày");
         }
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE,64));return p;
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE,kichThuoc(64)));return p;
     }
 
     static JPanel hang(Component... ds) {
         JPanel p=new JPanel(new GridLayout(1,ds.length,12,0));p.setOpaque(false);
-        for(Component c:ds)p.add(c);p.setMaximumSize(new Dimension(Integer.MAX_VALUE,64));return p;
+        for(Component c:ds)p.add(c);p.setMaximumSize(new Dimension(Integer.MAX_VALUE,kichThuoc(64)));return p;
     }
 
     static void them(JPanel p,Component c) {
@@ -63,18 +76,18 @@ final class PhongCachLichHen {
 
     static void bang(JTable t,boolean tuan) {
         t.setBackground(Color.WHITE);t.setForeground(GiaoDienChung.CHU);
-        t.setRowHeight(tuan?158:56);t.setShowVerticalLines(false);t.setShowHorizontalLines(true);
+        t.setRowHeight(kichThuoc(tuan?158:56));t.setShowVerticalLines(false);t.setShowHorizontalLines(true);
         t.setGridColor(GiaoDienChung.VIEN);t.setIntercellSpacing(new Dimension(0,1));
         t.setSelectionBackground(Color.decode("#EDF7F8"));t.setSelectionForeground(GiaoDienChung.CHU);
-        t.setFillsViewportHeight(true);t.setFont(t.getFont().deriveFont(13f));
+        t.setFillsViewportHeight(true);t.setFont(t.getFont().deriveFont(GiaoDienChung.coChu(13f)));
         JTableHeader h=t.getTableHeader();h.setReorderingAllowed(false);h.setBackground(GiaoDienChung.NEN);
-        h.setForeground(GiaoDienChung.PHU);h.setFont(t.getFont().deriveFont(Font.BOLD,12f));
-        h.setPreferredSize(new Dimension(0,tuan?48:44));
+        h.setForeground(GiaoDienChung.PHU);h.setFont(t.getFont().deriveFont(Font.BOLD,GiaoDienChung.coChu(12f)));
+        h.setPreferredSize(new Dimension(0,kichThuoc(tuan?48:44)));
         h.setDefaultRenderer(new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable table,Object value,boolean s,boolean f,int row,int col) {
                 super.getTableCellRendererComponent(table,value,false,false,row,col);
                 setBackground(GiaoDienChung.NEN);setForeground(GiaoDienChung.PHU);setFont(h.getFont());
-                setHorizontalAlignment(tuan?CENTER:LEFT);setBorder(new EmptyBorder(8,12,8,12));return this;
+                setHorizontalAlignment(tuan?CENTER:LEFT);setBorder(GiaoDienChung.khoangDem(8,12,8,12));return this;
             }
         });
         toMauCotTrangThai(t);
@@ -87,7 +100,7 @@ final class PhongCachLichHen {
                     super.getTableCellRendererComponent(t,v,s,false,r,c);
                     setForeground(GiaoDienChung.mauTrangThai(v));
                     setHorizontalAlignment(LEFT);
-                    setBorder(new EmptyBorder(0,12,0,12));
+                    setBorder(GiaoDienChung.khoangDem(0,12,0,12));
                     setToolTipText(v==null?null:v.toString());
                     return this;
                 }

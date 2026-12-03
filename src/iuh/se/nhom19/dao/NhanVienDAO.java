@@ -5,8 +5,12 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 import iuh.se.nhom19.entity.NhanVien;
+import iuh.se.nhom19.entity.ThongTinNhanSu;
 
 public class NhanVienDAO {
 
@@ -52,12 +56,36 @@ public class NhanVienDAO {
         }
     }
 
-    public java.util.List<NhanVien> layTatCa(Connection c) throws SQLException {
-        java.util.List<NhanVien> ds = new java.util.ArrayList<>();
+    public List<NhanVien> layTatCa(Connection c) throws SQLException {
+        List<NhanVien> ds = new ArrayList<>();
         try (PreparedStatement s = c.prepareStatement("SELECT * FROM dbo.NhanVien ORDER BY maNV");
                 ResultSet r = s.executeQuery()) {
             while (r.next())
                 ds.add(doc(r));
+        }
+        return ds;
+    }
+
+    public List<ThongTinNhanSu> layThongTinNhanSu(Connection c, LocalDate ngay) throws SQLException {
+        String sql = """
+                SELECT nv.*, tk.trangThaiHoatDong AS taiKhoanHoatDong,
+                       CASE WHEN EXISTS (
+                           SELECT 1 FROM dbo.PhanCong pc WHERE pc.maNV=nv.maNV AND pc.ngayLam=?
+                       ) THEN 1 ELSE 0 END AS coCaHomNay
+                FROM dbo.NhanVien nv
+                LEFT JOIN dbo.TaiKhoan tk ON tk.maNV=nv.maNV
+                ORDER BY nv.maNV
+                """;
+        List<ThongTinNhanSu> ds = new ArrayList<>();
+        try (PreparedStatement s = c.prepareStatement(sql)) {
+            s.setDate(1, Date.valueOf(ngay));
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    boolean taiKhoanHoatDong = r.getBoolean("taiKhoanHoatDong");
+                    Boolean trangThai = r.wasNull() ? null : taiKhoanHoatDong;
+                    ds.add(new ThongTinNhanSu(doc(r), r.getBoolean("coCaHomNay"), trangThai));
+                }
+            }
         }
         return ds;
     }

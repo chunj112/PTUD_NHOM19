@@ -29,9 +29,6 @@ public class TaiKhoanBUS {
         kiemTraThongTinQuanLy(nhanVien, matKhau, nhapLaiMatKhau);
 
         try (Connection ketNoi = ConnectDB.layKetNoi()) {
-            if (!"DENTAFLOW_SWING_DB".equalsIgnoreCase(ketNoi.getCatalog())) {
-                throw new SQLException("Chỉ khởi tạo Quản lý trên DENTAFLOW_SWING_DB.");
-            }
             ketNoi.setAutoCommit(false);
             try {
                 if (nhanVienDAO.coNhanVien(ketNoi) || taiKhoanDAO.coTaiKhoan(ketNoi)) {

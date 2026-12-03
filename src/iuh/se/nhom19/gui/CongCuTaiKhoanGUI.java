@@ -61,7 +61,7 @@ public class CongCuTaiKhoanGUI {
                 .withResolverStyle(ResolverStyle.STRICT);
 
         while (true) {
-            int luaChon = JOptionPane.showConfirmDialog(null, pnlForm, "Khởi tạo Quản lý đầu tiên - DENTAFLOW_SWING_DB",
+            int luaChon = JOptionPane.showConfirmDialog(null, pnlForm, "Khởi tạo quản lý đầu tiên",
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (luaChon != JOptionPane.OK_OPTION) {
                 return;

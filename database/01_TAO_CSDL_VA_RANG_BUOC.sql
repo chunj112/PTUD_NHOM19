@@ -33,6 +33,9 @@ BEGIN TRY
 
     BEGIN TRANSACTION;
 
+    CREATE SEQUENCE dbo.SeqPhongKham AS INT START WITH 1 INCREMENT BY 1
+        MINVALUE 1 MAXVALUE 999 NO CYCLE NO CACHE;
+
     -- 1. PHÒNG, NHÂN VIÊN VÀ TÀI KHOẢN
     CREATE TABLE dbo.PhongKham (
         maPhong VARCHAR(20) NOT NULL,
@@ -41,8 +44,9 @@ BEGIN TRY
         CONSTRAINT PK_PhongKham PRIMARY KEY (maPhong),
         CONSTRAINT UQ_PhongKham_Ten UNIQUE (tenPhong),
         CONSTRAINT CK_PhongKham_Ma CHECK (
-            LEN(maPhong) >= 4 AND LEFT(maPhong,2) = 'PK'
-            AND SUBSTRING(maPhong,3,18) NOT LIKE '%[^0-9]%'),
+            (DATALENGTH(maPhong)=4 AND maPhong COLLATE Latin1_General_100_BIN2='P001')
+            OR (DATALENGTH(maPhong)=5 AND maPhong COLLATE Latin1_General_100_BIN2 LIKE 'PK[0-9][0-9][0-9]'
+                AND maPhong<>'PK000')),
         CONSTRAINT CK_PhongKham_Ten CHECK (LEN(LTRIM(RTRIM(tenPhong))) > 0)
     );
 
@@ -87,7 +91,7 @@ BEGIN TRY
     CREATE TABLE dbo.PhanCong (
         maPC VARCHAR(40) NOT NULL,
         maNV VARCHAR(20) NOT NULL,
-        maPhong VARCHAR(20) NULL, -- Lễ tân không gắn phòng; BUS bắt buộc phòng với các chức vụ còn lại.
+        maPhong VARCHAR(20) NULL, -- Giữ NULL cho ca cũ trước khi nâng cấp 18.
         ngayLam DATE NOT NULL,
         gioBatDau TIME(0) NOT NULL,
         gioKetThuc TIME(0) NOT NULL,
@@ -97,7 +101,7 @@ BEGIN TRY
         CONSTRAINT FK_PhanCong_NhanVien FOREIGN KEY (maNV) REFERENCES dbo.NhanVien(maNV),
         CONSTRAINT FK_PhanCong_PhongKham FOREIGN KEY (maPhong) REFERENCES dbo.PhongKham(maPhong),
         CONSTRAINT CK_PhanCong_Ma CHECK (LEN(LTRIM(RTRIM(maPC))) > 0),
-        CONSTRAINT CK_PhanCong_Ca CHECK (caLam IN ('SANG','CHIEU')),
+        CONSTRAINT CK_PhanCong_Ca CHECK (caLam IN ('SANG','CHIEU','TOI')),
         CONSTRAINT CK_PhanCong_Gio CHECK (gioBatDau < gioKetThuc),
         CONSTRAINT UQ_PhanCong_NhanVien_Ngay_Ca UNIQUE (maNV,ngayLam,caLam)
     );
@@ -328,10 +332,13 @@ BEGIN TRY
     -- Không dùng COUNT(*) + 1; không dùng lại mã của hồ sơ đã từng tồn tại.
     CREATE SEQUENCE dbo.SeqNhanVien AS BIGINT START WITH 1 INCREMENT BY 1 NO CYCLE;
 
+    ALTER TABLE dbo.PhongKham ADD CONSTRAINT DF_PhongKham_Ma
+        DEFAULT ('PK'+RIGHT('000'+CONVERT(VARCHAR(3),NEXT VALUE FOR dbo.SeqPhongKham),3)) FOR maPhong;
+
     -- Tổng hóa đơn được DAO đọc bằng SUM(thanhTien) trong ChiTietHoaDon.
     -- Không cần view, trigger hoặc stored procedure để tính tổng.
     COMMIT TRANSACTION;
-    PRINT N'Đã tạo DENTAFLOW_SWING_DB: 13 bảng nghiệp vụ + 1 bảng bộ đếm và 1 sequence nhân viên.';
+    PRINT N'Đã tạo DENTAFLOW_SWING_DB với bảng nghiệp vụ, bộ đếm và sequence cho nhân viên, phòng khám.';
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;

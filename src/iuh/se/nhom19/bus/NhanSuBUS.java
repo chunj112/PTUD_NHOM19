@@ -25,6 +25,13 @@ public class NhanSuBUS {
         }
     }
 
+    public List<ThongTinNhanSu> layThongTinNhanSu() throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+            return dao.layThongTinNhanSu(c, ThoiGian.homNay());
+        }
+    }
+
     public static void kiemTraThongTin(NhanVien n) {
         if (n.getHoTen() == null || n.getHoTen().isBlank() || n.getHoTen().length() > 120)
             throw new IllegalArgumentException("Họ tên bắt buộc, tối đa 120 ký tự.");
@@ -66,7 +73,7 @@ public class NhanSuBUS {
                     tk.setNhanVien(n);
                     tk.setTenDangNhap(n.getMaNV());
                     tk.setMatKhau(matKhau);
-                    // Form dùng một trạng thái; nhân viên và tài khoản luôn được lưu cùng giá trị.
+                    // Nhân viên tạo ở trạng thái nghỉ việc có tài khoản khóa ngay khi tạo.
                     tk.setTrangThaiHoatDong(n.isTrangThaiLamViec());
                     new TaiKhoanDAO().them(c, tk);
                 } else {

@@ -66,6 +66,11 @@ public class DichVuDAO {
         return ds;
     }
 
+    public void capNhatTrangThai(Connection c, String maDV, boolean dangApDung) throws SQLException {
+        if (LenhDAO.ghi(c, "UPDATE dbo.DichVu SET dangApDung=? WHERE maDV=?", dangApDung, maDV) != 1)
+            throw new SQLException("Dịch vụ không còn tồn tại.");
+    }
+
     public void luu(Connection c, DichVu d, boolean them) throws SQLException {
         boolean coPhamVi = GiaoDichDAO.coCot(c, "DichVu", "phamViRang");
         try (PreparedStatement s = c.prepareStatement(them

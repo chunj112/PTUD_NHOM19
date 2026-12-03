@@ -22,6 +22,9 @@ public class PhieuKhamDAO {
             JOIN dbo.NhanVien nv ON nv.maNV=pk.maNhaSi
             JOIN dbo.PhongKham ph ON ph.maPhong=pk.maPhong
             """;
+    private static final String LICH_SU = TRUY_VAN.formatted("")
+            + " WHERE pk.maBN=? AND pk.trangThaiKham='DA_KHAM'";
+    private static final String THU_TU_LICH_SU = " ORDER BY pk.ngayKham DESC,pk.thoiDiemTiepNhan DESC,pk.maPhieuKham";
 
     public List<PhieuKham> layTheoNhaSi(Connection c, String maNhaSi, LocalDate ngay) throws SQLException {
         return layTheoNhaSi(c,maNhaSi,ngay,false);
@@ -57,8 +60,7 @@ public class PhieuKhamDAO {
 
     public List<PhieuKham> layLichSu(Connection ketNoi, String maBN, String maPhieuHienTai, LocalDate tu, LocalDate den)
             throws SQLException {
-        String sql = TRUY_VAN.formatted("")
-                + " WHERE pk.maBN=? AND pk.maPhieuKham<>? AND pk.trangThaiKham='DA_KHAM' AND pk.ngayKham BETWEEN ? AND ? ORDER BY pk.ngayKham DESC,pk.thoiDiemTiepNhan DESC";
+        String sql = LICH_SU + " AND pk.maPhieuKham<>? AND pk.ngayKham BETWEEN ? AND ?" + THU_TU_LICH_SU;
         List<PhieuKham> danhSach = new ArrayList<>();
         try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
             lenh.setString(1, maBN);
@@ -71,6 +73,10 @@ public class PhieuKhamDAO {
             }
         }
         return danhSach;
+    }
+
+    public List<PhieuKham> layLichSu(Connection c, String maBN) throws SQLException {
+        return LenhDAO.doc(c, LICH_SU + THU_TU_LICH_SU, this::docPhieu, maBN);
     }
 
     public boolean coHoaDon(Connection ketNoi, String maPhieu) throws SQLException {

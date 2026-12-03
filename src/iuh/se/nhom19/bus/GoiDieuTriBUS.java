@@ -47,6 +47,21 @@ public class GoiDieuTriBUS {
         }
     }
 
+    public void capNhatTrangThai(String maGoi, boolean dangApDung) throws SQLException, IOException {
+        try (var c = ConnectDB.layKetNoi()) {
+            c.setAutoCommit(false);
+            try {
+                GiaoDichDAO.khoa(c);
+                String nguoi = QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+                dao.capNhatTrangThai(c, maGoi, dangApDung, nguoi, ThoiGian.bayGio());
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
+
     public String luu(GoiDieuTri g) throws SQLException,IOException {
         if (g.ten()==null||g.ten().isBlank()||g.ten().length()>150||g.ghiChu()!=null&&g.ghiChu().length()>1000)
             throw new IllegalArgumentException("Nhập tên gói tối đa 150 ký tự và chính sách tối đa 1.000 ký tự.");

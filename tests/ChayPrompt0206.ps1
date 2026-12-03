@@ -9,7 +9,7 @@ try {
  & (Join-Path $Jdk 'bin/javac.exe') --release 21 -encoding UTF-8 -cp 'lib/*' -d $dauRa $nguon
  if($LASTEXITCODE -ne 0){throw 'Build failed'}
  $cp="$dauRa;lib/*"
- foreach($lop in @('KiemThuGUIPrompt01','KiemThuPrompt02','KiemThuPrompt03','KiemThuPrompt04','KiemThuPrompt05','KiemThuPrompt06')) {
+ foreach($lop in @('KiemThuGUIPrompt01','KiemThuPrompt02','KiemThuPrompt03','KiemThuPrompt04','KiemThuPrompt05','KiemThuPrompt06','iuh.se.nhom19.bus.KiemThuXepCa')) {
   & (Join-Path $Jdk 'bin/java.exe') '-Dfile.encoding=UTF-8' '-Djava.awt.headless=true' -cp $cp $lop 2>&1 | Tee-Object -FilePath "build-kiem-tra/prompt0206/$lop.log"
   if($LASTEXITCODE -ne 0){throw "FAIL $lop"}
  }

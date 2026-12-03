@@ -1137,6 +1137,8 @@ public class TiepNhanLichHenGUI extends JPanel {
                 danhSachCa = new ArrayList<>(k.ca);
                 lichTrongNgay = new ArrayList<>(k.lich);
                 dienDanhSachCa();
+                if (danhSachCa.isEmpty())
+                    thongBao("Ngày này chưa có ca khám đủ nha sĩ và y tá.");
                 if(deXuatDangChon!=null) {
                     for(PhanCong ca:danhSachCa)if(ca.getNhanVien().getMaNV().equals(deXuatDangChon.maNhaSi())&&caConCho(ca)){
                         cboCa.setSelectedItem(nhanCa(ca));cboNhaSi.setSelectedItem(nhanNhaSi(ca));break;
@@ -1169,7 +1171,12 @@ public class TiepNhanLichHenGUI extends JPanel {
     }
 
     private boolean caConCho(PhanCong ca) {
-        if (dangTiepNhan()) return true;
+        if (cheDo == CheDo.TIEP_NHAN_KHONG_HEN) {
+            LocalDateTime luc = ThoiGian.bayGio();
+            return ca.getNgayLam().equals(luc.toLocalDate()) && !luc.toLocalTime().isBefore(ca.getGioBatDau())
+                    && luc.toLocalTime().isBefore(ca.getGioKetThuc());
+        }
+        if (cheDo == CheDo.TIEP_NHAN_HEN) return true;
         int phut = tongPhutChon();
         return !QuyTacDatLich.gioTrong(ca, phut == 0 ? 15 : phut, lichTrongNgay,
                 lichDangChon == null ? null : lichDangChon.getMaLH(), ThoiGian.bayGio()).isEmpty();

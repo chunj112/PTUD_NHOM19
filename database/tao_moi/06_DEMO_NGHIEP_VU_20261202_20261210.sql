@@ -1,55 +1,57 @@
-﻿/* Dữ liệu giả để demo DentaFlow, từ 02 đến 10/12/2026.
-   Mở toàn bộ file trong SSMS sau khi đã có schema hiện hành (01/02, 07–16,
-   và các nâng cấp nền tương ứng nếu dùng database cũ).
-   Đăng nhập ứng dụng bằng cột tenDangNhap ở cuối file.
-   Mật khẩu cấp cho tài khoản mới: DentaFlowDemo2026!
-   Mã ca/phòng/lịch mẫu có phạm vi riêng. Chạy lại giữ trạng thái đã thao tác.
+/* 06 | DEMO NGHIỆP VỤ 02–10/12/2026
+   Chạy sau file 05. Lịch demo luân phiên giữa ba phòng khám và bàn lễ tân.
 */
 USE [DENTAFLOW_SWING_DB];
 GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 SET ANSI_PADDING ON;
 SET ANSI_WARNINGS ON;
 SET ARITHABORT ON;
 SET CONCAT_NULL_YIELDS_NULL ON;
-SET QUOTED_IDENTIFIER ON;
 SET NUMERIC_ROUNDABORT OFF;
 
 IF DB_NAME() <> N'DENTAFLOW_SWING_DB' OR @@TRANCOUNT <> 0
-    THROW 51901, N'Cần đúng database DENTAFLOW_SWING_DB và một phiên không có transaction đang mở.', 1;
-IF COL_LENGTH('dbo.LichHen','maBuoiDieuTri') IS NULL
-    THROW 51902, N'Cần schema đã nâng cấp tới buổi điều trị (migration 15).', 1;
+    THROW 52070, N'Chọn đúng database tạo mới và kết thúc transaction đang mở.', 1;
 
+IF OBJECT_ID(N'dbo.SeqPhongKham', N'SO') IS NULL
+   OR OBJECT_ID(N'dbo.ThanhToan', N'U') IS NULL
+   OR COL_LENGTH(N'dbo.LichHen', N'maBuoiDieuTri') IS NULL
+   OR OBJECT_ID(N'dbo.TR_PhanCong_BaCa', N'TR') IS NULL
+   OR OBJECT_ID(N'dbo.V_CaKhamDuNhanSu', N'V') IS NULL
+    THROW 52071, N'Cần tạo schema và nạp danh mục nền bằng các file 01–05 trước.', 1;
+
+-- 06.1. Ngày demo, phòng thực hành và nhân sự
 DECLARE @Dau DATE = '20261202', @Cuoi DATE = '20261210';
-DECLARE @Phong TABLE (maPhong VARCHAR(20) PRIMARY KEY, tenPhong NVARCHAR(100));
-INSERT @Phong VALUES
-    ('PK261201',N'Phòng thực hành nha khoa 01'), ('PK261202',N'Phòng thực hành nha khoa 02'),
-    ('PK261203',N'Phòng thực hành nha khoa 03'), ('PK261204',N'Phòng thực hành nha khoa 04'),
-    ('PK261205',N'Phòng thực hành nha khoa 05');
+DECLARE @KhungCa TABLE (ca VARCHAR(10) PRIMARY KEY, thuTu INT, dau TIME(0), cuoi TIME(0));
+INSERT @KhungCa(ca, thuTu, dau, cuoi)
+SELECT caLam, ROW_NUMBER() OVER (ORDER BY gioBatDau) - 1, gioBatDau, gioKetThuc
+FROM dbo.V_KhungCaLam;
 
 DECLARE @NhanVien TABLE (
     stt INT PRIMARY KEY, hoTen NVARCHAR(120), gioiTinh NVARCHAR(10), ngaySinh DATE, chucVu VARCHAR(25),
-    maPhong VARCHAR(20), email VARCHAR(254), sdt VARCHAR(10), maNV VARCHAR(20)
+    email VARCHAR(254), sdt VARCHAR(10), maNV VARCHAR(20)
 );
-INSERT @NhanVien(stt,hoTen,gioiTinh,ngaySinh,chucVu,maPhong) VALUES
-    (1,N'Nguyễn Thành Trung',N'Nam','19840316','NHAN_VIEN_QUAN_LY',NULL),
-    (2,N'Trần Thị Ngọc Mai',N'Nữ','19971102','LE_TAN',NULL),
-    (3,N'Lê Thị Phương Thảo',N'Nữ','19990621','LE_TAN',NULL),
-    (4,N'Phạm Minh Đức',N'Nam','19870618','NHA_SI','PK261201'),
-    (5,N'Huỳnh Thị Bảo Ngọc',N'Nữ','19901125','NHA_SI','PK261202'),
-    (6,N'Võ Hoàng Nam',N'Nam','19890811','NHA_SI','PK261203'),
-    (7,N'Đặng Thu Hương',N'Nữ','19910409','NHA_SI','PK261204'),
-    (8,N'Bùi Quốc Huy',N'Nam','19881028','NHA_SI','PK261205'),
-    (9,N'Đỗ Thị Thanh Hà',N'Nữ','19980824','Y_TA','PK261201'),
-    (10,N'Phan Ngọc Linh',N'Nữ','19991207','Y_TA','PK261202'),
-    (11,N'Vũ Anh Tuấn',N'Nam','19960613','Y_TA','PK261203'),
-    (12,N'Hồ Thị Khánh Vân',N'Nữ','20000310','Y_TA','PK261204'),
-    (13,N'Trương Thị Mỹ Duyên',N'Nữ','19951016','Y_TA','PK261205');
+INSERT @NhanVien(stt,hoTen,gioiTinh,ngaySinh,chucVu) VALUES
+    (1,N'Nguyễn Thành Trung',N'Nam','19840316','NHAN_VIEN_QUAN_LY'),
+    (2,N'Trần Thị Ngọc Mai',N'Nữ','19971102','LE_TAN'),
+    (3,N'Lê Thị Phương Thảo',N'Nữ','19990621','LE_TAN'),
+    (4,N'Phạm Minh Đức',N'Nam','19870618','NHA_SI'),
+    (5,N'Huỳnh Thị Bảo Ngọc',N'Nữ','19901125','NHA_SI'),
+    (6,N'Võ Hoàng Nam',N'Nam','19890811','NHA_SI'),
+    (7,N'Đặng Thu Hương',N'Nữ','19910409','NHA_SI'),
+    (8,N'Bùi Quốc Huy',N'Nam','19881028','NHA_SI'),
+    (9,N'Đỗ Thị Thanh Hà',N'Nữ','19980824','Y_TA'),
+    (10,N'Phan Ngọc Linh',N'Nữ','19991207','Y_TA'),
+    (11,N'Vũ Anh Tuấn',N'Nam','19960613','Y_TA'),
+    (12,N'Hồ Thị Khánh Vân',N'Nữ','20000310','Y_TA'),
+    (13,N'Trương Thị Mỹ Duyên',N'Nữ','19951016','Y_TA');
 UPDATE @NhanVien SET email=CONCAT('d261202.nv',stt,'@example.invalid'),
     sdt=CONCAT('09026129',RIGHT(CONCAT('0',stt),2));
 
+-- 06.2. Danh sách bệnh nhân và khách chưa có hồ sơ
 DECLARE @BenhNhan TABLE (
     stt INT PRIMARY KEY, hoTen NVARCHAR(120), nu BIT, ngaySinh DATE, sdt VARCHAR(10), maBN VARCHAR(20)
 );
@@ -67,6 +69,7 @@ INSERT @BenhNhan(stt,hoTen,nu,ngaySinh) VALUES
     (31,N'Hồ Thành Công',0,'19870712'), (32,N'Ngô Hoài An',1,'19980516'), (33,N'Lý Thanh Tùng',0,'19920309');
 UPDATE @BenhNhan SET sdt=CONCAT('09126129',RIGHT(CONCAT('0',stt),2));
 
+-- 06.3. Lịch hẹn theo ngày và mốc nghiệp vụ
 -- Mốc 0: có hồ sơ, 1: khách mới, 2: hủy, 3: chờ khám, 4: đang khám,
 -- 5: chờ lập hóa đơn, 6: chờ thanh toán, 7: đã thu tiền mặt, 8: đã thu chuyển khoản.
 DECLARE @Lich TABLE (
@@ -78,7 +81,7 @@ INSERT @Lich(stt,sttBN,ngay,sttNS,gio,maDV,moc) VALUES
     (3,3,'20261202',6,'15:30','DV002',2), (4,4,'20261202',4,'14:15','DV001',3),
     (5,5,'20261202',5,'14:30','DV001',4), (6,6,'20261202',6,'08:30','DV001',5),
     (7,7,'20261202',7,'09:00','DV002',6), (8,8,'20261202',8,'09:30','DV002',7),
-    (9,9,'20261202',4,'10:00','DV002',8),
+    (9,9,'20261202',4,'18:15','DV002',8),
     (10,10,'20261203',5,'09:00','DV001',0), (11,11,'20261203',6,'10:15','DV002',0), (12,12,'20261203',7,'15:00','DV003',0),
     (13,13,'20261204',6,'09:00','DV002',0), (14,14,'20261204',7,'10:15','DV001',0), (15,15,'20261204',8,'15:00','DV004',0),
     (16,16,'20261205',7,'09:00','DV003',0), (17,17,'20261205',8,'10:15','DV002',0), (18,18,'20261205',4,'15:00','DV001',0),
@@ -96,22 +99,28 @@ BEGIN TRY
         @LockOwner='Transaction', @LockTimeout=10000;
     IF @khoa < 0 THROW 51903, N'Ứng dụng đang ghi dữ liệu. Hãy chạy lại sau.', 1;
 
-    IF EXISTS (SELECT 1 FROM @Lich l LEFT JOIN dbo.DichVu d ON d.maDV=l.maDV AND d.dangApDung=1
-               WHERE d.maDV IS NULL OR d.thoiGianThucHien>DATEDIFF(MINUTE,l.gio,
-                           CASE WHEN l.gio<'12:00' THEN CONVERT(TIME,'12:00') ELSE CONVERT(TIME,'23:00') END))
+    IF EXISTS (
+        SELECT 1 FROM @Lich l LEFT JOIN dbo.DichVu d ON d.maDV=l.maDV AND d.dangApDung=1
+        WHERE d.maDV IS NULL OR NOT EXISTS (
+            SELECT 1 FROM @KhungCa k
+            WHERE l.gio >= k.dau AND DATEDIFF(MINUTE, l.gio, k.cuoi) >= d.thoiGianThucHien
+        )
+    )
         THROW 51904, N'Cần DV001–DV005 đang áp dụng và thời lượng vừa các ca mẫu.', 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.DichVu WHERE maDV='DV002' AND donGia>0 AND donGia=FLOOR(donGia)
                    AND phamViRang IN ('KHONG','HAM_TUY_CHON'))
         THROW 51905, N'DV002 cần mức giá nguyên dương và phạm vi phù hợp với phác đồ mẫu.', 1;
 
-    INSERT dbo.PhongKham(maPhong,tenPhong)
-    SELECT p.maPhong,p.tenPhong FROM @Phong p
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.PhongKham x WHERE x.maPhong=p.maPhong);
-    IF EXISTS (SELECT 1 FROM @Phong p JOIN dbo.PhongKham x ON x.maPhong=p.maPhong
-               WHERE x.tenPhong<>p.tenPhong OR x.trangThaiHoatDong=0)
-        THROW 51906, N'Mã phòng demo đang được sử dụng hoặc phòng đã ngừng hoạt động.', 1;
-
-    DECLARE @i INT=1,@nv VARCHAR(20),@so BIGINT,@email VARCHAR(254);
+    -- 06.4. Xác minh ba phòng và bàn lễ tân, sau đó cấp tài khoản demo
+    IF EXISTS (
+        SELECT 1 FROM (VALUES ('PK001'),('PK002'),('PK003'),('P001')) x(maPhong)
+        LEFT JOIN dbo.PhongKham p ON p.maPhong=x.maPhong AND p.trangThaiHoatDong=1
+        WHERE p.maPhong IS NULL
+    )
+        THROW 51906, N'Cần đủ PK001, PK002, PK003 và P001 đang hoạt động trước khi nạp demo.', 1;
+    DECLARE @i INT = 1;
+    DECLARE @nv VARCHAR(20),@so BIGINT,@email VARCHAR(254);
+    SET @i=1;
     WHILE @i<=13
     BEGIN
         SELECT @email=email FROM @NhanVien WHERE stt=@i;
@@ -137,22 +146,46 @@ BEGIN TRY
         SET @i+=1;
     END;
 
+    -- 06.5. Lịch nha sĩ theo ngày, ca và thứ tự phòng PK001 đến PK003
+    DECLARE @Truc TABLE (
+        ngay DATE, ca VARCHAR(10), nhaSiPhong1 INT, nhaSiPhong2 INT, nhaSiPhong3 INT,
+        PRIMARY KEY (ngay, ca)
+    );
+    INSERT @Truc VALUES
+        ('20261202','SANG',6,7,8), ('20261202','CHIEU',4,5,6), ('20261202','TOI',4,7,8),
+        ('20261203','SANG',5,6,4), ('20261203','CHIEU',8,4,7), ('20261203','TOI',6,7,8),
+        ('20261204','SANG',6,7,4), ('20261204','CHIEU',4,5,8), ('20261204','TOI',7,8,5),
+        ('20261205','SANG',7,8,4), ('20261205','CHIEU',5,6,4), ('20261205','TOI',8,5,6),
+        ('20261206','SANG',8,4,5), ('20261206','CHIEU',6,7,5), ('20261206','TOI',4,6,7),
+        ('20261207','SANG',4,5,6), ('20261207','CHIEU',7,8,6), ('20261207','TOI',5,7,8),
+        ('20261208','SANG',5,6,4), ('20261208','CHIEU',8,4,7), ('20261208','TOI',6,7,8),
+        ('20261209','SANG',6,7,4), ('20261209','CHIEU',4,5,8), ('20261209','TOI',7,8,5),
+        ('20261210','SANG',7,8,4), ('20261210','CHIEU',5,6,4), ('20261210','TOI',8,5,6);
+
+    -- Mỗi phòng có một nha sĩ và một y tá. Hai lễ tân luân phiên tại P001.
     DECLARE @Ca TABLE (maPC VARCHAR(40) PRIMARY KEY, maNV VARCHAR(20), maPhong VARCHAR(20),
         ngay DATE, ca VARCHAR(10), dau TIME(0), cuoi TIME(0));
-    INSERT @Ca
-    SELECT CONCAT('PC-',v.ca,'-',CONVERT(CHAR(8),d.ngay,112),'-',n.maNV),
-           n.maNV,n.maPhong,d.ngay,v.ca,v.dau,v.cuoi
-    FROM @NhanVien n
-    CROSS JOIN (SELECT DISTINCT ngay FROM @Lich WHERE ngay BETWEEN @Dau AND @Cuoi) d
-    CROSS JOIN (VALUES ('SANG',CONVERT(TIME,'08:00'),CONVERT(TIME,'12:00')),
-                       ('CHIEU',CONVERT(TIME,'13:30'),CONVERT(TIME,'23:00'))) v(ca,dau,cuoi)
-    WHERE n.stt>=4 OR (n.stt=2 AND v.ca='SANG') OR (n.stt=3 AND v.ca='CHIEU');
+    INSERT @Ca(maPC, maNV, maPhong, ngay, ca, dau, cuoi)
+    SELECT CONCAT('PC-', t.ca, '-', CONVERT(CHAR(8), t.ngay, 112), '-', n.maNV),
+           n.maNV, p.maPhong, t.ngay, t.ca, k.dau, k.cuoi
+    FROM @Truc t JOIN @KhungCa k ON k.ca = t.ca
+    CROSS APPLY (VALUES ('PK001',0,t.nhaSiPhong1), ('PK002',1,t.nhaSiPhong2),
+                        ('PK003',2,t.nhaSiPhong3)) p(maPhong, thuTu, sttNhaSi)
+    CROSS APPLY (VALUES (p.sttNhaSi), (9 + (DATEDIFF(DAY, @Dau, t.ngay) + k.thuTu*3 + p.thuTu) % 5)) m(stt)
+    JOIN @NhanVien n ON n.stt = m.stt
+    UNION ALL
+    SELECT CONCAT('PC-', t.ca, '-', CONVERT(CHAR(8), t.ngay, 112), '-', n.maNV),
+           n.maNV, 'P001', t.ngay, t.ca, k.dau, k.cuoi
+    FROM @Truc t JOIN @KhungCa k ON k.ca = t.ca
+    JOIN @NhanVien n ON n.stt = 2 + (DATEDIFF(DAY, @Dau, t.ngay) + k.thuTu) % 2;
 
-    IF EXISTS (SELECT 1 FROM @Ca m JOIN dbo.PhanCong p ON p.ngayLam=m.ngay AND p.maPC<>m.maPC
-               WHERE (p.maNV=m.maNV AND p.caLam=m.ca)
-                  OR ((p.maPhong=m.maPhong OR p.maNV=m.maNV) AND p.gioBatDau<m.cuoi AND p.gioKetThuc>m.dau
-                      AND NOT EXISTS (SELECT 1 FROM @Ca x WHERE x.maPC=p.maPC AND x.maNV=p.maNV)))
-        THROW 51910, N'Ca mẫu trùng ca đã có trong phòng hoặc của nhân viên.', 1;
+    IF EXISTS (
+        SELECT 1 FROM @Ca m JOIN dbo.PhanCong p ON p.maPC = m.maPC
+        WHERE p.maNV <> m.maNV OR ISNULL(p.maPhong, '') <> m.maPhong OR p.ngayLam <> m.ngay
+           OR p.caLam <> m.ca OR p.gioBatDau <> m.dau OR p.gioKetThuc <> m.cuoi
+    )
+        THROW 51910, N'Ca demo đã lưu theo lịch khác. Nạp bộ ba ca trên database mới để giữ lịch đã ghi nhận.', 1;
+
     INSERT dbo.PhanCong(maPC,maNV,maPhong,ngayLam,gioBatDau,gioKetThuc,caLam,noiDungCongViec)
     SELECT c.maPC,c.maNV,c.maPhong,c.ngay,c.dau,c.cuoi,c.ca,
            CASE n.chucVu WHEN 'NHA_SI' THEN N'Khám và điều trị nha khoa'
@@ -160,6 +193,13 @@ BEGIN TRY
     FROM @Ca c JOIN @NhanVien n ON n.maNV=c.maNV
     WHERE NOT EXISTS (SELECT 1 FROM dbo.PhanCong p WHERE p.maPC=c.maPC);
 
+    IF EXISTS (
+        SELECT 1 FROM @Ca c JOIN @NhanVien n ON n.maNV = c.maNV AND n.chucVu = 'NHA_SI'
+        WHERE NOT EXISTS (SELECT 1 FROM dbo.V_CaKhamDuNhanSu v WHERE v.maPC = c.maPC)
+    )
+        THROW 51930, N'Mỗi phòng khám của ca demo cần đủ một nha sĩ và một y tá.', 1;
+
+    -- 06.6. Nạp bệnh nhân và hồ sơ bệnh án
     -- Khách chưa có hồ sơ giữ maBN rỗng để thực hành tiếp nhận khách mới.
     SET @i=1;
     WHILE @i<=33
@@ -198,18 +238,21 @@ BEGIN TRY
     UPDATE l SET maLH=CONCAT('LH-D2612-',FORMAT(l.stt,'000','en-US')),maPC=c.maPC,
                  gioHet=DATEADD(MINUTE,d.thoiGianThucHien,l.gio)
     FROM @Lich l JOIN @NhanVien n ON n.stt=l.sttNS JOIN dbo.DichVu d ON d.maDV=l.maDV
-    JOIN @Ca c ON c.maNV=n.maNV AND c.ngay=l.ngay AND l.gio>=c.dau AND l.gio<c.cuoi;
+    JOIN @Ca c ON c.maNV=n.maNV AND c.ngay=l.ngay AND l.gio>=c.dau
+        AND DATEDIFF(MINUTE,l.gio,c.cuoi)>=d.thoiGianThucHien;
     IF EXISTS (SELECT 1 FROM @Lich WHERE maPC IS NULL)
         THROW 51913, N'Lịch mẫu không thuộc ca đã phân công.', 1;
 
+    -- 06.7. Lịch hẹn và dịch vụ dự kiến
     DECLARE @LichMoi TABLE (maLH VARCHAR(30) PRIMARY KEY);
     IF EXISTS (SELECT 1 FROM @Lich l JOIN @BenhNhan b ON b.stt=l.sttBN JOIN dbo.LichHen h ON h.maLH=l.maLH
                WHERE h.soDienThoai<>b.sdt)
         THROW 51914, N'Mã lịch demo đang thuộc khách khác.', 1;
     IF EXISTS (SELECT 1 FROM @Lich l JOIN @NhanVien n ON n.stt=l.sttNS JOIN @BenhNhan b ON b.stt=l.sttBN
+               JOIN @Ca duKien ON duKien.maPC=l.maPC
                JOIN dbo.PhanCong c ON c.maPC=l.maPC
                WHERE NOT EXISTS (SELECT 1 FROM dbo.LichHen h WHERE h.maLH=l.maLH)
-                 AND (c.maNV<>n.maNV OR c.maPhong IS NULL OR c.maPhong<>n.maPhong OR c.ngayLam<>l.ngay
+                 AND (c.maNV<>n.maNV OR c.maPhong IS NULL OR c.maPhong<>duKien.maPhong OR c.ngayLam<>l.ngay
                    OR c.gioBatDau>l.gio OR c.gioKetThuc<l.gioHet OR (l.moc<>2 AND EXISTS (
                        SELECT 1 FROM dbo.LichHen h WHERE h.ngayHen=l.ngay AND h.trangThai<>'DA_HUY'
                        AND (h.maNhaSi=n.maNV OR h.soDienThoai=b.sdt) AND h.gioBatDau<l.gioHet AND h.gioKetThuc>l.gio))))
@@ -225,15 +268,17 @@ BEGIN TRY
     SELECT l.maLH,l.maDV,d.tenDV,d.thoiGianThucHien,1
     FROM @Lich l JOIN @LichMoi m ON m.maLH=l.maLH JOIN dbo.DichVu d ON d.maDV=l.maDV;
 
+    -- 06.8. Phiếu khám, dịch vụ thực hiện và tình trạng răng
     DECLARE @Phieu TABLE (stt INT PRIMARY KEY, maPhieu VARCHAR(20), maBN VARCHAR(20), nhaSi VARCHAR(20),
         maPhong VARCHAR(20), sttKham INT, lucHen DATETIME2(0), lucXong DATETIME2(0));
     SELECT @so=ISNULL(MAX(soCuoi),0) FROM dbo.BoDemTheoNgay WHERE loaiSo='STT_KHAM' AND ngay=@Dau;
     SELECT @so=CASE WHEN MAX(soThuTu)>@so THEN MAX(soThuTu) ELSE @so END FROM dbo.PhieuKham WHERE ngayCapSo=@Dau;
     IF @so+6>2147483647 THROW 51916, N'Số thứ tự khám vượt giới hạn.', 1;
     INSERT @Phieu
-    SELECT l.stt,CONCAT('PKD2612',FORMAT(l.stt,'000','en-US')),b.maBN,n.maNV,n.maPhong,
+    SELECT l.stt,CONCAT('PKD2612',FORMAT(l.stt,'000','en-US')),b.maBN,n.maNV,c.maPhong,
            @so+ROW_NUMBER() OVER(ORDER BY l.gio,l.stt),t.lucHen,DATEADD(MINUTE,DATEDIFF(MINUTE,l.gio,l.gioHet),t.lucHen)
     FROM @Lich l JOIN @LichMoi m ON m.maLH=l.maLH JOIN @BenhNhan b ON b.stt=l.sttBN JOIN @NhanVien n ON n.stt=l.sttNS
+    JOIN @Ca c ON c.maPC=l.maPC
     CROSS APPLY (VALUES (DATEADD(MINUTE,DATEDIFF(MINUTE,CONVERT(TIME,'00:00'),l.gio),CONVERT(DATETIME2(0),l.ngay)))) t(lucHen)
     WHERE l.moc>=3;
     IF EXISTS (SELECT 1 FROM @Phieu)
@@ -261,6 +306,7 @@ BEGIN TRY
     SELECT p.maPhieu,16,N'Khác',N'Ghi nhận',N'Cao răng quanh cổ răng; cần hướng dẫn vệ sinh.',p.lucHen,p.nhaSi
     FROM @Phieu p WHERE p.stt IN (5,6,8);
 
+    -- 06.9. Hóa đơn và thanh toán
     DECLARE @HoaDon TABLE (maHD VARCHAR(20) PRIMARY KEY, maPhieu VARCHAR(20), moc INT, lucLap DATETIME2(0));
     INSERT dbo.HoaDon(maHD,maPhieuKham,maBN,maNVLap,ngayLap,trangThai)
     SELECT CONCAT('HD',p.maPhieu),p.maPhieu,p.maBN,n.maNV,DATEADD(MINUTE,2,p.lucXong),
@@ -277,6 +323,7 @@ BEGIN TRY
            CASE h.moc WHEN 7 THEN 'TIEN_MAT' ELSE 'CHUYEN_KHOAN' END,'DA_THANH_TOAN',c.thanhTien
     FROM @HoaDon h JOIN dbo.ChiTietHoaDon c ON c.maHD=h.maHD WHERE h.moc>=7;
 
+    -- 06.10. Phác đồ, đợt, buổi và khoản thu
     -- Hồ sơ 6 chờ tư vấn. Hồ sơ 8 đã chốt giá, xong buổi 1, có lịch buổi 2.
     DECLARE @KeHoach TABLE (stt INT PRIMARY KEY, maKH VARCHAR(40), maDot VARCHAR(40), ten NVARCHAR(200), batDau DATE);
     INSERT @KeHoach VALUES (6,'KH-D2612-006','DT-D2612-006',N'Chăm sóc nha chu định kỳ','20261204'),
@@ -320,6 +367,7 @@ BEGIN TRY
     SELECT CONCAT('CG',p.maPhieu),p.maPhieu,v.maDV,1,v.donGia,N'Buổi đầu trong phạm vi phác đồ đã chốt.',1,k.maKH,k.maDot
     FROM @KeHoach k JOIN @Phieu p ON p.stt=k.stt JOIN dbo.DichVu v ON v.maDV='DV002' WHERE k.stt=8;
 
+    -- 06.11. Đề xuất tái khám và liên kết lịch hẹn
     -- Hồ sơ 9 có đề xuất độc lập đang chờ lễ tân. Hồ sơ 8 có đề xuất đã đặt lịch.
     INSERT dbo.DeXuatTaiKham(maDX,maBN,maPhieuKhamNguon,maNhaSi,maDotDieuTri,tuNgay,denNgay,thoiLuongDuKien,
         lyDo,trangThai,thoiDiemTao,maBuoi,ngayTaoDeXuat)
@@ -338,7 +386,7 @@ BEGIN TRY
 
     COMMIT;
 
-    SELECT t.tenDangNhap,n.hoTen,n.chucVu,n.maPhong
+    SELECT t.tenDangNhap,n.hoTen,n.chucVu,CASE WHEN n.chucVu='LE_TAN' THEN 'P001' END AS banLeTan
     FROM @NhanVien n JOIN dbo.TaiKhoan t ON t.maNV=n.maNV ORDER BY n.stt;
     SELECT h.ngayHen,h.gioBatDau,h.maLH,h.hoTen AS benhNhan,n.hoTen AS nhaSi,h.trangThai AS trangThaiLich,
            p.trangThaiKham,hd.trangThai AS trangThaiHoaDon,t.phuongThucThanhToan

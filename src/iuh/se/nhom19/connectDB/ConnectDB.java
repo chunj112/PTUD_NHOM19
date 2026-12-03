@@ -9,8 +9,12 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
+import java.util.Locale;
+import java.util.Set;
 
 public class ConnectDB {
+    private static final Set<String> TEN_DATABASE = Set.of(
+            "DENTAFLOW_SWING_DB", "DENTAFLOW_SWING_DB_MOI", "DENTAFLOW_SWING_DB_BA_CA");
 
     public static Connection layKetNoi() throws IOException, SQLException {
 
@@ -47,9 +51,10 @@ public class ConnectDB {
 
         // Trả kết nối cho DAO sử dụng.
         Connection ketNoi = DriverManager.getConnection(diaChi, taiKhoan, matKhau);
-        if (!"DENTAFLOW_SWING_DB".equalsIgnoreCase(ketNoi.getCatalog())) {
+        String catalog = ketNoi.getCatalog();
+        if (catalog == null || !TEN_DATABASE.contains(catalog.toUpperCase(Locale.ROOT))) {
             ketNoi.close();
-            throw new SQLException("Cấu hình đang trỏ sai database; cần DENTAFLOW_SWING_DB.");
+            throw new SQLException("Chọn DENTAFLOW_SWING_DB hoặc catalog DentaFlow đã cài trước đó.");
         }
         return ketNoi;
     }

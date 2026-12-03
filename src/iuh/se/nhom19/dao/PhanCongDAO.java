@@ -51,10 +51,50 @@ public class PhanCongDAO {
     }
 
     public List<PhanCong> layCa(Connection c, LocalDate ngay) throws SQLException {
+        boolean baCa = daDungBaCa(c);
         List<PhanCong> ds = layKhoang(c, ngay, ngay);
-        ds.removeIf(pc -> pc.getNhanVien().getChucVu() != ChucVu.NHA_SI || !pc.getNhanVien().isTrangThaiLamViec()
-                || pc.getPhong() == null || !pc.getPhong().isTrangThaiHoatDong());
+        ds.removeIf(pc -> !laCaNhaSi(pc) || !moChoLichMoi(pc, baCa));
         return ds;
+    }
+
+    public List<PhanCong> layCaDatLich(Connection c, LocalDate ngay) throws SQLException {
+        List<PhanCong> ds = layCa(c, ngay);
+        if (coDanhSachCaDuNhanSu(c)) {
+            Set<String> maCa = new HashSet<>();
+            try (PreparedStatement s = c.prepareStatement(
+                    "SELECT maPC FROM dbo.V_CaKhamDuNhanSu WHERE ngayLam=?")) {
+                s.setDate(1, java.sql.Date.valueOf(ngay));
+                try (ResultSet r = s.executeQuery()) {
+                    while (r.next()) maCa.add(r.getString(1));
+                }
+            }
+            ds.removeIf(pc -> !maCa.contains(pc.getMaPC()));
+        }
+        return ds;
+    }
+
+    private static boolean coDanhSachCaDuNhanSu(Connection c) throws SQLException {
+        try (Statement s = c.createStatement();
+                ResultSet r = s.executeQuery("SELECT OBJECT_ID(N'dbo.V_CaKhamDuNhanSu', N'V')")) {
+            return r.next() && r.getObject(1) != null;
+        }
+    }
+
+    private static boolean laCaNhaSi(PhanCong pc) {
+        return pc.getNhanVien().getChucVu() == ChucVu.NHA_SI && pc.getNhanVien().isTrangThaiLamViec()
+                && pc.getPhong() != null && !pc.getPhong().isBanLeTan();
+    }
+
+    private static boolean moChoLichMoi(PhanCong pc, boolean baCa) {
+        return pc.getPhong().isTrangThaiHoatDong() && (!baCa
+                || pc.getPhong().isPhongDieuTri() && pc.dungKhungCa());
+    }
+
+    private static boolean daDungBaCa(Connection c) throws SQLException {
+        try (Statement s = c.createStatement();
+                ResultSet r = s.executeQuery("SELECT 1 FROM sys.triggers WHERE object_id=OBJECT_ID(N'dbo.TR_PhanCong_BaCa', N'TR') AND is_disabled=0")) {
+            return r.next();
+        }
     }
 
     public PhanCong timTheoMa(Connection c, String ma) throws SQLException {
@@ -74,6 +114,10 @@ public class PhanCongDAO {
     }
 
     public PhanCong khoaCa(Connection c, String ma, LocalDate ngay) throws SQLException {
+        return khoaCa(c, ma, ngay, false);
+    }
+
+    public PhanCong khoaCa(Connection c, String ma, LocalDate ngay, boolean giuCaDaGanLich) throws SQLException {
         try (PreparedStatement s = c
                 .prepareStatement("SELECT maPC FROM dbo.PhanCong WITH(UPDLOCK,HOLDLOCK) WHERE maPC=?")) {
             s.setString(1, ma);
@@ -82,10 +126,24 @@ public class PhanCongDAO {
                     return null;
             }
         }
-        for (PhanCong pc : layCa(c, ngay))
-            if (pc.getMaPC().equals(ma))
-                return pc;
-        return null;
+        PhanCong pc = timTheoMa(c, ma);
+        if (pc == null || !ngay.equals(pc.getNgayLam()) || !laCaNhaSi(pc))
+            return null;
+        // Lịch đã lưu giữ ca đã liên kết khi nhận bệnh nhân, kể cả sau khi thay sơ đồ phòng.
+        if (giuCaDaGanLich)
+            return pc;
+        if (!moChoLichMoi(pc, daDungBaCa(c)))
+            return null;
+        if (coDanhSachCaDuNhanSu(c)) {
+            try (PreparedStatement s = c.prepareStatement(
+                    "SELECT 1 FROM dbo.V_CaKhamDuNhanSu WITH (HOLDLOCK) WHERE maPC=?")) {
+                s.setString(1, ma);
+                try (ResultSet r = s.executeQuery()) {
+                    if (!r.next()) return null;
+                }
+            }
+        }
+        return pc;
     }
 
     public List<PhongKham> layPhong(Connection c) throws SQLException {

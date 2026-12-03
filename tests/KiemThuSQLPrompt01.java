@@ -74,8 +74,15 @@ public class KiemThuSQLPrompt01 {
         return p;
     }
 
+    static String sqlChoBangTam(String sql) {
+        return sql.replaceAll("(?im)^\\h*USE\\h+\\[?DENTAFLOW_SWING_DB\\]?;\\h*$", "")
+                .replace("DB_NAME()<>N'DENTAFLOW_SWING_DB' OR ", "")
+                .replace("OBJECT_ID(N'dbo.TR_PhanCong_BaCa', N'TR')", "NULL")
+                .replace("OBJECT_ID(N'dbo.V_CaKhamDuNhanSu', N'V')", "NULL");
+    }
+
     private static String doiBang(String sql) {
-        String doi = TEN_BANG.matcher(sql).replaceAll(TIEN_TO + "$1");
+        String doi = TEN_BANG.matcher(sqlChoBangTam(sql)).replaceAll(TIEN_TO + "$1");
         // Metadata phải đọc ở tempdb để phản ánh CHECK/cột thật của các bảng #.
         doi = doi.replace("FROM sys.check_constraints", "FROM tempdb.sys.check_constraints");
         doi = doi.replace("OBJECT_ID('" + TIEN_TO, "OBJECT_ID('tempdb.." + TIEN_TO);
@@ -130,7 +137,7 @@ public class KiemThuSQLPrompt01 {
         ddl = ddl.substring(ddl.indexOf("-- 1. PHÒNG"), ddl.indexOf("-- Nhân viên dùng sequence"));
         lenh("SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; "
                 + "SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; SET NUMERIC_ROUNDABORT OFF; " + ddl);
-        lenh("INSERT dbo.PhongKham(maPhong,tenPhong) VALUES('PK01',N'Phòng tạm 01')");
+        lenh("INSERT dbo.PhongKham(maPhong,tenPhong) VALUES('PK001',N'Phòng tạm 01')");
         for (PhienDangNhap p : List.of(leTan, nhaSi, yTa)) {
             String ma = p.getTaiKhoan().getNhanVien().getMaNV();
             String cv = p.getTaiKhoan().getNhanVien().getChucVu().name();
@@ -140,8 +147,8 @@ public class KiemThuSQLPrompt01 {
                     + p.getTaiKhoan().getMaTaiKhoan() + "','" + ma + "','" + ma + "',N'tạm')");
         }
         lenh("INSERT dbo.PhanCong(maPC,maNV,maPhong,ngayLam,gioBatDau,gioKetThuc,caLam) VALUES"
-                + "('PC-TAM-NS','NV003','PK01','" + ngay + "','17:30','23:00','CHIEU'),"
-                + "('PC-TAM-YT','NV004','PK01','" + ngay + "','17:30','23:00','CHIEU')");
+                + "('PC-TAM-NS','NV003','PK001','" + ngay + "','17:30','23:00','CHIEU'),"
+                + "('PC-TAM-YT','NV004','PK001','" + ngay + "','17:30','23:00','CHIEU')");
         lenh("INSERT dbo.DichVu(maDV,tenDV,donViTinh,donGia,thoiGianThucHien) VALUES"
                 + "('DV001',N'Khám răng',N'Lần',150000,15),('DV002',N'Lấy cao răng',N'Lần',250000,30)");
     }

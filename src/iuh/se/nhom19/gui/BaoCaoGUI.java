@@ -1,5 +1,7 @@
 package iuh.se.nhom19.gui;
 
+import static iuh.se.nhom19.gui.GiaoDienChung.kichThuoc;
+
 import java.awt.*;
 import java.math.BigDecimal;
 import java.time.*;
@@ -32,7 +34,11 @@ public class BaoCaoGUI extends JPanel {
             { "Mã DV", "Tên dịch vụ", "Đơn vị", "Số lượng thực hiện", "Giá trị dịch vụ" } };
 
     public BaoCaoGUI(PhienDangNhap phien) {
-        bus = new BaoCaoBUS(phien);
+        this(new BaoCaoBUS(phien));
+    }
+
+    BaoCaoGUI(BaoCaoBUS bus) {
+        this.bus = bus;
         setLayout(new BorderLayout(0, 14));
         setBackground(GiaoDienChung.NEN);
         setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
@@ -41,24 +47,27 @@ public class BaoCaoGUI extends JPanel {
         GiaoDienChung.dinhDangTab(tab);
         for (String t : new String[] { "Doanh thu", "Lượt khám", "Dịch vụ" })
             tab.addTab(t, new JPanel());
-        tab.setPreferredSize(new Dimension(0, 40));
-        tab.setMinimumSize(new Dimension(0, 40));
-        tab.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        tab.setPreferredSize(new Dimension(0, kichThuoc(40)));
+        tab.setMinimumSize(new Dimension(0, kichThuoc(40)));
+        tab.setMaximumSize(new Dimension(Integer.MAX_VALUE, kichThuoc(40)));
         GiaoDienChung.them(dau, tab);
         GiaoDienChung.them(dau, GiaoDienChung.hang(GiaoDienChung.oNhap("Kiểu thống kê", kieu),
                 GiaoDienChung.oNhap("Từ ngày / ngày trong tháng", tu), GiaoDienChung.oNhap("Đến ngày", den)));
         GiaoDienChung.them(dau, GiaoDienChung.hang(xem, xuat));
         soLieu.setOpaque(false);
-        soLieu.setPreferredSize(new Dimension(0, 100));
-        soLieu.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
+        soLieu.setPreferredSize(new Dimension(0, kichThuoc(100)));
+        soLieu.setMaximumSize(new Dimension(Integer.MAX_VALUE, kichThuoc(100)));
         soLieu.setAlignmentX(Component.LEFT_ALIGNMENT);
         dau.add(soLieu);
         add(dau, BorderLayout.NORTH);
         JTable bang = new JTable(model);
-        bang.setRowHeight(38);
+        bang.setRowHeight(kichThuoc(38));
         bang.setFillsViewportHeight(true);
         bang.getTableHeader().setReorderingAllowed(false);
-        add(new JScrollPane(bang));
+        JScrollPane cuon = new JScrollPane(bang);
+        cuon.setColumnHeaderView(bang.getTableHeader());
+        if (GiaoDienChung.doDayVien() > 1) cuon.setBorder(GiaoDienChung.vien(GiaoDienChung.VIEN));
+        add(cuon);
         add(bao, BorderLayout.SOUTH);
         kieu.setSelectedIndex(2);
         kieu.addActionListener(e -> {

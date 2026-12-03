@@ -1,10 +1,12 @@
 package iuh.se.nhom19.gui;
 
+import static iuh.se.nhom19.gui.MoHinhBangTrangThai.DANG_AP_DUNG;
+import static iuh.se.nhom19.gui.MoHinhBangTrangThai.NGUNG_AP_DUNG;
+
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
-import javax.swing.event.*;
 import javax.swing.table.*;
 import iuh.se.nhom19.bus.DichVuBUS;
 import iuh.se.nhom19.entity.*;
@@ -12,7 +14,11 @@ import iuh.se.nhom19.entity.enums.NhomRang;
 import iuh.se.nhom19.utils.*;
 
 public class DichVuGUI extends ManHinhGUI {
+    private static final int COT_TRANG_THAI = 5;
+    private static final String TAT_CA = "Tất cả", CHON_TRANG_THAI = "Chọn trạng thái";
     private final DichVuBUS bus;
+    private final MoHinhBangTrangThai moHinh = (MoHinhBangTrangThai) model;
+    private final TableRowSorter<DefaultTableModel> sapXep = new TableRowSorter<>(model);
     private final JComboBox<DichVu.PhamVi> phamVi = new JComboBox<>(DichVu.PhamVi.values());
     private final JCheckBox theoNhom=new JCheckBox("Áp dụng giá theo nhóm răng");
     private final Map<NhomRang,JTextField> giaNhom=new EnumMap<>(NhomRang.class);
@@ -22,14 +28,34 @@ public class DichVuGUI extends ManHinhGUI {
     private final JTextField ma = new JTextField(), ten = new JTextField(), gia = new JTextField(),
             thoiLuong = new JTextField("45"), moTa = new JTextField(), tim = new JTextField();
     private final JComboBox<String> donVi = new JComboBox<>(new String[] { "Lần", "Răng" }),
-            trangThai = new JComboBox<>(new String[] { "Đang áp dụng", "Ngừng áp dụng" }),
-            locThai = new JComboBox<>(new String[] { "Tất cả", "Đang áp dụng", "Ngừng áp dụng" });
+            trangThai = new JComboBox<>(new String[] { DANG_AP_DUNG, NGUNG_AP_DUNG }),
+            locThai = new JComboBox<>(new String[] { CHON_TRANG_THAI, TAT_CA, DANG_AP_DUNG, NGUNG_AP_DUNG });
 
     public DichVuGUI(PhienDangNhap phien) {
-        super("Quản lý dịch vụ", "Mã DV", "Tên dịch vụ", "Đơn vị", "Đơn giá", "Phút", "Trạng thái");
-        bus = new DichVuBUS(phien);
+        this(phien, new DichVuBUS(phien));
+    }
+
+    DichVuGUI(PhienDangNhap phien, DichVuBUS bus) {
+        super("Quản lý dịch vụ", new MoHinhBangTrangThai("Mã DV", "Tên dịch vụ", "Đơn vị", "Đơn giá", "Phút", "Trạng thái"));
+        this.bus = bus;
+        moHinh.gan(this, this::capNhatTrangThai, dong ->
+                Boolean.TRUE.equals(model.getValueAt(dong, COT_TRANG_THAI))
+                        && DichVuBUS.MA_DICH_VU_CO_BAN.equalsIgnoreCase(chu(model.getValueAt(dong, 0)))
+                        ? "Khám răng cơ bản phải luôn áp dụng." : null);
+        if (GiaoDienChung.doDayVien() > 1) {
+            int[] doRong = { 80, 215, 84, 120, 65 };
+            for (int i = 0; i < doRong.length; i++) bang.getColumnModel().getColumn(i).setPreferredWidth(doRong[i]);
+        }
+        sapXep.setSortsOnUpdates(true);
+        bang.setRowSorter(sapXep);
         themLoc(GiaoDienChung.oNhap("Tìm mã / tên", tim));
         themLoc(GiaoDienChung.oNhap("Trạng thái", locThai));
+        var hienTatCa = PhongCachLichHen.nut("Hiển thị tất cả", false);
+        themLoc(hienTatCa);
+        hienTatCa.addActionListener(e -> {
+            locThai.setSelectedItem(TAT_CA);
+            tim.setText("");
+        });
         var duyetGia=PhongCachLichHen.nut("Duyệt giá ngoại lệ",false);
         themLoc(duyetGia);
         duyetGia.addActionListener(e->{
@@ -61,11 +87,8 @@ public class DichVuGUI extends ManHinhGUI {
         nutForm();
         them.setText("Thêm dịch vụ");
         bang.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && !dangDien && !dangXuLy && boNhap()) {
-                int r = bang.getSelectedRow();
-                chon = r < 0 ? null : ds.get(bang.convertRowIndexToModel(r));
-                dien();
-            }
+            if (!e.getValueIsAdjusting() && !dangDien && !dangXuLy && boNhap())
+                docDongDaChon();
         });
         them.addActionListener(e -> {
             if (!boNhap())
@@ -90,34 +113,53 @@ public class DichVuGUI extends ManHinhGUI {
                 dien();
         });
         luu.addActionListener(e -> luu());
-        tim.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) {
-                loc();
-            }
-
-            public void removeUpdate(DocumentEvent e) {
-                loc();
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                loc();
-            }
-        });
-        locThai.addActionListener(e -> loc());
+        GiaoDienChung.ganLocKhiTim(tim, locThai, CHON_TRANG_THAI, DANG_AP_DUNG, this::loc);
         khoa(false);
+        loc();
         tai();
+    }
+
+    private void docDongDaChon() {
+        int dong = bang.getSelectedRow();
+        chon = dong < 0 ? null : ds.get(bang.convertRowIndexToModel(dong));
+        dien();
     }
 
     private void loc() {
         xoaThongBao();
-        TableRowSorter<DefaultTableModel> sx = new TableRowSorter<>(model);
-        bang.setRowSorter(sx);
-        sx.setRowFilter(new RowFilter<DefaultTableModel, Integer>() {
+        String tuKhoa = tim.getText().strip().toLowerCase(Locale.ROOT);
+        String boLoc = chu(locThai.getSelectedItem());
+        dangDien = true;
+        sapXep.setRowFilter(new RowFilter<DefaultTableModel, Integer>() {
             public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
-                DichVu d = ds.get(e.getIdentifier());
-                return (d.getMaDV() + d.getTenDV()).toLowerCase().contains(tim.getText().trim().toLowerCase())
-                        && (locThai.getSelectedIndex() == 0 || d.isDangApDung() == (locThai.getSelectedIndex() == 1));
+                boolean dangApDung = Boolean.TRUE.equals(e.getValue(COT_TRANG_THAI));
+                boolean hienTheoTrangThai = switch (boLoc) {
+                    case TAT_CA -> true;
+                    case DANG_AP_DUNG -> dangApDung;
+                    case NGUNG_AP_DUNG -> !dangApDung;
+                    default -> !tuKhoa.isEmpty();
+                };
+                return hienTheoTrangThai && (e.getStringValue(0).toLowerCase(Locale.ROOT).contains(tuKhoa)
+                        || e.getStringValue(1).toLowerCase(Locale.ROOT).contains(tuKhoa));
             }
+        });
+        dangDien = false;
+        if (!dangSua && chon != null && bang.getSelectedRow() < 0)
+            docDongDaChon();
+    }
+
+    private void capNhatTrangThai(int dong, boolean dangApDung) {
+        DichVu d = ds.get(dong);
+        chay(() -> {
+            bus.capNhatTrangThai(d.getMaDV(), dangApDung);
+            return dangApDung;
+        }, daLuu -> {
+            d.setDangApDung(daLuu);
+            dangDien = true;
+            moHinh.ghiTrangThai(dong, daLuu);
+            dangDien = false;
+            docDongDaChon();
+            bao("Đã cập nhật trạng thái " + d.getMaDV() + ".", false);
         });
     }
 
@@ -129,19 +171,23 @@ public class DichVuGUI extends ManHinhGUI {
         chay(bus::layDanhSach, m -> {
             ds = m;
             dangDien = true;
-            bang.setRowSorter(null);
             model.setRowCount(0);
             for (DichVu d : m)
                 model.addRow(new Object[] { d.getMaDV(), d.getTenDV(), d.getDonViTinh(),
                         d.isGiaTheoNhomRang()?"Theo nhóm răng":ThoiGian.tien(d.getDonGia()),
-                        d.getThoiGianThucHien(), d.isDangApDung() ? "Đang áp dụng" : "Ngừng áp dụng" });
+                        d.getThoiGianThucHien(), d.isDangApDung() });
             chon = null;
             dangDien = false;
             dien();
-            loc();
             if (ketQua != null)
                 bao(ketQua, false);
         });
+    }
+
+    @Override
+    protected void khoa(boolean sua) {
+        super.khoa(sua);
+        bang.repaint();
     }
 
     private void dien() {
@@ -195,4 +241,5 @@ public class DichVuGUI extends ManHinhGUI {
         form.revalidate();
         form.repaint();
     }
+
 }

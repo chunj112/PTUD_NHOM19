@@ -47,7 +47,7 @@ final class TuVanDieuTriGUI extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(18,24,14,24));
         add(tieuDe,BorderLayout.NORTH);add(giua,BorderLayout.CENTER);add(bao,BorderLayout.SOUTH);
         PhongCachLichHen.bang(bang,false);
-        bang.setRowHeight(42);bang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        bang.setRowHeight(GiaoDienChung.kichThuoc(42));bang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         var boLoc=new TableRowSorter<>(model);
         bang.setRowSorter(boLoc);
         TimSDTGUI.khiNhap(sdt,() -> {
