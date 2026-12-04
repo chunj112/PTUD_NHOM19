@@ -1,21 +1,50 @@
+
+# Java build output
 /target/
+/bin/
+/out/
+/build/
+/build-kiem-tra/
+*.class
+
+# Eclipse local configuration
 /.metadata/
 /.settings/
-/.classpath
-/.project
 /.factorypath
-*.log
+
+# Database and payment configuration
+database.properties
+thanhtoan.properties
 .env
 .env.*
 !.env.example
 *.db
 *.bak
+*.mdf
+*.ldf
+*.ndf
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Operating system
 .DS_Store
 Thumbs.db
+Desktop.ini
+
+# Other IDEs
 .idea/
 .vscode/
-# Tai lieu chi giu local
+*.iml
+
+# Local backup
+/.local-backup/
+
+# Codex and local documentation
+/.codex/
 /docs/
 /prompts/
 /AGENTS.md
 /PROMPT_START_CODEX.md
+/BAO_CAO_PROMPT01.md
