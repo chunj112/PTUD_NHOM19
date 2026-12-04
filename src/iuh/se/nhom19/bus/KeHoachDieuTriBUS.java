@@ -316,7 +316,14 @@ public class KeHoachDieuTriBUS {
         }
     }
 
+    public record DichVuChinhSua(String maBuoi,String maDVCu,DongBaoGiaDieuTri dong) {}
+
     public KeHoachDieuTri chinhSuaDaXacNhan(String maPhieu,KeHoachDieuTri nhap)throws SQLException,IOException {
+        return chinhSuaDaXacNhan(maPhieu,nhap,List.of());
+    }
+
+    public KeHoachDieuTri chinhSuaDaXacNhan(String maPhieu,KeHoachDieuTri nhap,List<DichVuChinhSua> doiDichVu)
+            throws SQLException,IOException {
         if(nhap.getTen()==null||nhap.getTen().isBlank())throw new IllegalArgumentException("Nhập tên phác đồ.");
         doDai(nhap.getTen(),150,"Tên phác đồ");
         doDai(nhap.getMucTieu(),2000,"Ghi chú");
@@ -339,8 +346,11 @@ public class KeHoachDieuTriBUS {
                 if(nhap.getBatDau()==null||nhap.getKetThuc()!=null&&nhap.getKetThuc().isBefore(nhap.getBatDau()))
                     throw new IllegalArgumentException("Ngày dự kiến của phác đồ không hợp lệ.");
                 var dotCu=cu.getCacDot();
-                if(dotCu.size()!=nhap.getCacDot().size())throw new IllegalArgumentException("Dùng Thêm dịch vụ để tạo đợt bổ sung.");
+                if(dotCu.size()>nhap.getCacDot().size())throw new IllegalArgumentException("Giữ các đợt đã xác nhận.");
                 boolean theoDichVu=DonViDieuTriDAO.thuTheoDichVu(c,cu.getMaKHDT());
+                boolean themDot=dotCu.size()<nhap.getCacDot().size();
+                if((themDot||!doiDichVu.isEmpty())&&(!theoDichVu||p.getTrangThaiKham()!=TrangThaiKham.DANG_KHAM))
+                    throw new IllegalArgumentException("Thay đổi dịch vụ cần phiếu đang khám và phác đồ thu theo dịch vụ.");
                 var donVi=theoDichVu?new DonViDieuTriDAO().theoPhacDo(c,cu.getMaKHDT()):List.<DonViDieuTri>of();
                 for(int i=0;i<dotCu.size();i++){
                     var dc=dotCu.get(i);
@@ -364,6 +374,21 @@ public class KeHoachDieuTriBUS {
                         VALUES(?,?,?,?,?,?,?)
                         ""","DC"+UUID.randomUUID().toString().replace("-",""),cu.getMaKHDT(),cu.getMaNhaSiLap(),luc,
                         cu.getChiPhiDuKien(),cu.getChiPhiDuKien(),"Chỉnh sửa thông tin chung hoặc lịch dự kiến.");
+                for(var doi:doiDichVu){
+                    var dsMoi=dao.lay(c,cu.getMaBN());
+                    var hienTai=dsMoi.stream().filter(k->cu.getMaKHDT().equals(k.getMaKHDT())).findFirst().orElseThrow();
+                    if(doi.maDVCu()!=null){
+                        xoaDongChuaThucHien(c,p,hienTai,doi.maBuoi(),doi.maDVCu());
+                        dsMoi=dao.lay(c,cu.getMaBN());
+                        hienTai=dsMoi.stream().filter(k->cu.getMaKHDT().equals(k.getMaKHDT())).findFirst().orElseThrow();
+                    }
+                    if(doi.dong()!=null)boSungTrongGiaoDich(c,p,dsMoi,hienTai,doi.maBuoi(),doi.dong(),List.of());
+                    else kiemTraBuoiSauXoa(c,doi.maBuoi());
+                }
+                if(themDot){
+                    for(var them:nhap.getCacDot().subList(dotCu.size(),nhap.getCacDot().size()))
+                        themDotDaXacNhan(c,p,cu.getMaKHDT(),them);
+                }
                 var moi=dao.lay(c,cu.getMaBN()).stream().filter(k->k.getMaKHDT().equals(cu.getMaKHDT())).findFirst().orElseThrow();
                 c.commit();
                 return moi;
@@ -432,9 +457,9 @@ public class KeHoachDieuTriBUS {
     public static boolean nhanDichVuBoSung(DotDieuTri d,BuoiDieuTri b,String maPhieu,String maDV){
         if(d.isChoXacNhanPhatSinh()||!Set.of(TrangThaiDot.CHUA_LEN_LICH,TrangThaiDot.DA_LEN_LICH,
                 TrangThaiDot.DANG_THUC_HIEN).contains(d.getTrangThai())||d.getChiPhiDuKien()==null
-                ||d.getChiPhiDuKien().signum()<=0||d.getBaoGia().stream().anyMatch(r->maDV.equals(r.maDV())))return false;
+                ||d.getBaoGia().stream().anyMatch(r->maDV.equals(r.maDV())))return false;
         return maPhieu.equals(b.maPhieuKham())&&"DANG_KHAM".equals(b.trangThaiKham())
-                ||b.maPhieuKham()==null&&b.maLH()==null&&b.trangThaiYeuCau()==null;
+                ||b.maPhieuKham()==null&&!"DA_DEN".equals(b.trangThaiLich());
     }
 
     public KeHoachDieuTri boSungVaoDot(String maPhieu,String maPhacDo,String maBuoi,java.time.LocalDateTime phienBan,
@@ -456,51 +481,162 @@ public class KeHoachDieuTriBUS {
                         ||k.getTrangThai()!=TrangThaiKeHoach.DANG_THUC_HIEN||!Objects.equals(k.getCapNhat(),phienBan)
                         ||k.getCacDot().stream().anyMatch(DotDieuTri::isChoXacNhanPhatSinh))
                     throw new IllegalArgumentException("Phác đồ đã thay đổi, chưa xác nhận hoặc thuộc nha sĩ khác.");
-                var b=new BuoiDieuTriDAO().tim(c,maBuoi);
-                var d=b==null?null:k.getCacDot().stream().filter(x->x.getMaDot().equals(b.maDot())).findFirst().orElse(null);
-                boolean theoDichVu=DonViDieuTriDAO.thuTheoDichVu(c,maPhacDo);
-                if(d==null||!nhanDichVuBoSung(d,b,maPhieu,input.maDV())
-                        ||!new TaiChinhKeHoachDAO().phanBoDayDu(c,maPhacDo)
-                        ||!theoDichVu&&!LenhDAO.doc(c,"""
-                                SELECT h.maHD FROM dbo.ChiTietHoaDonKeHoach h JOIN dbo.KhoanThuKeHoach q
-                                ON h.maKhoanThu=q.maKhoanThu WHERE q.maDotDieuTri=?
-                                """,r->r.getString(1),b.maDot()).isEmpty())
-                    throw new IllegalArgumentException("Đợt đã khóa, buổi đã có lịch hoặc dịch vụ đã thuộc đợt.");
-                if(input.donGia()==null||input.thanhTien()==null||input.giaNgoaiLe()!=null)
-                    throw new IllegalArgumentException("Xác nhận bổ sung cần giá danh mục hợp lệ.");
-                var giaDangApDung=tatCa.stream().filter(x->x.getTrangThai()!=TrangThaiKeHoach.DA_HUY
-                        &&x.getTrangThai()!=TrangThaiKeHoach.HOAN_THANH).flatMap(x->x.getCacDot().stream())
-                        .filter(x->x.getTrangThai()!=TrangThaiDot.BO_QUA).flatMap(x->x.getBaoGia().stream()).toList();
-                if(new ChiTietPhieuKhamDAO().layTheoPhieu(c,maPhieu).stream().anyMatch(x->x.getMaKHDTBaoGom()==null
-                        &&input.trungPhamVi(x.getDichVu().getMaDV(),x.getRang(),x.getPhamViHam())))
-                    throw new IllegalArgumentException("Phạm vi này đã ghi tính riêng trong phiếu khám.");
-                var nhap=new KeHoachDieuTri();
-                var boSung=new DotDieuTri();
-                boSung.setSoBuoiDuKien(1);boSung.setBaoGia(List.of(input));nhap.setCacDot(List.of(boSung));
-                var tien=capNhatBaoGia(c,nhap,giaDangApDung,true,List.of());
-                if(tien.compareTo(input.thanhTien())!=0)
-                    throw new IllegalArgumentException("Bảng giá vừa thay đổi. Mở lại để xác nhận tổng mới.");
-                ThoiGian.kiemTraTien(k.getChiPhiDuKien().add(tien));
-                var luc=java.time.LocalDateTime.now(dongHo);
-                luc=luc.withNano(luc.getNano()/100*100);
-                if(!luc.isAfter(k.getCapNhat()))luc=k.getCapNhat().plusNanos(100);
-                var dong=boSung.getBaoGia().getFirst();
-                dao.boSungVaoDot(c,k,d,b,dong,tien,luc,theoDichVu);
-                if(!ghiNhan.isEmpty()){
-                    SoDoRangBUS.kiemTra(ghiNhan);
-                    if(ghiNhan.stream().anyMatch(r->!dong.rang().contains(r.soRangFDI())))
-                        throw new IllegalArgumentException("Chỉ lưu ghi nhận răng thuộc phạm vi bổ sung.");
-                    new SoDoRangDAO().luu(c,maPhieu,p.getNhaSi().getMaNV(),ghiNhan);
-                }
-                if(theoDichVu){
-                    new DonViDieuTriDAO().themDong(c,d.getMaDot(),dong,List.of(b));
-                    ghiDieuChinh(c,k,tien,luc,"Bổ sung "+dong.ten());
-                }
+                boSungTrongGiaoDich(c,p,tatCa,k,maBuoi,input,ghiNhan);
                 var moi=dao.lay(c,k.getMaBN()).stream().filter(x->maPhacDo.equals(x.getMaKHDT())).findFirst().orElseThrow();
                 c.commit();
                 return moi;
             }catch(SQLException|RuntimeException e){c.rollback();throw e;}
         }
+    }
+
+    private void boSungTrongGiaoDich(Connection c,PhieuKham p,List<KeHoachDieuTri> tatCa,KeHoachDieuTri k,
+                                     String maBuoi,DongBaoGiaDieuTri input,List<TinhTrangRang> ghiNhan)throws SQLException {
+        var b=new BuoiDieuTriDAO().tim(c,maBuoi);
+        var d=b==null?null:k.getCacDot().stream().filter(x->x.getMaDot().equals(b.maDot())).findFirst().orElse(null);
+        boolean theoDichVu=DonViDieuTriDAO.thuTheoDichVu(c,k.getMaKHDT());
+        if(d==null||!nhanDichVuBoSung(d,b,p.getMaPhieuKham(),input.maDV())
+                ||!new TaiChinhKeHoachDAO().phanBoDayDu(c,k.getMaKHDT())
+                ||!theoDichVu&&(b.maPhieuKham()==null&&(b.maLH()!=null||b.trangThaiYeuCau()!=null)||!LenhDAO.doc(c,"""
+                        SELECT h.maHD FROM dbo.ChiTietHoaDonKeHoach h JOIN dbo.KhoanThuKeHoach q
+                        ON h.maKhoanThu=q.maKhoanThu WHERE q.maDotDieuTri=?
+                        """,r->r.getString(1),b.maDot()).isEmpty()))
+            throw new IllegalArgumentException("Đợt đã khóa, buổi đã có lịch hoặc dịch vụ đã thuộc đợt.");
+        if(input.donGia()==null||input.thanhTien()==null||input.giaNgoaiLe()!=null)
+            throw new IllegalArgumentException("Xác nhận bổ sung cần giá danh mục hợp lệ.");
+        var giaDangApDung=baoGiaDangApDung(tatCa);
+        if(new ChiTietPhieuKhamDAO().layTheoPhieu(c,p.getMaPhieuKham()).stream().anyMatch(x->x.getMaKHDTBaoGom()==null
+                &&input.trungPhamVi(x.getDichVu().getMaDV(),x.getRang(),x.getPhamViHam())))
+            throw new IllegalArgumentException("Phạm vi này đã ghi tính riêng trong phiếu khám.");
+        var nhap=new KeHoachDieuTri();
+        var boSung=new DotDieuTri();
+        boSung.setSoBuoiDuKien(1);boSung.setBaoGia(List.of(input));nhap.setCacDot(List.of(boSung));
+        var tien=capNhatBaoGia(c,nhap,giaDangApDung,true,List.of());
+        if(tien.compareTo(input.thanhTien())!=0)
+            throw new IllegalArgumentException("Bảng giá vừa thay đổi. Mở lại để xác nhận tổng mới.");
+        ThoiGian.kiemTraTien(k.getChiPhiDuKien().add(tien));
+        var luc=java.time.LocalDateTime.now(dongHo);
+        luc=luc.withNano(luc.getNano()/100*100);
+        if(!luc.isAfter(k.getCapNhat()))luc=k.getCapNhat().plusNanos(100);
+        var dong=boSung.getBaoGia().getFirst();
+        dao.boSungVaoDot(c,k,d,b,dong,tien,luc,theoDichVu);
+        if(!ghiNhan.isEmpty()){
+            SoDoRangBUS.kiemTra(ghiNhan);
+            if(ghiNhan.stream().anyMatch(r->!dong.rang().contains(r.soRangFDI())))
+                throw new IllegalArgumentException("Chỉ lưu ghi nhận răng thuộc phạm vi bổ sung.");
+            new SoDoRangDAO().luu(c,p.getMaPhieuKham(),p.getNhaSi().getMaNV(),ghiNhan);
+        }
+        if(theoDichVu){
+            var daoBuoi=new BuoiDieuTriDAO();
+            new DonViDieuTriDAO().themDong(c,d.getMaDot(),dong,List.of(daoBuoi.tim(c,maBuoi)));
+            for(int rang:dong.tinhTheoRang()?dong.rang():Set.of(0))
+                LenhDAO.ghi(c,"INSERT dbo.BuoiDieuTriPhamVi(maBuoi,maDV,rang,duKienHoanThanh) VALUES(?,?,?,0)",
+                        maBuoi,dong.maDV(),rang);
+            doiThoiLuongBuoi(c,b,phutCuaDong(c,dong));
+            dongBoLichSauDoiDichVu(c,k,p.getMaPhieuKham(),maBuoi,luc);
+            ghiDieuChinh(c,k,tien,luc,"Bổ sung "+dong.ten());
+        }
+    }
+
+    public Set<String> dichVuDuocSua(String maPhieu,String ma)throws SQLException,IOException {
+        try(var c=ConnectDB.layKetNoi()){
+            var p=kham.kiemTraPhieu(c,maPhieu,false);
+            var k=dao.lay(c,p.getBenhNhan().getMaBN()).stream().filter(x->ma.equals(x.getMaKHDT())).findFirst()
+                    .orElseThrow(()->new SecurityException("Phác đồ không thuộc bệnh nhân."));
+            if(!p.getNhaSi().getMaNV().equals(k.getMaNhaSiLap())||!DonViDieuTriDAO.thuTheoDichVu(c,ma))return Set.of();
+            Set<String> sua=new HashSet<>();
+            var dvDAO=new DonViDieuTriDAO();
+            for(var d:k.getCacDot())if(!d.isChoXacNhanPhatSinh()&&d.getTrangThai()!=TrangThaiDot.HOAN_THANH
+                    &&d.getTrangThai()!=TrangThaiDot.BO_QUA)
+                for(var b:d.getCacBuoi())if(coTheDoiDichVu(b,maPhieu))
+                    for(String dv:b.dichVu())if(dvDAO.coTheBoDong(c,d.getMaDot(),b.maBuoi(),dv))
+                        sua.add(b.maBuoi()+":"+dv);
+            return Set.copyOf(sua);
+        }
+    }
+
+    private static boolean coTheDoiDichVu(BuoiDieuTri b,String maPhieu){
+        return b.maPhieuKham()==null&&!"DA_DEN".equals(b.trangThaiLich())
+                ||maPhieu.equals(b.maPhieuKham())&&"DANG_KHAM".equals(b.trangThaiKham());
+    }
+
+    private void xoaDongChuaThucHien(Connection c,PhieuKham p,KeHoachDieuTri k,String maBuoi,String maDV)throws SQLException {
+        var b=new BuoiDieuTriDAO().tim(c,maBuoi);
+        var d=b==null?null:k.getCacDot().stream().filter(x->b.maDot().equals(x.getMaDot())).findFirst().orElse(null);
+        var dong=d==null?null:d.getBaoGia().stream().filter(x->maDV.equals(x.maDV())).findFirst().orElse(null);
+        var dvDAO=new DonViDieuTriDAO();
+        if(dong==null||d.isChoXacNhanPhatSinh()||Set.of(TrangThaiDot.HOAN_THANH,TrangThaiDot.BO_QUA).contains(d.getTrangThai())
+                ||!coTheDoiDichVu(b,p.getMaPhieuKham())||!dvDAO.coTheBoDong(c,d.getMaDot(),maBuoi,maDV)
+                ||!LenhDAO.doc(c,"SELECT maCTPK FROM dbo.ChiTietPhieuKham WHERE maDotBaoGom=? AND maDV=?",
+                        r->r.getString(1),d.getMaDot(),maDV).isEmpty())
+            throw new IllegalArgumentException("Dịch vụ đã có lịch sử hoặc còn nằm ở buổi khác. Giữ dòng đã lưu.");
+        var luc=lucSua(k);
+        var tru=dong.thanhTien().negate();
+        dvDAO.boDongChuaThucHien(c,d.getMaDot(),maBuoi,maDV);
+        dao.capNhatGiaDieuChinh(c,k,d,tru,luc,"Bỏ hoặc thay "+dong.ten());
+        doiThoiLuongBuoi(c,b,-phutCuaDong(c,dong));
+        dongBoLichSauDoiDichVu(c,k,p.getMaPhieuKham(),maBuoi,luc);
+        ghiDieuChinh(c,k,tru,luc,"Bỏ hoặc thay "+dong.ten());
+    }
+
+    private void kiemTraBuoiSauXoa(Connection c,String maBuoi)throws SQLException {
+        var b=new BuoiDieuTriDAO().tim(c,maBuoi);
+        if(b!=null&&b.dichVu().isEmpty()&&b.theoDoi()==null)
+            throw new IllegalArgumentException("Buổi điều trị cần còn dịch vụ hoặc nội dung theo dõi.");
+    }
+
+    private static int phutCuaDong(Connection c,DongBaoGiaDieuTri dong)throws SQLException {
+        var dv=new DichVuDAO().timTheoMa(c,dong.maDV());
+        if(dv==null)throw new IllegalArgumentException("Không tìm thấy dịch vụ để tính thời lượng.");
+        return dv.getThoiGianThucHien()*(dong.tinhTheoRang()?dong.rang().size():1);
+    }
+
+    private static void doiThoiLuongBuoi(Connection c,BuoiDieuTri b,int chenhlech)throws SQLException {
+        if(b.maPhieuKham()!=null)return;
+        int phut=Math.max(1,b.thoiLuong()+chenhlech);
+        if(phut>720)throw new IllegalArgumentException("Thời lượng buổi vượt 720 phút.");
+        LenhDAO.ghi(c,"UPDATE dbo.BuoiDieuTri SET thoiLuong=? WHERE maBuoi=?",phut,b.maBuoi());
+    }
+
+    private static void dongBoLichSauDoiDichVu(Connection c,KeHoachDieuTri k,String maPhieu,String maBuoi,
+                                               java.time.LocalDateTime luc)throws SQLException {
+        var b=new BuoiDieuTriDAO().tim(c,maBuoi);
+        if(b.maPhieuKham()!=null||b.dichVu().isEmpty()&&b.theoDoi()==null)return;
+        DeXuatTaiKhamBUS.dongBoDichVuBuoi(c,k,b,maPhieu,luc);
+    }
+
+    private void themDotDaXacNhan(Connection c,PhieuKham p,String ma,DotDieuTri input)throws SQLException {
+        var ds=dao.lay(c,p.getBenhNhan().getMaBN());
+        var k=ds.stream().filter(x->ma.equals(x.getMaKHDT())).findFirst().orElseThrow();
+        if(input.getMaDot()!=null||k.getCacDot().stream().anyMatch(DotDieuTri::isChoXacNhanPhatSinh))
+            throw new IllegalArgumentException("Hoàn tất báo giá phát sinh trước khi thêm đợt mới.");
+        var them=new KeHoachDieuTri();
+        var d=new DotDieuTri(input);
+        them.setCacDot(List.of(d));
+        var doi=baoGiaDangApDung(ds);
+        BigDecimal giaDaXem=d.getBaoGia().stream().map(DongBaoGiaDieuTri::thanhTien)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO,BigDecimal::add);
+        var tien=capNhatBaoGia(c,them,doi,true,List.of());
+        if(tien.compareTo(giaDaXem)!=0||d.getBaoGia().stream().anyMatch(x->x.giaNgoaiLe()!=null))
+            throw new IllegalArgumentException("Bảng giá hoặc phạm vi vừa thay đổi. Xem lại tổng chi phí đợt.");
+        var luc=lucSua(k);
+        kiemTraCacBuoi(them,true,p.getNgayKham(),luc.toLocalDate(),true);
+        ThoiGian.kiemTraTien(k.getChiPhiDuKien().add(tien));
+        d.setThuTu(k.getCacDot().getLast().getThuTu()+1);
+        d.setChoXacNhanPhatSinh(true);
+        dao.themPhatSinh(c,k,d,luc);
+        xacNhanChiPhi(c,k,List.of(d),tien,p,luc,true);
+    }
+
+    private java.time.LocalDateTime lucSua(KeHoachDieuTri k){
+        var luc=java.time.LocalDateTime.now(dongHo);
+        luc=luc.withNano(luc.getNano()/100*100);
+        return luc.isAfter(k.getCapNhat())?luc:k.getCapNhat().plusNanos(100);
+    }
+
+    private static List<DongBaoGiaDieuTri> baoGiaDangApDung(List<KeHoachDieuTri> ds){
+        return ds.stream().filter(k->k.getTrangThai()!=TrangThaiKeHoach.DA_HUY&&k.getTrangThai()!=TrangThaiKeHoach.HOAN_THANH)
+                .flatMap(k->k.getCacDot().stream()).filter(d->d.getTrangThai()!=TrangThaiDot.BO_QUA
+                        &&d.getTrangThai()!=TrangThaiDot.HOAN_THANH).flatMap(d->d.getBaoGia().stream()).toList();
     }
 
     private static BigDecimal tongBaoGia(List<DotDieuTri> ds){
@@ -834,6 +970,12 @@ public class KeHoachDieuTriBUS {
     }
 
     public void doiTrangThaiV4(String maPhieu,String ma,TrangThaiKeHoach moi) throws SQLException,IOException {
+        doiTrangThaiV4(maPhieu,ma,moi,null);
+    }
+
+    public void doiTrangThaiV4(String maPhieu,String ma,TrangThaiKeHoach moi,String lyDo) throws SQLException,IOException {
+        if(moi==TrangThaiKeHoach.TAM_DUNG&&(lyDo==null||lyDo.isBlank()||lyDo.strip().length()>500))
+            throw new IllegalArgumentException("Nhập lý do tạm dừng tối đa 500 ký tự.");
         try (var c=ConnectDB.layKetNoi()) {
             c.setAutoCommit(false);
             try {
@@ -851,13 +993,21 @@ public class KeHoachDieuTriBUS {
                         SELECT p.maPhieuKham FROM dbo.PhieuKham p
                         JOIN dbo.DotDieuTriPhieuKham x ON x.maPhieuKham=p.maPhieuKham
                         JOIN dbo.DotDieuTri d ON d.maDot=x.maDot
-                        WHERE d.maKHDT=? AND p.trangThaiKham='DANG_KHAM'
+                        WHERE d.maKHDT=? AND p.trangThaiKham IN ('CHO_KHAM','DANG_KHAM')
                         """,r->r.getString(1),ma).isEmpty();
                 boolean tiepTuc=cu==TrangThaiKeHoach.TAM_DUNG&&moi==TrangThaiKeHoach.DANG_THUC_HIEN;
                 if (!(chuaXacNhan&&moi==TrangThaiKeHoach.DA_HUY||tamDung||tiepTuc))
                     throw new IllegalArgumentException("Trạng thái này không phù hợp với tiến độ hoặc phác đồ đang có lượt khám.");
-                if (LenhDAO.ghi(c,"UPDATE dbo.KeHoachDieuTri SET trangThai=?,capNhat=? WHERE maKHDT=?",
-                        moi,java.time.LocalDateTime.now(dongHo),ma)!=1) throw new SQLException("Phác đồ vừa thay đổi.");
+                var luc=java.time.LocalDateTime.now(dongHo);
+                String ghiChu=k.getGhiChu();
+                if(tamDung){
+                    String muc="Tạm dừng "+luc.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                            +" · "+k.getMaNhaSiLap()+": "+lyDo.strip();
+                    ghiChu=ghiChu==null||ghiChu.isBlank()?muc:ghiChu+"\n"+muc;
+                    doDai(ghiChu,2000,"Lịch sử ghi chú phác đồ");
+                }
+                if (LenhDAO.ghi(c,"UPDATE dbo.KeHoachDieuTri SET trangThai=?,capNhat=?,ghiChu=? WHERE maKHDT=?",
+                        moi,luc,ghiChu,ma)!=1) throw new SQLException("Phác đồ vừa thay đổi.");
                 if(moi==TrangThaiKeHoach.DA_HUY)new ChiTietPhieuKhamDAO().traVePhieu(c,ma);
                 c.commit();
             } catch (SQLException|RuntimeException e) {

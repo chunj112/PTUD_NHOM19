@@ -11,7 +11,11 @@ import iuh.se.nhom19.entity.enums.*;
 import iuh.se.nhom19.utils.*;
 public class TaiChinhKeHoachBUS {
     public record PhanBoDot(String maDot, String ten, boolean daHoanThanh, BigDecimal soTien,
-            String trangThai, boolean daPhanBo,String tienDo,String lyDo) {
+            String trangThai, boolean daPhanBo,String tienDo,String lyDo,String phamVi) {
+        public PhanBoDot(String maDot, String ten, boolean daHoanThanh, BigDecimal soTien,
+                         String trangThai, boolean daPhanBo,String tienDo,String lyDo) {
+            this(maDot,ten,daHoanThanh,soTien,trangThai,daPhanBo,tienDo,lyDo,null);
+        }
         public PhanBoDot(String maDot,String ten,boolean daHoanThanh,BigDecimal soTien,String trangThai,boolean daPhanBo){
             this(maDot,ten,daHoanThanh,soTien,trangThai,daPhanBo,daHoanThanh?"Hoàn thành":"Chưa thực hiện",null);
         }
@@ -324,7 +328,7 @@ public class TaiChinhKeHoachBUS {
                     lyDo=d.daCoKetQua()?"Dịch vụ đang thực hiện":"Dịch vụ chưa thực hiện";
                 }
                 String tienDo=d.daHoanThanh()?"Hoàn thành":d.daCoKetQua()?"Đang thực hiện":"Chưa thực hiện";
-                dichVu.add(new PhanBoDot(d.maDot(),d.tenKemPhamVi(),d.daHoanThanh(),d.soTien(),tt,true,tienDo,lyDo));
+                dichVu.add(new PhanBoDot(d.maDot(),d.tenKemPhamVi(),d.daHoanThanh(),d.soTien(),tt,true,tienDo,lyDo,d.viTri()));
             }
             return new ChiTietGoi(soDu,List.copyOf(dichVu),denHan,true,
                     TrangThaiKeHoach.valueOf(taiChinh.trangThaiKeHoach(c,ma)).toString(),true);

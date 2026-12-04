@@ -1026,25 +1026,33 @@ public class KhamBenhGUI extends JPanel {
         PhacDoPanel p=new PhacDoPanel(phien,phieu,chanDoan,choSua,danhMuc,List.copyOf(rangDaLuu.values()),
                 dot,danhDauDot,moi->{
             dot=moi;danhDauDot=false;capNhatDot();dienDichVu();
-        },chon->{danhDauDot=chon;capNhatDot();},ds->{cacPhacDo=ds;capNhatDot();},choSua&&cacPhacDo.isEmpty());
-        dialog("Phác đồ điều trị",p,false).setVisible(true);
-        if(choSua)TacVuGUI.chay(this,thongBao,()->bus.layPhieu(maPhieu),moi->{
-            phieu.setDanhSachDichVu(moi.getDanhSachDichVu());dienDichVu();taiSoDuPhacDo();
-        });
+        },chon->{danhDauDot=chon;capNhatDot();},ds->{cacPhacDo=ds;capNhatDot();});
+        var hop=dialog("Phác đồ điều trị",p,false);
+        hop.setContentPane(p);
+        p.setBorder(BorderFactory.createEmptyBorder(12,16,12,16));
+        Rectangle vung=hop.getGraphicsConfiguration().getBounds();
+        hop.setSize(Math.min(1210,vung.width-36),Math.min(725,vung.height-54));
+        hop.setLocationRelativeTo(this);
+        hop.setVisible(true);
+        if(p.canNapLai())napPhacDoSauLienKet(" ");
     }
 
     private void chinhSuaPhacDo(){
         var k=cacPhacDo.stream().filter(x->dot==null?Objects.equals(maPhieu,x.getMaPhieuKhamKhoiTao()):
                 dot.maKHDT().equals(x.getMaKHDT())).findFirst().orElse(null);
         if(k==null)return;
-        var p=new BaoGiaPhacDoPanel(k,danhMuc,rang,phieu.getNhaSi().getHoTen(),false,phieu.getBenhNhan().getHoTen(),
-                maPhieu,phieu.getNgayKham(),chanDoan);
         var kh=new KeHoachDieuTriBUS(phien);
-        PhacDoPanel.moFormBaoGia(SwingUtilities.getWindowAncestor(this),p,"Chỉnh sửa phác đồ",
-                (nhap,gui)->kh.chinhSuaDaXacNhan(maPhieu,nhap),moi->{
-                    cacPhacDo=cacPhacDo.stream().map(x->moi.getMaKHDT().equals(x.getMaKHDT())?moi:x).toList();
-                    capNhatDot();taiSoDuPhacDo();
-                });
+        var tc=new TaiChinhKeHoachBUS(phien);
+        record DuLieuChinhSua(Set<String> sua,TaiChinhKeHoachBUS.ChiTietGoi thu){}
+        TacVuGUI.chay(this,thongBao,()->new DuLieuChinhSua(kh.dichVuDuocSua(maPhieu,k.getMaKHDT()),
+                tc.chiTietTheoPhieu(maPhieu,k.getMaKHDT())),ds->{
+            var p=new BaoGiaPhacDoPanel(k,danhMuc,rang,phieu.getNhaSi().getHoTen(),false,phieu.getBenhNhan().getHoTen(),
+                    maPhieu,phieu.getNgayKham(),chanDoan);
+            p.choCapNhatDichVu(ds.sua(),ds.thu().tong(),ds.thu().thuTheoDichVu());
+            PhacDoPanel.moFormBaoGia(SwingUtilities.getWindowAncestor(this),p,"Chỉnh sửa phác đồ",
+                    (nhap,gui)->kh.chinhSuaDaXacNhan(maPhieu,nhap,p.thayDoiDichVu()),
+                    moi->napPhacDoSauLienKet("Đã lưu chỉnh sửa phác đồ."));
+        });
     }
 
     private void luuBanNhap() {

@@ -142,6 +142,17 @@ public class KiemThuRedesignLichHen {
             ok(bang.getRowCount()==1&&bang.getValueAt(0,2).equals("0900000002"),"Lịch lọc theo một chữ số cuối khi gõ");
             text(p,"txtLocSDT").setText("0999999999");text(p,"txtLocSDT").postActionEvent();ok(((JTable)get(p,"tblNgay")).getRowCount()==0,"Lọc không khớp trả bảng trống");
             JPanel cards=(JPanel)get(p,"ngayCards");ok(cards.getComponent(1).isVisible(),"Empty state hiện khi bảng trống");return null;});
+        edt(()->{
+            var badge=(JLabel)get(p,"badgeChoDatLich");
+            var dien=p.getClass().getSuperclass().getDeclaredMethod("dienBadge",int.class);
+            dien.setAccessible(true);
+            ok(!badge.isVisible(),"Chờ đặt lịch ẩn badge ở 0 yêu cầu");
+            dien.invoke(p,3);
+            ok(badge.isVisible()&&badge.getText().equals("3"),"Badge hiển thị đúng ba yêu cầu");
+            dien.invoke(p,102);
+            ok(badge.isVisible()&&badge.getText().equals("99+"),"Badge rút gọn khi vượt 99 yêu cầu");
+            return null;
+        });
         awaitSnapshot(p,"lich-trong");
         edt(()->{text(p,"txtLocSDT").setText("");text(p,"txtLocSDT").postActionEvent();return null;});awaitSnapshot(p,"lich-ngay");
         edt(() -> {

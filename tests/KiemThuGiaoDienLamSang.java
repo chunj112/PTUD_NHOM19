@@ -235,40 +235,70 @@ public final class KiemThuGiaoDienLamSang {
         var dot=new DotDieuTri();dot.setMaDot("DT-MAU");dot.setThuTu(1);dot.setTen("Điều trị răng 11");
         dot.setTrangThai(iuh.se.nhom19.entity.enums.TrangThaiDot.HOAN_THANH);
         var gia=new BigDecimal("900000");
+        dot.setChiPhiDuKien(gia);
         dot.setBaoGia(List.of(new DongBaoGiaDieuTri("DV023","Điều trị tủy","Răng",gia,1,DichVu.PhamVi.RANG,Set.of(11),null)));
         dot.setCacBuoi(List.of(new BuoiDieuTri("BUOI-1",dot.getMaDot(),1,"Bảo tồn răng","Đã ghi nhận kết quả",List.of("DV023"),
                 30,p.getNgayKham(),null,"",false,"PK-TRUOC","DA_KHAM",null,null,null,null)));
         var d2=new DotDieuTri();d2.setMaDot("DT-2");d2.setThuTu(2);d2.setTen("Điều trị răng 12");
+        d2.setChiPhiDuKien(gia);
         d2.setBaoGia(List.of(new DongBaoGiaDieuTri("DV023","Điều trị tủy","Răng",gia,1,DichVu.PhamVi.RANG,Set.of(12),null)));
-        d2.setCacBuoi(List.of(new BuoiDieuTri("Điều trị tiếp","",List.of("DV023"),30,null,null,"",false)));
+        d2.setCacBuoi(List.of(new BuoiDieuTri("BUOI-2",d2.getMaDot(),1,"Điều trị tiếp","",List.of("DV023"),
+                30,null,null,"",false,null,null,null,null,null,null)));
         keHoach.setCacDot(List.of(dot,d2));
         var kh=new KeHoachDieuTriBUS(phien){@Override public List<KeHoachDieuTri> lay(String id){return List.of(keHoach);}};
-        var kham=new KhamBenhBUS(phien){@Override public DotDieuTriDAO.LienKet dotCuaLuot(String id){return null;}};
+        var kham=new KhamBenhBUS(phien){
+            @Override public DotDieuTriDAO.LienKet dotCuaLuot(String id){return null;}
+            @Override public List<SoDuKeHoach> laySoDuPhacDo(String id){
+                return List.of(new SoDuKeHoach("KH-MAU",keHoach.getTen(),gia.add(gia),gia.add(gia),gia));
+            }
+        };
         var tc=new TaiChinhKeHoachBUS(phien){@Override public ChiTietGoi chiTietTheoPhieu(String id,String ma){
             var tong=gia.add(gia);
             return new ChiTietGoi(new SoDuKeHoach(ma,keHoach.getTen(),tong,tong,gia),
                     List.of(new PhanBoDot(dot.getMaDot(),dot.getTen(),true,gia,"Đã thanh toán",true),
                             new PhanBoDot(d2.getMaDot(),d2.getTen(),false,gia,"Chưa đến hạn",true)),BigDecimal.ZERO);
         }};
-        var ui=edt(()->new PhacDoPanel(phien,p,"",false,List.of(),List.of(),null,false,
-                a->{},b->{},c->{},false,kh,kham,tc));
-        waitFor(()->coChu(ui,"Giá đã xác nhận")&&coChu(ui,"1.800.000"));
+        var ui=edt(()->new PhacDoPanel(phien,p,"",true,List.of(),List.of(),null,false,
+                a->{},b->{},c->{},kh,kham,tc));
+        waitFor(()->coChu(ui,"1.800.000")&&nut(ui,"Xem chi tiết").isEnabled());
         edt(()->{
-            ok(coChu(ui,"Tiến độ và tài chính")&&coChu(ui,"NV021")&&coChu(ui,"Bảo tồn răng"),"Chi tiết hiện tổng quan, tài chính và buổi thực hiện");
-            var t=children(ui).stream().filter(x->x instanceof JButton b&&b.getText().startsWith("Đợt 1"))
-                    .map(JButton.class::cast).findFirst().orElseThrow();
-            t.doClick(0);
-            ok(!coChu(ui,"Bảo tồn răng"),"Accordion thu gọn đợt đang mở");
-            children(ui).stream().filter(x->x instanceof JButton b&&b.getText().startsWith("Đợt 1"))
-                    .map(JButton.class::cast).findFirst().orElseThrow().doClick(0);
+            var loc=(JComboBox<?>)get(ui,"locTrangThai");
+            loc.setSelectedIndex(6);
+            ok(coChu(ui,"Không có phác đồ phù hợp"),"Bộ lọc trạng thái lọc trên danh sách phác đồ");
+            loc.setSelectedIndex(0);
+            ok(nut(ui,"Tạm dừng").isEnabled()&&nut(ui,"+ Tạo phác đồ mới").isEnabled(),
+                    "Tạo mới và tạm dừng là thao tác của danh sách");
+            ok(children(ui).stream().filter(JComboBox.class::isInstance).count()==1,
+                    "Danh sách dùng thẻ phác đồ và chỉ có bộ lọc trạng thái");
+            nut(ui,"Xem chi tiết").doClick(0);
             return null;
         });
-        render(ui,900,600,"phac-do-chi-tiet.png");
+        var chiTiet=(JPanel)get(ui,"trangChiTiet");
+        waitFor(()->coChu(chiTiet,"Cần thu hiện tại"));
+        edt(()->{
+            ok(coChu(chiTiet,"Tiến độ điều trị")&&coChu(chiTiet,"Điều trị tiếp")&&coChu(chiTiet,"Tổng thời lượng dự kiến 30 phút"),
+                    "Chi tiết mặc định chọn đợt kế tiếp và hiện tổng thời lượng của đợt");
+            ok(nut(chiTiet,"Bắt đầu điều trị").isEnabled()&&nut(chiTiet,"Chỉnh sửa phác đồ").isEnabled()
+                            &&children(chiTiet).stream().noneMatch(JComboBox.class::isInstance),
+                    "Bắt đầu ở buổi hợp lệ và chỉnh sửa ở đầu chi tiết");
+            var danhSach=children(chiTiet).stream().filter(JList.class::isInstance).map(JList.class::cast).findFirst().orElseThrow();
+            danhSach.setSelectedIndex(0);
+            ok(coChu(chiTiet,"Bảo tồn răng")&&!coChu(chiTiet,"Điều trị tiếp"),"Chọn đợt khác cập nhật bảng và timeline bên phải");
+            danhSach.setSelectedIndex(0);
+            ok(nut(chiTiet,"Xem phiếu khám").isEnabled(),"Buổi hoàn thành có thao tác xem phiếu ngay trên timeline");
+            return null;
+        });
+        render(ui,1120,640,"phac-do-chi-tiet.png");
+        kiemTraNutTheoKichThuoc(ui,"Chỉnh sửa phác đồ");
+        edt(()->{nut(ui,"‹ Danh sách phác đồ").doClick(0);return null;});
+        render(ui,1120,640,"phac-do-danh-sach.png");
+        kiemTraNutTheoKichThuoc(ui,"Xem chi tiết");
         if(nativeUI)kiemTraSuaPhacDo(keHoach,p.getNgayKham());
     }
 
     private static void kiemTraSuaPhacDo(KeHoachDieuTri k,LocalDate ngayKham)throws Exception {
         var p=edt(()->new BaoGiaPhacDoPanel(k,List.of(),List.of(),"Nha sĩ thử",false,"Bệnh nhân thử",PHIEU,ngayKham,""));
+        edt(()->{p.choCapNhatDichVu(Set.of(),null,true);return null;});
         var daGhi=new AtomicBoolean(false);
         SwingUtilities.invokeLater(()->PhacDoPanel.moFormBaoGia(null,p,"Chỉnh sửa phác đồ",(input,gui)->{
             throw new java.sql.SQLException("Lỗi lưu kiểm thử");
@@ -285,6 +315,10 @@ public final class KiemThuGiaoDienLamSang {
                         &&(b.getToolTipText().startsWith("Sửa phạm vi")||b.getToolTipText().startsWith("Bỏ dịch vụ")))
                                 .noneMatch(Component::isEnabled),
                         "Giữ khóa các dòng giá đã xác nhận trong form sửa");
+                var danhSachDot=children(p).stream().filter(x->x instanceof JButton b&&b.getText().contains("Đợt 2"))
+                        .map(JButton.class::cast).findFirst().orElseThrow();
+                danhSachDot.doClick(0);
+                ok(nut(p,"+ Thêm dịch vụ vào buổi này").isEnabled(),"Wizard thêm dịch vụ ngay tại buổi tương lai");
                 nut(p,"Tiếp theo").doClick(0);
                 nut(p,"Lưu chỉnh sửa").doClick(0);
                 return null;
@@ -326,8 +360,8 @@ public final class KiemThuGiaoDienLamSang {
         waitFor(()->bang.getRowCount()==2);
         render(ui,1050,480,"cho-dat-lich-1366.png");
         edt(()->{
-            ok("Trạng thái".equals(bang.getColumnName(5))&&"Yêu cầu đổi lịch".equals(bang.getValueAt(0,5))
-                    &&bang.getValueAt(1,2).toString().contains("Tái khám"),
+            ok("Trạng thái".equals(bang.getColumnName(7))&&"Yêu cầu đổi lịch".equals(bang.getValueAt(0,7))
+                    &&"Tái khám".equals(bang.getValueAt(1,3)),
                     "Chờ đặt lịch tự tải chung hai nguồn và hiển thị yêu cầu đổi lịch");
             bang.setRowSelectionInterval(0,0);
             nut(ui,"Đổi lịch").doClick(0);
@@ -886,18 +920,27 @@ public final class KiemThuGiaoDienLamSang {
         var quyen=edt(()->new ThuNganGUI(null,thu));
         JTable bang=(JTable)get(quyen,"bang");
         waitFor(()->bang.getRowCount()==1);
+        render(quyen,1158,684,"thu-ngan-danh-sach-redesign.png");
         edt(()->{
-            var nhom=(JTabbedPane)get(quyen,"nhom");
-            nhom.setSelectedIndex(1);ok(bang.getRowCount()==0,"Lọc khám lẻ bỏ phiếu theo đợt");
-            nhom.setSelectedIndex(2);ok(bang.getRowCount()==1,"Lọc theo phác đồ hiện đúng phiếu");
+            ok(children(quyen).stream().noneMatch(JTabbedPane.class::isInstance)&&bang.getColumnCount()==6
+                    &&bang.getValueAt(0,3).toString().contains("Phác đồ + Khám lẻ"),"Thu ngân dùng bảng thống nhất, gộp lượt hỗn hợp");
+            var loai=(JComboBox<?>)get(quyen,"loai");
+            loai.setSelectedIndex(1);ok(bang.getRowCount()==0,"Lọc khám lẻ bỏ lượt có khoản thuộc phác đồ");
+            loai.setSelectedIndex(2);ok(bang.getRowCount()==1,"Lọc theo phác đồ bao gồm lượt hỗn hợp");
+            var tt=(JComboBox<?>)get(quyen,"trangThai");
+            tt.setSelectedIndex(3);ok(bang.getRowCount()==0,"Bộ lọc đã thanh toán không hiện phiếu chờ thu");
+            tt.setSelectedIndex(0);
+            ok(((JLabel)get(quyen,"luotChoThu")).getText().equals("01"),"Đếm lượt chờ thu độc lập với bộ lọc");
             var sdt=(JTextField)get(quyen,"sdt");
             sdt.setText("9");
             ok(bang.getRowCount()==1,"Thu ngân khớp chữ số ở giữa SĐT khi gõ");
             sdt.setText("8");
             ok(bang.getRowCount()==0,"Thu ngân lọc ngay số không khớp");
             sdt.setText("");
-            ok(bang.getRowCount()==1,"Xóa SĐT khôi phục kết quả theo tab đang chọn");
-            bang.setRowSelectionInterval(0,0);nut(quyen,"Xem chi tiết").doClick(0);
+            ok(bang.getRowCount()==1,"Xóa SĐT khôi phục kết quả theo bộ lọc đang chọn");
+            bang.setRowSelectionInterval(0,0);
+            bang.dispatchEvent(new java.awt.event.MouseEvent(bang,java.awt.event.MouseEvent.MOUSE_CLICKED,
+                    System.currentTimeMillis(),0,10,10,2,false,java.awt.event.MouseEvent.BUTTON1));
             return null;
         });
         waitFor(()->coChu(quyen,"Cần thu lần này"));

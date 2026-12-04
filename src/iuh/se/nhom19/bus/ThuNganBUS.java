@@ -25,7 +25,17 @@ public class ThuNganBUS {
         public String trangThai() {
             return daThu()?"Đã thanh toán":hoaDon!=null?"Chờ thanh toán":choGia?"Chờ chốt giá":"Chưa lập hóa đơn";
         }
-        public String loai() { return theoDot?"Theo phác đồ":maGoi!=null?"Ngoài phác đồ":"Khám lẻ"; }
+        public boolean choThu() { return !daThu()&&!choGia&&tong().signum()>0; }
+        public boolean coKhoanPhacDo() {
+            return dongTien.stream().anyMatch(d->!"Ngoài phác đồ".equals(d.nguon())&&d.thanhTien().signum()>0);
+        }
+        public boolean coKhoanRieng() {
+            return dongTien.stream().anyMatch(d->"Ngoài phác đồ".equals(d.nguon())&&d.thanhTien().signum()>0);
+        }
+        public String loai() {
+            if(coKhoanPhacDo())return coKhoanRieng()?"Phác đồ + Khám lẻ":"Theo phác đồ";
+            return coKhoanRieng()?"Khám lẻ":"Chưa xác định";
+        }
     }
     public record ChiTietThu(KhoanTheoPhieu khoan, TaiChinhKeHoachBUS.ChiTietGoi goi,
             ThanhToan thanhToan, List<DeXuatTaiKhamBUS.LichTiepTheo> lichTiepTheo) {

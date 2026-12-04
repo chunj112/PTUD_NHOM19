@@ -30,6 +30,11 @@ final class SoanBuoiDieuTriPanel extends JPanel {
     private List<DongBaoGiaDieuTri> baoGia=List.of();
     private String maPhieu;
     private LocalDate ngayKham;
+    private java.util.function.Function<BuoiDieuTri,JComponent> dichVuCuaBuoi=b->null;
+
+    void dienDichVuTungBuoi(java.util.function.Function<BuoiDieuTri,JComponent> dien){
+        dichVuCuaBuoi=dien;ve();
+    }
 
     SoanBuoiDieuTriPanel(List<BuoiDieuTri> cu,int soMacDinh,Runnable khiDoi,boolean daXacNhan){
         this.khiDoi=khiDoi;
@@ -123,6 +128,8 @@ final class SoanBuoiDieuTriPanel extends JPanel {
             bo.addActionListener(e->{buoi.remove(viTri);ve();khiDoi.run();});
             var the=PhongCachLichHen.card();
             the.add(canh(p,GiaoDienChung.hang(nutSua,bo)),BorderLayout.CENTER);
+            var dongDichVu=dichVuCuaBuoi.apply(b);
+            if(dongDichVu!=null)the.add(dongDichVu,BorderLayout.SOUTH);
             GiaoDienChung.them(danhSach,the);
         }
         revalidate();repaint();

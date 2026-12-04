@@ -31,8 +31,21 @@ public class DeXuatTaiKhamBUS {
     public List<DeXuatTaiKham> danhSach()throws SQLException,IOException {
         try(var c=ConnectDB.layKetNoi()){
             QuyenBUS.kiemTra(c,phien,ChucVu.LE_TAN);
-            return dao.lay(c,"WHERE dx.trangThai<>'CHO_DAT_LICH' OR (dx.trangThai='CHO_DAT_LICH' "+choDat(c)+")");
+            var daCoBuoi=new HashSet<String>();
+            return dao.lay(c,"WHERE dx.trangThai<>'CHO_DAT_LICH' OR ("+dieuKienChoDat(c)+")").stream()
+                    .filter(d->!"CHO_DAT_LICH".equals(d.trangThai())||d.maBuoi()==null||daCoBuoi.add(d.maBuoi())).toList();
         }
+    }
+
+    public int demChoDatLich() throws SQLException,IOException {
+        try(var c=ConnectDB.layKetNoi()){
+            QuyenBUS.kiemTra(c,phien,ChucVu.LE_TAN);
+            return dao.demChoDatLich(c,dieuKienChoDat(c));
+        }
+    }
+
+    private static String dieuKienChoDat(Connection c)throws SQLException {
+        return "dx.trangThai='CHO_DAT_LICH' "+choDat(c);
     }
 
     public record LichDaDat(LocalDate ngay, LocalTime batDau, LocalTime ketThuc, String phong) { }
@@ -96,7 +109,11 @@ public class DeXuatTaiKhamBUS {
                     KeHoachDieuTriDAO.coBaoGia(c)?" AND d.choXacNhanPhatSinh=0":"")
                 +(BuoiDieuTriDAO.coBuoi(c)?"""
                     AND (dx.maBuoi IS NULL OR EXISTS(SELECT 1 FROM dbo.BuoiDieuTri b
-                         WHERE b.maBuoi=dx.maBuoi AND b.maPhieuKham IS NULL))
+                         WHERE b.maBuoi=dx.maBuoi AND b.maPhieuKham IS NULL
+                         AND NOT EXISTS(SELECT 1 FROM dbo.BuoiDieuTri truoc
+                             WHERE truoc.maDot=b.maDot AND truoc.thuTu<b.thuTu AND truoc.maPhieuKham IS NULL
+                               AND NOT EXISTS(SELECT 1 FROM dbo.LichHen h WHERE h.maBuoiDieuTri=truoc.maBuoi
+                                   AND h.trangThai IN ('CHO_XAC_NHAN','DA_XAC_NHAN')))))
                     """:"");
     }
     public List<DeXuatTaiKham> theoPhieu(String ma)throws SQLException,IOException {
@@ -148,6 +165,28 @@ public class DeXuatTaiKhamBUS {
         dao.them(c,new DeXuatTaiKham("DX"+UUID.randomUUID().toString().replace("-",""),k.getMaBN(),maPhieuNguon,
                 k.getMaNhaSiLap(),b.maDot(),ngay,suaNgay?null:b.denNgay(),phut,noiDung,b.ghiChu(),
                 "CHO_DAT_LICH",null,null,ds,null,null,b.maBuoi(),b.ten(),null,luc,false));
+    }
+
+    static void dongBoDichVuBuoi(Connection c,KeHoachDieuTri k,BuoiDieuTri b,String maPhieu,
+                                   java.time.LocalDateTime luc)throws SQLException {
+        var dao=new DeXuatTaiKhamDAO();
+        var dx=dao.theoBuoi(c,b.maBuoi());
+        if(dx==null){
+            if(b.tuNgay()!=null)dongBoBuoi(c,k,b,maPhieu,b.tuNgay(),true,luc);
+            return;
+        }
+        var ds=new ArrayList<DichVuLichHen>();
+        var danhMuc=new DichVuDAO();
+        for(String ma:b.dichVu()){
+            var dv=danhMuc.timTheoMa(c,ma);
+            if(dv==null)throw new IllegalArgumentException("Không tìm thấy dịch vụ trong buổi.");
+            ds.add(new DichVuLichHen(ma,dv.getTenDV(),dv.getThoiGianThucHien()));
+        }
+        int phut=b.theoDoi()!=null?b.thoiLuong():Math.max(b.thoiLuong(),QuyTacDatLich.tongPhut(ds));
+        if(phut>720)throw new IllegalArgumentException("Thời lượng buổi vượt 720 phút.");
+        var lich=dx.maLichHieuLuc()==null?null:new LichHenDAO().khoaLich(c,dx.maLichHieuLuc());
+        boolean canDoi=lich!=null&&java.time.Duration.between(lich.getGioBatDau(),lich.getGioKetThuc()).toMinutes()<phut;
+        dao.capNhatDichVuBuoi(c,dx.maDX(),phut,canDoi,ds);
     }
 
     public void xoa(String maDeXuat)throws SQLException,IOException {
@@ -346,12 +385,14 @@ public class DeXuatTaiKhamBUS {
             throw new IllegalArgumentException("Buổi điều trị của lịch không còn chờ tiếp nhận.");
         kiemTraDot(c,p,new DotDieuTriDAO().tim(c,b.maDot()));
         kiemTraThuTuBuoi(dao.theoDot(c,b.maDot()),b);
-        dao.ganPhieu(c,b.maBuoi(),p.getMaPhieuKham());
         if(h.getMaDX()!=null){
             var dxDAO=new DeXuatTaiKhamDAO();
             var dx=dxDAO.tim(c,h.getMaDX());
+            if(dx!=null&&dx.yeuCauDoiLich()&&java.time.Duration.between(h.getGioBatDau(),h.getGioKetThuc()).toMinutes()<dx.thoiLuongDuKien())
+                throw new IllegalArgumentException("Buổi điều trị đã đổi thời lượng. Hãy đổi lịch trước khi tiếp nhận.");
             if(dx!=null&&"CHO_DAT_LICH".equals(dx.trangThai()))dxDAO.trangThai(c,dx.maDX(),"DA_DAT_LICH");
         }
+        dao.ganPhieu(c,b.maBuoi(),p.getMaPhieuKham());
     }
 
     static void kiemTraThuTuBuoi(List<BuoiDieuTri> ds,BuoiDieuTri b){

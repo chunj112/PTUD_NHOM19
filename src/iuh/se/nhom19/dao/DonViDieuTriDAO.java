@@ -90,6 +90,39 @@ public class DonViDieuTriDAO {
         }
     }
 
+    public boolean coTheBoDong(Connection c,String maDot,String maBuoi,String maDV)throws SQLException {
+        String theoDoi=BuoiDieuTriDAO.coTheoDoi(c)?"""
+                 OR EXISTS(SELECT 1 FROM dbo.BuoiDieuTriTheoDoi t JOIN dbo.BuoiDieuTri b ON b.maBuoi=t.maBuoi
+                     WHERE b.maDot=u.maDot AND t.maDV=u.maDV)
+                """:"";
+        return !LenhDAO.doc(c,"""
+                SELECT u.maDonVi FROM dbo.DonViDieuTri u
+                WHERE u.maDot=? AND u.maDV=? AND EXISTS(
+                    SELECT 1 FROM dbo.BuoiDieuTriDonVi x WHERE x.maDonVi=u.maDonVi AND x.maBuoi=?)
+                """,r->r.getString(1),maDot,maDV,maBuoi).isEmpty()
+                &&LenhDAO.doc(c,"""
+                SELECT u.maDonVi FROM dbo.DonViDieuTri u
+                WHERE u.maDot=? AND u.maDV=? AND (
+                    u.maPhieuHoanThanh IS NOT NULL
+                    OR EXISTS(SELECT 1 FROM dbo.KetQuaDonViDieuTri k WHERE k.maDonVi=u.maDonVi)
+                    OR EXISTS(SELECT 1 FROM dbo.KhoanThuKeHoach q WHERE q.maDonVi=u.maDonVi)
+                    OR EXISTS(SELECT 1 FROM dbo.BuoiDieuTriDonVi x WHERE x.maDonVi=u.maDonVi AND x.maBuoi<>?)
+                    %s)
+                """.formatted(theoDoi),r->r.getString(1),maDot,maDV,maBuoi).isEmpty();
+    }
+
+    public void boDongChuaThucHien(Connection c,String maDot,String maBuoi,String maDV)throws SQLException {
+        LenhDAO.ghi(c,"""
+                DELETE x FROM dbo.BuoiDieuTriDonVi x JOIN dbo.DonViDieuTri u ON u.maDonVi=x.maDonVi
+                WHERE x.maBuoi=? AND u.maDot=? AND u.maDV=?
+                """,maBuoi,maDot,maDV);
+        LenhDAO.ghi(c,"DELETE dbo.BuoiDieuTriPhamVi WHERE maBuoi=? AND maDV=?",maBuoi,maDV);
+        LenhDAO.ghi(c,"DELETE dbo.BuoiDieuTriDichVu WHERE maBuoi=? AND maDV=?",maBuoi,maDV);
+        LenhDAO.ghi(c,"DELETE dbo.DonViDieuTri WHERE maDot=? AND maDV=?",maDot,maDV);
+        LenhDAO.ghi(c,"DELETE dbo.DotBaoGiaRang WHERE maDot=? AND maDV=?",maDot,maDV);
+        LenhDAO.ghi(c,"DELETE dbo.DotDieuTriDichVu WHERE maDot=? AND maDV=?",maDot,maDV);
+    }
+
     public void ganBuoi(Connection c,String donVi,String buoi)throws SQLException {
         LenhDAO.ghi(c,"INSERT dbo.BuoiDieuTriDonVi(maBuoi,maDonVi) VALUES(?,?)",buoi,donVi);
     }

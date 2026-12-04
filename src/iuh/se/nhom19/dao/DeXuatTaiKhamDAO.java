@@ -19,6 +19,12 @@ public class DeXuatTaiKhamDAO {
     public List<DeXuatTaiKham> lay(Connection c,String dieuKien,Object... args)throws SQLException {
         return doc(c,"SELECT ",dieuKien,args);
     }
+    public int demChoDatLich(Connection c,String dieuKien)throws SQLException {
+        LenhDAO.canBang(c,"DeXuatTaiKham","maDX","10_DE_XUAT_TAI_KHAM.sql");
+        String ma=BuoiDieuTriDAO.coBuoi(c)?"COALESCE('BUOI:'+dx.maBuoi,dx.maDX)":"dx.maDX";
+        return LenhDAO.doc(c,"SELECT COUNT(DISTINCT "+ma+") FROM dbo.DeXuatTaiKham dx WHERE "+dieuKien,
+                r->r.getInt(1)).getFirst();
+    }
     public List<DeXuatTaiKham> goiY(Connection c,String dieuKien,int gioiHan,String tuKhoa)throws SQLException {
         return doc(c,"SELECT TOP (?) ",dieuKien,gioiHan,"%"+tuKhoa+"%");
     }
@@ -96,6 +102,19 @@ public class DeXuatTaiKhamDAO {
                     AND NOT EXISTS(SELECT 1 FROM dbo.LichHen WHERE maDX=? AND trangThai<>'DA_HUY')
                 """,ngay,phut,lyDo,ghiChu,ma,ma)!=1)
             throw new IllegalArgumentException("Yêu cầu đặt lịch đã được sử dụng.");
+        thayDichVu(c,ma,ds);
+    }
+
+    public void capNhatDichVuBuoi(Connection c,String ma,int phut,boolean canDoiLich,List<DichVuLichHen> ds)throws SQLException {
+        if(LenhDAO.ghi(c,"""
+                UPDATE dbo.DeXuatTaiKham SET thoiLuongDuKien=?,
+                    trangThai=CASE WHEN ?=1 THEN 'CHO_DAT_LICH' ELSE trangThai END
+                WHERE maDX=? AND trangThai IN ('CHO_DAT_LICH','DA_DAT_LICH')
+                """,phut,canDoiLich,ma)!=1)throw new IllegalArgumentException("Yêu cầu đặt lịch vừa thay đổi.");
+        thayDichVu(c,ma,ds);
+    }
+
+    private void thayDichVu(Connection c,String ma,List<DichVuLichHen> ds)throws SQLException {
         LenhDAO.ghi(c,"DELETE FROM dbo.DeXuatTaiKhamDichVu WHERE maDX=?",ma);
         int i=0;
         for(var dv:ds)LenhDAO.ghi(c,

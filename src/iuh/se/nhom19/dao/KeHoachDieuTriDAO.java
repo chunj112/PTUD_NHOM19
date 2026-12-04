@@ -277,27 +277,33 @@ public class KeHoachDieuTriDAO {
                              BigDecimal them,LocalDateTime luc,boolean theoDichVu)throws SQLException {
         String dot=d.getMaDot(), ma=k.getMaKHDT();
         LenhDAO.ghi(c,"INSERT dbo.DotDieuTriDichVu(maDot,maDV,thuTu) VALUES(?,?,?)",
-                dot,r.maDV(),d.getBaoGia().size()+1);
+                dot,r.maDV(),LenhDAO.doc(c,"SELECT COALESCE(MAX(thuTu),0)+1 FROM dbo.DotDieuTriDichVu WHERE maDot=?",
+                        kq->kq.getInt(1),dot).getFirst());
         luuDongBaoGia(c,dot,r,true);
         LenhDAO.ghi(c,"INSERT dbo.BuoiDieuTriDichVu(maBuoi,maDV) VALUES(?,?)",b.maBuoi(),r.maDV());
         String ghiChu="Bổ sung "+r.ten()+" · "+them.toPlainString()+" đ. Giá trước: "
                 +k.getChiPhiDuKien().toPlainString()+" đ.";
-        if(LenhDAO.ghi(c,"""
-                UPDATE dbo.DotDieuTri SET chiPhiDuKien=chiPhiDuKien+?,soTienDeXuat=COALESCE(soTienDeXuat,0)+?,
-                    maNVXacNhanBaoGia=?,lucXacNhanBaoGia=?,ghiChuXacNhanBaoGia=?
-                WHERE maDot=? AND maKHDT=? AND choXacNhanPhatSinh=0 AND trangThai IN ('CHUA_LEN_LICH','DA_LEN_LICH','DANG_THUC_HIEN')
-                """,them,them,k.getMaNhaSiLap(),luc,ghiChu,dot,ma)!=1
-                ||LenhDAO.ghi(c,"""
-                UPDATE dbo.KeHoachDieuTri SET tongGiaTriThoaThuan=tongGiaTriThoaThuan+?,
-                    chiPhiDuKien=chiPhiDuKien+?,capNhat=? WHERE maKHDT=? AND capNhat=? AND trangThai='DANG_THUC_HIEN'
-                """,them,them,luc,ma,k.getCapNhat())!=1)
-            throw new IllegalArgumentException("Đợt hoặc báo giá vừa thay đổi.");
+        capNhatGiaDieuChinh(c,k,d,them,luc,ghiChu);
         if(!theoDichVu&&them.signum()>0&&LenhDAO.ghi(c,"""
                 UPDATE q SET soTien=soTien+? FROM dbo.KhoanThuKeHoach q
                 WHERE q.maDotDieuTri=? AND q.maKHDT=? AND NOT EXISTS(
                     SELECT 1 FROM dbo.ChiTietHoaDonKeHoach h WHERE h.maKhoanThu=q.maKhoanThu)
                 """,them,dot,ma)!=1)
             throw new IllegalArgumentException("Đợt chưa có phân bổ hợp lệ hoặc đã lên hóa đơn.");
+    }
+
+    public void capNhatGiaDieuChinh(Connection c,KeHoachDieuTri k,DotDieuTri d,BigDecimal them,
+                                    LocalDateTime luc,String ghiChu)throws SQLException {
+        if(LenhDAO.ghi(c,"""
+                UPDATE dbo.DotDieuTri SET chiPhiDuKien=chiPhiDuKien+?,soTienDeXuat=COALESCE(soTienDeXuat,0)+?,
+                    maNVXacNhanBaoGia=?,lucXacNhanBaoGia=?,ghiChuXacNhanBaoGia=?
+                WHERE maDot=? AND maKHDT=? AND choXacNhanPhatSinh=0 AND trangThai IN ('CHUA_LEN_LICH','DA_LEN_LICH','DANG_THUC_HIEN')
+                """,them,them,k.getMaNhaSiLap(),luc,ghiChu,d.getMaDot(),k.getMaKHDT())!=1
+                ||LenhDAO.ghi(c,"""
+                UPDATE dbo.KeHoachDieuTri SET tongGiaTriThoaThuan=tongGiaTriThoaThuan+?,
+                    chiPhiDuKien=chiPhiDuKien+?,capNhat=? WHERE maKHDT=? AND capNhat=? AND trangThai='DANG_THUC_HIEN'
+                """,them,them,luc,k.getMaKHDT(),k.getCapNhat())!=1)
+            throw new IllegalArgumentException("Đợt hoặc báo giá vừa thay đổi.");
     }
 
     public void xacNhanPhatSinh(Connection c,DotDieuTri d,String nguoi,LocalDateTime luc,String ghiChu) throws SQLException {

@@ -34,10 +34,16 @@ public class DeXuatTaiKhamPanel extends JPanel {
 
     DeXuatTaiKhamPanel(PhienDangNhap phien,String soDienThoai,Consumer<DeXuatTaiKham> chon,DeXuatTaiKhamBUS bus){
         this(bus);
-        model.setColumnIdentifiers(new String[]{"Bệnh nhân","SĐT","Nội dung","Ngày dự kiến","Phút","Trạng thái"});
-        int[] rong={150,100,375,105,50,142};
+        model.setColumnIdentifiers(new String[]{"Bệnh nhân","SĐT","Nội dung khám","Nguồn","Nha sĩ","Ngày dự kiến","Thời lượng","Trạng thái"});
+        int[] rong={136,92,192,88,130,104,88,129};
         for(int i=0;i<rong.length;i++)bang.getColumnModel().getColumn(i).setPreferredWidth(rong[i]);
         PhongCachLichHen.toMauCotTrangThai(bang);
+        bang.setDefaultRenderer(Object.class,new javax.swing.table.DefaultTableCellRenderer(){
+            @Override protected void setValue(Object v){
+                super.setValue(v);
+                setToolTipText(v==null?null:v.toString());
+            }
+        });
         bang.setRowHeight(46);
         var sdt=new JTextField(Objects.toString(soDienThoai,""));
         var nguon=new JComboBox<>(new String[]{"Tất cả nguồn","Theo phác đồ","Tái khám thông thường"});
@@ -77,7 +83,8 @@ public class DeXuatTaiKhamPanel extends JPanel {
                             ||Objects.equals(tt,d.tenTrangThai())).toList();
             model.setRowCount(0);
             for(var d:ds)model.addRow(new Object[]{d.hoTen(),d.soDienThoai(),noiDungChoDat(d),
-                ngayDuKien(d),d.thoiLuongDuKien(),d.tenTrangThai()});
+                d.maDotDieuTri()==null?"Tái khám":"Phác đồ",Objects.toString(d.tenNhaSi(),d.maNhaSi()),
+                ngayDuKien(d),d.thoiLuongDuKien()+" phút",d.tenTrangThai()});
             bao.setForeground(GiaoDienChung.PHU);
             bao.setText(ds.isEmpty()?"Không có yêu cầu phù hợp.":ds.size()+" yêu cầu");
         };
@@ -105,6 +112,7 @@ public class DeXuatTaiKhamPanel extends JPanel {
     }
 
     private static String ngayDuKien(DeXuatTaiKham d){
+        if(d.tuNgay()==null)return "Chưa xác định";
         return d.tuNgay().format(NGAY)+(d.denNgay()==null||d.denNgay().equals(d.tuNgay())?"":" – "+d.denNgay().format(NGAY));
     }
 
@@ -209,7 +217,7 @@ public class DeXuatTaiKhamPanel extends JPanel {
     private void xoaDeXuat(Callable<List<DeXuatTaiKham>> tai,Consumer<List<DeXuatTaiKham>> dien){
         var d=dongChon();
         if(d==null||!CHO.equals(d.trangThai()))return;
-        if(JOptionPane.showConfirmDialog(this,"Xóa đề xuất tái khám ngày "+NGAY.format(d.tuNgay())+"?",
+        if(JOptionPane.showConfirmDialog(this,"Xóa đề xuất tái khám ("+ngayDuKien(d)+")?",
                 "Xác nhận",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
         TacVuGUI.chay(this,bao,()->{bus.xoa(d.maDX());return tai.call();},rows->{
             dien.accept(rows);
@@ -227,7 +235,7 @@ public class DeXuatTaiKhamPanel extends JPanel {
         for(var d:ds)model.addRow(new Object[]{
             d.ngayTao()==null?"—":d.ngayTao().format(NGAY),d.hoTen(),d.soDienThoai(),tenNhaSi(d),
             Objects.toString(d.tenPhacDo(),"—"),d.tenDot()==null?"Tái khám độc lập":d.tenDot()+(d.tenBuoi()==null?"":" · "+d.tenBuoi()),
-            d.lyDo(),d.tuNgay().format(NGAY)+(d.denNgay()==null?"":" – "+d.denNgay().format(NGAY)),
+            d.lyDo(),ngayDuKien(d),
             d.thoiLuongDuKien(),d.tenTrangThai()
         });
     }

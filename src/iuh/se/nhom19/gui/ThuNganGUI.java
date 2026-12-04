@@ -31,15 +31,15 @@ public final class ThuNganGUI extends JPanel {
     private final JPanel noiDung=new JPanel(new BorderLayout());
     private final JPanel danhSach=new JPanel(new BorderLayout(0,10));
     private final JLabel tieuDe=GiaoDienChung.chu("Thu ngân",25,true), bao=GiaoDienChung.chu(" ",13,false);
-    private final JLabel tongQuan=GiaoDienChung.chu(" ",14,true);
-    private final JTabbedPane nhom=new JTabbedPane();
+    private final JLabel tongQuan=GiaoDienChung.chu(" ",22,true);
+    private final JLabel luotChoThu=GiaoDienChung.chu(" ",22,true);
+    private final JLabel soLuot=GiaoDienChung.chu(" ",12,false);
     private final BoChonNgay ngay=new BoChonNgay();
     private final JTextField sdt=new JTextField();
-    private final JComboBox<String> trangThai=new JComboBox<>(new String[]{"Tất cả","Chưa lập hóa đơn",
-            "Chờ thanh toán","Đã thanh toán"});
-    private final JComboBox<String> loai=new JComboBox<>(new String[]{"Tất cả","Khám lẻ / ngoài gói","Theo phác đồ"});
-    private final DefaultTableModel model=model("Phiếu khám","Bệnh nhân","SĐT","Ngày khám","Loại","Phác đồ / Đợt",
-            "Số tiền","Trạng thái");
+    private final JComboBox<String> trangThai=new JComboBox<>(new String[]{"Chờ thu","Chưa lập hóa đơn",
+            "Chưa thanh toán","Đã thanh toán","Tất cả"});
+    private final JComboBox<String> loai=new JComboBox<>(new String[]{"Tất cả","Khám lẻ","Có khoản thu theo phác đồ"});
+    private final DefaultTableModel model=model("Bệnh nhân / SĐT","Phiếu khám","Ngày khám","Loại khoản thu","Số tiền","Trạng thái");
     private final JTable bang=new JTable(model);
     private final JButton xem=PhongCachLichHen.nut("Xem chi tiết",true);
     private final CardLayout bangLayout=new CardLayout();
@@ -79,32 +79,64 @@ public final class ThuNganGUI extends JPanel {
 
     private void taoDanhSach() {
         danhSach.setOpaque(false);
-        GiaoDienChung.dinhDangTab(nhom);
-        for(String ten:List.of("Tất cả chờ thu","Khám lẻ","Theo phác đồ","Đã thanh toán")) nhom.addTab(ten,new JPanel());
-        nhom.setPreferredSize(new Dimension(0,42));
-        JPanel dau=GiaoDienChung.doc();
-        JPanel thongKe=PhongCachLichHen.card();thongKe.add(tongQuan);
+        var dau=GiaoDienChung.doc();
+        var thongKe=PhongCachLichHen.card();
+        thongKe.setBorder(BorderFactory.createEmptyBorder(10,14,10,14));
+        var chiSo=new JPanel(new GridLayout(1,2,18,0));
+        chiSo.setOpaque(false);
+        for(var nhan:List.of(tongQuan,luotChoThu)){
+            var muc=GiaoDienChung.doc();
+            muc.add(GiaoDienChung.chu(nhan==tongQuan?"Tổng các khoản chờ thu":"Lượt khám chờ thu",12,false));
+            muc.add(nhan);chiSo.add(muc);
+        }
+        thongKe.add(chiSo);
         GiaoDienChung.them(dau,thongKe);
-        GiaoDienChung.them(dau,nhom);
         ngay.setNgay(null);
-        JButton tim=PhongCachLichHen.nut("Tìm SĐT",false), xoa=PhongCachLichHen.nut("Xóa lọc",false);
+        var oNgay=PhongCachLichHen.oNhap("Ngày khám",ngay);
+        ngay.putClientProperty("JTextField.placeholderText","Tất cả ngày");
+        oNgay.remove(ngay);
+        var nhomNgay=new JPanel(new BorderLayout(4,0));
+        nhomNgay.setOpaque(false);
+        nhomNgay.add(ngay);
+        var xoaNgay=PhongCachLichHen.nut("",false);
+        xoaNgay.setIcon(new com.formdev.flatlaf.icons.FlatClearIcon());
+        xoaNgay.setMargin(new Insets(0,4,0,4));
+        xoaNgay.setPreferredSize(new Dimension(30,40));
+        xoaNgay.setToolTipText("Xóa ngày khám");
+        xoaNgay.getAccessibleContext().setAccessibleName("Xóa ngày khám");
+        xoaNgay.addActionListener(e->{ngay.setNgay(null);veBang();});
+        nhomNgay.add(xoaNgay,BorderLayout.EAST);
+        oNgay.add(nhomNgay);
+        JButton xoa=PhongCachLichHen.nut("Xóa lọc",false);
         JPanel boLoc=new JPanel(new GridBagLayout());boLoc.setOpaque(false);
-        for(JComponent o:List.of(PhongCachLichHen.oNhap("SĐT bệnh nhân",sdt),tim,
-                PhongCachLichHen.oNhap("Ngày khám",ngay),PhongCachLichHen.oNhap("Trạng thái",trangThai),
-                PhongCachLichHen.oNhap("Loại khoản thu",loai),xoa)) GiaoDienChung.themBoLoc(boLoc,o);
+        for(JComponent o:List.of(PhongCachLichHen.oNhap("SĐT bệnh nhân",sdt),oNgay,
+                PhongCachLichHen.oNhap("Trạng thái",trangThai),PhongCachLichHen.oNhap("Loại khoản thu",loai),xoa))
+            GiaoDienChung.themBoLoc(boLoc,o);
         GiaoDienChung.them(dau,boLoc);
         danhSach.add(dau,BorderLayout.NORTH);
         PhongCachLichHen.bang(bang,false);
-        bang.setRowHeight(42);bang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        int[] widths={123,160,97,87,117,188,105,135};
+        bang.setRowHeight(48);bang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        int[] widths={205,153,95,227,112,145};
         for(int i=0;i<widths.length;i++)bang.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        bang.setDefaultRenderer(Object.class,new javax.swing.table.DefaultTableCellRenderer(){
+            @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean chon,boolean focus,int r,int c){
+                super.getTableCellRendererComponent(t,v,chon,focus,r,c);
+                setBorder(BorderFactory.createEmptyBorder(3,10,3,10));
+                setToolTipText(v==null?null:v.toString());
+                setHorizontalAlignment(c==4?RIGHT:LEFT);
+                setFont(t.getFont().deriveFont(c==4||c==5?Font.BOLD:Font.PLAIN));
+                if(c==5)setForeground(GiaoDienChung.mauTrangThai(v));
+                return this;
+            }
+        });
         vungBang.add(PhongCachLichHen.cuonBang(bang),"BANG");
         JLabel rong=GiaoDienChung.chu("Không có khoản thu phù hợp. Đổi bộ lọc hoặc kiểm tra lượt đã khám.",15,true);
         rong.setHorizontalAlignment(SwingConstants.CENTER);
         vungBang.add(rong,"RONG");
         JPanel the=PhongCachLichHen.card();the.add(vungBang);
         danhSach.add(the,BorderLayout.CENTER);
-        JPanel chan=new JPanel(new FlowLayout(FlowLayout.RIGHT,0,0));chan.setOpaque(false);chan.add(xem);
+        JPanel chan=new JPanel(new BorderLayout());chan.setOpaque(false);chan.add(xem,BorderLayout.EAST);
+        soLuot.setForeground(GiaoDienChung.PHU);chan.add(soLuot,BorderLayout.WEST);
         danhSach.add(chan,BorderLayout.SOUTH);
         xem.setEnabled(false);
         xem.addActionListener(e->{
@@ -113,16 +145,20 @@ public final class ThuNganGUI extends JPanel {
         });
         bang.getSelectionModel().addListSelectionListener(e->xem.setEnabled(bang.getSelectedRow()>=0));
         bang.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { if(e.getClickCount()==2)xem.doClick(); }
-        });
-        nhom.addChangeListener(e->{
-            datLoc=true;trangThai.setSelectedIndex(0);loai.setSelectedIndex(0);datLoc=false;
-            veBang();
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                int hang=bang.rowAtPoint(e.getPoint());
+                if(e.getClickCount()==2&&hang>=0){
+                    bang.setRowSelectionInterval(hang,hang);
+                    xem.doClick();
+                }
+            }
         });
         ngay.addActionListener(e->veBang());
         trangThai.addActionListener(e->veBang());loai.addActionListener(e->veBang());
-        tim.addActionListener(e->veBang());sdt.addActionListener(e->veBang());
+        sdt.addActionListener(e->veBang());
         TimSDTGUI.khiNhap(sdt,this::veBang);
+        if(phien!=null)TimSDTGUI.goiYHoSo(sdt,new iuh.se.nhom19.bus.HoSoBenhNhanBUS(phien)::layDanhSach,
+                ()->danhSach.isShowing(),this::veBang,loi->{});
         xoa.addActionListener(e->{
             datLoc=true;sdt.setText("");ngay.setNgay(null);trangThai.setSelectedIndex(0);loai.setSelectedIndex(0);
             datLoc=false;veBang();
@@ -133,33 +169,56 @@ public final class ThuNganGUI extends JPanel {
     private void taiDanhSach() {
         TacVuGUI.chay(this,bao,bus::danhSachThu,rows->{
             ds=rows;
-            BigDecimal cho=ds.stream().filter(x->!x.daThu()&&!x.choGia())
-                    .map(KhoanTheoPhieu::tong).reduce(BigDecimal.ZERO,BigDecimal::add);
-            tongQuan.setText("Tổng các khoản chờ thu · "+ThoiGian.tien(cho));
+            capNhatTongQuan();
             veBang();hien(danhSach,"Thu ngân");
         });
+    }
+
+    private void capNhatTongQuan(){
+        var cho=ds.stream().filter(KhoanTheoPhieu::choThu).toList();
+        tongQuan.setText(ThoiGian.tien(cho.stream().map(KhoanTheoPhieu::tong).reduce(BigDecimal.ZERO,BigDecimal::add)));
+        luotChoThu.setText(String.format(java.util.Locale.ROOT,"%02d",cho.size()));
     }
 
     private void veBang() {
         if(datLoc)return;
         String so=sdt.getText().trim();
-        String tt=(String)trangThai.getSelectedItem();
-        int tab=nhom.getSelectedIndex(), lk=loai.getSelectedIndex();
-        hienThi=ds.stream().filter(x->x.daThu()==(tab==3))
-                .filter(x->(tab!=1||!x.theoDot())&&(tab!=2||x.theoDot()))
-                .filter(x->(lk!=1||!x.theoDot())&&(lk!=2||x.theoDot()))
-                .filter(x->ngay.getNgay()==null||ngay.getNgay().equals(x.phieu().getNgayKham()))
-                .filter(x->Objects.equals(tt,"Tất cả")||x.trangThai().equals(tt))
+        int tt=trangThai.getSelectedIndex(), lk=loai.getSelectedIndex();
+        var ngayChon=ngay.getNgay();
+        hienThi=ds.stream()
+                .filter(x->switch(tt){
+                    case 0 -> x.choThu();
+                    case 1 -> x.hoaDon()==null&&x.choThu();
+                    case 2 -> x.hoaDon()!=null&&x.choThu();
+                    case 3 -> x.daThu();
+                    default -> true;
+                })
+                .filter(x->lk==0||lk==1&&x.coKhoanRieng()&&!x.coKhoanPhacDo()||lk==2&&x.coKhoanPhacDo())
+                .filter(x->ngayChon==null||ngayChon.equals(x.phieu().getNgayKham()))
                 .filter(x->TimSDTGUI.khop(x.phieu().getBenhNhan().getSoDienThoai(),so)).toList();
+        bang.clearSelection();
         model.setRowCount(0);
-        for(var x:hienThi)
-            model.addRow(new Object[]{x.phieu().getMaPhieuKham(),x.phieu().getBenhNhan().getHoTen(),
-                    x.phieu().getBenhNhan().getSoDienThoai(),x.phieu().getNgayKham().format(NGAY),x.loai(),
-                    x.tenGoi()==null?"—":x.tenGoi()+(x.tenDot()==null?"":" · "+x.tenDot()),
-                    x.choGia()?"Chưa xác định":ThoiGian.tien(x.tong()),x.trangThai()});
+        for(var x:hienThi){
+            var benhNhan=x.phieu().getBenhNhan();
+            String nguon=x.coKhoanPhacDo()?Objects.toString(x.tenGoi(),""):"";
+            if(x.coKhoanPhacDo()&&x.tenDot()!=null)nguon+=(nguon.isEmpty()?"":" · ")+x.tenDot();
+            String ttHang=x.hoaDon()!=null&&!x.daThu()?"Chưa thanh toán":x.trangThai();
+            model.addRow(new Object[]{haiDong(benhNhan.getHoTen(),benhNhan.getSoDienThoai()),x.phieu().getMaPhieuKham(),
+                    x.phieu().getNgayKham().format(NGAY),haiDong(x.loai(),nguon),
+                    x.choGia()?"Chưa xác định":ThoiGian.tien(x.tong()),ttHang});
+        }
+        soLuot.setText(hienThi.size()+" lượt khám");
         bangLayout.show(vungBang,model.getRowCount()==0?"RONG":"BANG");
         xem.setEnabled(false);
         bao.setText(" ");
+    }
+
+    private static String haiDong(String chinh,String phu){
+        return "<html><b>"+maHoa(chinh)+"</b>"+(phu==null||phu.isBlank()?"":"<br><span style='color:#64748B'>"+maHoa(phu)+"</span>")+"</html>";
+    }
+
+    private static String maHoa(String s){
+        return Objects.toString(s,"").replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
     }
 
     void moChiTiet(String maPhieu) {
@@ -497,6 +556,10 @@ public final class ThuNganGUI extends JPanel {
                 if(tienNhan.compareTo(q.tong())<0)throw new IllegalArgumentException("Tiền khách đưa chưa đủ.");
                 if(!xacNhan("Xác nhận đã nhận đủ tiền cho "+ma+"?"))return;
                 TacVuGUI.chay(this,bao,()->{bus.thanhToan(ma,p,tienNhan);return bus.chiTietThu(q.phieu().getMaPhieuKham());},x->{
+                    var moi=x.khoan();
+                    String phieuMoi=moi.phieu().getMaPhieuKham();
+                    ds=ds.stream().map(d->phieuMoi.equals(d.phieu().getMaPhieuKham())?moi:d).toList();
+                    capNhatTongQuan();
                     dienChiTiet(x,true);thongBao("Đã thanh toán "+ma+".",false);
                 });
             } catch(IllegalArgumentException e) {thongBao(e.getMessage(),true);}

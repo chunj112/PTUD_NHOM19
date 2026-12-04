@@ -1357,8 +1357,10 @@ public class KiemThuSQLPrompt0206 {
                 &&dx7.danhSach().stream().anyMatch(x->cacBuoi7.get(1).maBuoi().equals(x.maBuoi())),
                 "Ba buổi có một ngày tương lai chỉ chuyển một yêu cầu tự động");
         kh.luuNgayDuKien(p7,chot7.getMaKHDT(),cacBuoi7.getLast().maBuoi(),ngayKham.plusDays(2));
-        can(dx7.danhSach().stream().filter(x->chot7.getCacDot().getFirst().getMaDot().equals(x.maDotDieuTri())).count()==2,
-                "Bổ sung ngày buổi 3 sau xác nhận tự chuyển và giữ một yêu cầu cho buổi 2");
+        can(dx7.danhSach().stream().filter(x->chot7.getCacDot().getFirst().getMaDot().equals(x.maDotDieuTri())).count()==1,
+                "Buổi 3 giữ đề xuất đã gửi nhưng chờ xếp lịch buổi trước mới xuất hiện trong hàng chờ");
+        can(dx7.demChoDatLich()==dx7.danhSach().stream().filter(x->"CHO_DAT_LICH".equals(x.trangThai())).count(),
+                "Badge khớp hàng chờ đang hoạt động, không đếm buổi tương lai chưa đủ điều kiện");
         var giaCao=new BigDecimal("250000");
         var cao=new DongBaoGiaDieuTri("DV002","Lấy cao răng","Lần",giaCao,1,DichVu.PhamVi.KHONG,Set.of(),null);
         biChan(()->new KeHoachDieuTriBUS(leTan,dongHo).boSungVaoDot(p7,chot7.getMaKHDT(),cacBuoi7.getFirst().maBuoi(),
@@ -1603,6 +1605,18 @@ public class KiemThuSQLPrompt0206 {
         String p2=nhan.tiepNhan(maHenThuong,ca,benhNhan(so),"Kết thúc điều trị").getMaPhieuKham();
         can(kham.dotCuaLuot(p2)==null,"Tiếp nhận lịch thông thường không tự gắn phác đồ");
         kham.batDauKham(p2);
+        var doiLich=new DeXuatTaiKhamBUS(leTan,clock);
+        int choTruoc=doiLich.demChoDatLich();
+        biChanNghiepVu(()->kh.doiTrangThaiV4(p2,keHoach.getMaKHDT(),TrangThaiKeHoach.TAM_DUNG,""),"lý do",
+                "Tạm dừng yêu cầu nhập lý do");
+        kh.doiTrangThaiV4(p2,keHoach.getMaKHDT(),TrangThaiKeHoach.TAM_DUNG,"Khách xin dời đợt");
+        can(doiLich.demChoDatLich()==choTruoc-1&&doiLich.danhSach().stream().noneMatch(x->yeuCauBuoi.getFirst().maDX().equals(x.maDX()))
+                &&thu.chiTietThu(p1).khoan().daThu(),"Tạm dừng ẩn đúng yêu cầu và giữ hóa đơn đã thanh toán");
+        biChan(()->kham.ganDot(p2,buoi.get(1).maDot(),buoi.get(1).maBuoi()),"Phác đồ tạm dừng khóa bắt đầu buổi mới");
+        can(kham.dotCuaLuot(p2)==null,"Chặn bắt đầu buổi tạm dừng giữ nguyên phiếu hiện tại");
+        kh.doiTrangThaiV4(p2,keHoach.getMaKHDT(),TrangThaiKeHoach.DANG_THUC_HIEN);
+        can(doiLich.demChoDatLich()==choTruoc&&doiLich.danhSach().stream().anyMatch(x->yeuCauBuoi.getFirst().maDX().equals(x.maDX())),
+                "Khôi phục lại đúng yêu cầu chờ và số đếm");
         var buoi2=buoi.get(1);
         ketNoi.setAutoCommit(true);
         lenh("INSERT dbo.ChiTietPhieuKham(maCTPK,maPhieuKham,maDV,soLuong,donGiaApDung,daThucHien)"
@@ -1671,6 +1685,68 @@ public class KiemThuSQLPrompt0206 {
         biChan(()->kham.xemTruoc(p3,kt,false,Map.of(theoDoi.ma(),DonViDieuTri.KetQua.HOAN_THANH)),"Chặn hoàn thành lại răng đã thu");
         kham.chotLuot(p3,kt,true,kham.xemTruoc(p3,kt,true,Map.of(theoDoi.ma(),DonViDieuTri.KetQua.THEO_DOI)));
         biChan(()->thu.lapHoaDon(p3),"Buổi theo dõi không lập hóa đơn 0 đ");
+
+        String soSua="0900000619";
+        String pSua=nhan.tiepNhan(null,ca,benhNhan(soSua),"Chỉnh sửa phác đồ theo buổi").getMaPhieuKham();
+        kham.batDauKham(pSua);
+        var dotSua=new DotDieuTri();dotSua.setTen("Điều trị và phục hồi");dotSua.setSoBuoiDuKien(2);
+        var tram16=new DongBaoGiaDieuTri("DV18TRAM","Trám răng","Răng",giaTram,1,DichVu.PhamVi.RANG,Set.of(16),null);
+        dotSua.setBaoGia(List.of(tram16,
+                new DongBaoGiaDieuTri("DV023","Điều trị tủy","Răng",chot11,1,DichVu.PhamVi.RANG,Set.of(11),null,Map.of(11,chot11),null,null)));
+        dotSua.setCacBuoi(List.of(new BuoiDieuTri("Tủy răng 11","",List.of("DV023"),90,ngay18,null,"",true),
+                new BuoiDieuTri("Trám răng 16","",List.of("DV18TRAM"),30,ngayLai,null,"",false)));
+        var nhapSua=new KeHoachDieuTri();nhapSua.setTen("Phác đồ cho wizard");nhapSua.setBatDau(ngay18);nhapSua.setCacDot(List.of(dotSua));
+        var keHoachSua=kh.luuBaoGia(pSua,nhapSua,true,false);
+        var buoiSua=keHoachSua.getCacDot().getFirst().getCacBuoi();
+        var cauSua=doiLich.danhSach().stream().filter(x->buoiSua.getLast().maBuoi().equals(x.maBuoi())).findFirst().orElseThrow();
+        var henSua=lich(soSua,"16:00");henSua.setNgayHen(ngayLai);henSua.setMaDX(cauSua.maDX());henSua.setDichVuDuKien(cauSua.dichVu());
+        String maHenSua=nhan.luuLich(henSua,maCaTaiKham);
+
+        var dongCao=new DongBaoGiaDieuTri("DV002","Lấy cao răng","Lần",caorang,1,DichVu.PhamVi.KHONG,Set.of(),null);
+        var themChoBuoiSau=new KeHoachDieuTriBUS.DichVuChinhSua(buoiSua.getLast().maBuoi(),null,dongCao);
+        int truocThem=doiLich.demChoDatLich();
+        var hopLe=kh.chinhSuaDaXacNhan(pSua,keHoachSua,List.of(themChoBuoiSau));
+        var mongDoi=doiLich.danhSach().stream().filter(x->cauSua.maDX().equals(x.maDX())).findFirst().orElseThrow();
+        can(hopLe.getChiPhiDuKien().compareTo(chot11.add(giaTram).add(caorang))==0
+                &&mongDoi.yeuCauDoiLich()&&maHenSua.equals(mongDoi.maLichHieuLuc())
+                &&doiLich.demChoDatLich()==truocThem+1&&kham.layDonViCuaBuoi(pSua).size()==1,
+                "Thêm vào buổi tương lai cập nhật đúng giá và yêu cầu đổi lịch, giữ phiên khám hiện tại và lịch cũ");
+        can(kh.dichVuDuocSua(pSua,hopLe.getMaKHDT()).contains(buoiSua.getLast().maBuoi()+":DV002"),
+                "Cho sửa dịch vụ chưa thực hiện ở buổi tương lai");
+        var boDichVu=new KeHoachDieuTriBUS.DichVuChinhSua(buoiSua.getLast().maBuoi(),"DV002",null);
+        var troLai=kh.chinhSuaDaXacNhan(pSua,hopLe,List.of(boDichVu));
+        can(troLai.getChiPhiDuKien().compareTo(keHoachSua.getChiPhiDuKien())==0
+                &&!troLai.getCacDot().getFirst().getCacBuoi().getLast().dichVu().contains("DV002"),
+                "Bỏ dịch vụ chưa thực hiện giảm đúng giá, giữ dịch vụ khác của buổi");
+        var dongHienTai=new KeHoachDieuTriBUS.DichVuChinhSua(buoiSua.getFirst().maBuoi(),null,dongCao);
+        biChan(()->kh.chinhSuaDaXacNhan(pSua,troLai,List.of(dongHienTai,dongHienTai)),
+                "Rollback toàn bộ khi thay đổi sau cùng bị trùng");
+        can(kham.layDonViCuaBuoi(pSua).size()==1,"Sau rollback dịch vụ bổ sung chưa có trên phiếu");
+        var themHienTai=kh.chinhSuaDaXacNhan(pSua,troLai,List.of(dongHienTai));
+        can(kham.layDonViCuaBuoi(pSua).size()==2&&thanhtoan.cacKhoan(soSua,themHienTai.getMaKHDT()).isEmpty(),
+                "Thêm vào buổi đang khám cập nhật đúng đơn vị và chưa tạo khoản thu");
+        var moRong=new KeHoachDieuTri(themHienTai);
+        var dotBoSungMoi=new DotDieuTri();dotBoSungMoi.setTen("Phục hồi răng 42");dotBoSungMoi.setSoBuoiDuKien(1);
+        dotBoSungMoi.setBaoGia(List.of(new DongBaoGiaDieuTri("DV18TRAM","Trám răng","Răng",giaTram,1,DichVu.PhamVi.RANG,Set.of(42),null)));
+        dotBoSungMoi.setCacBuoi(List.of(new BuoiDieuTri("Trám răng 42","",List.of("DV18TRAM"),30,null,null,"",false)));
+        var cacDotMoi=new ArrayList<>(moRong.getCacDot());cacDotMoi.add(dotBoSungMoi);moRong.setCacDot(cacDotMoi);
+        var daMoRong=kh.chinhSuaDaXacNhan(pSua,moRong);
+        can(daMoRong.getCacDot().size()==2&&!daMoRong.getCacDot().getLast().isChoXacNhanPhatSinh()
+                &&daMoRong.getChiPhiDuKien().compareTo(themHienTai.getChiPhiDuKien().add(giaTram))==0,
+                "Thêm đợt ngay trong chỉnh sửa xác nhận giá và giữ đợt cũ");
+        var tuy12=new DongBaoGiaDieuTri("DV023","Điều trị tủy","Răng",chot11,1,DichVu.PhamVi.RANG,
+                Set.of(12),null,Map.of(12,chot11),null,null);
+        var thayRang=new KeHoachDieuTriBUS.DichVuChinhSua(buoiSua.getFirst().maBuoi(),"DV023",tuy12);
+        var daSua=kh.chinhSuaDaXacNhan(pSua,daMoRong,List.of(thayRang));
+        var donViSauSua=kham.layDonViCuaBuoi(pSua);
+        can(daSua.getChiPhiDuKien().compareTo(daMoRong.getChiPhiDuKien())==0
+                        &&donViSauSua.stream().anyMatch(u->u.rang()==12)&&donViSauSua.stream().noneMatch(u->u.rang()==11),
+                "Sửa phạm vi chưa làm cập nhật đúng răng của buổi, giữ nguyên tổng khi giá bằng nhau");
+        var ketQuaSua = donViSauSua.stream().collect(java.util.stream.Collectors.toMap(
+                DonViDieuTri::ma,u->DonViDieuTri.KetQua.DANG_LAM));
+        kham.chotLuot(pSua,kt,false,kham.xemTruoc(pSua,kt,false,ketQuaSua));
+        can(!kh.dichVuDuocSua(pSua,daSua.getMaKHDT()).contains(buoiSua.getFirst().maBuoi()+":DV023"),
+                "Dịch vụ đã thực hiện một phần bị khóa sau khi chốt phiếu");
     }
 
     private void theoDoiBuoiDieuTri()throws Exception {
