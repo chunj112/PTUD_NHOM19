@@ -8,6 +8,7 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.ThongTinNhanSu;
 import iuh.se.nhom19.utils.*;
 
 public class NhanSuBUS {

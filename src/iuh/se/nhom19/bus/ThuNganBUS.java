@@ -8,6 +8,7 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.KhoanThuKeHoach;
 import iuh.se.nhom19.utils.*;
 
 public class ThuNganBUS {
@@ -81,7 +82,7 @@ public class ThuNganBUS {
             var h=ma==null?null:dao.tim(c,ma,false);
             var q=docKhoan(c,p,h);
             var goi=q.maGoi()==null?null:TaiChinhKeHoachBUS.chiTiet(c,q.maGoi());
-            return new ChiTietThu(q,goi,q.daThu()?new ThanhToanDAO().timDaThu(c,ma):null);
+            return new ChiTietThu(q,goi,q.daThu()?new ThanhToanDAO().timDaThu(c,h):null);
         }
     }
 
@@ -89,11 +90,9 @@ public class ThuNganBUS {
         var taiChinh = new TaiChinhKeHoachDAO();
         var lienKet=new DotDieuTriDAO().theoPhieu(c,p.getMaPhieuKham());
         String maGoi=lienKet==null?null:lienKet.maKHDT();
-        if(maGoi==null && h!=null && h.getChiTiet().stream().anyMatch(d->d.getMaKhoanThu()!=null))
-            maGoi=LenhDAO.doc(c,"""
-                SELECT q.maKHDT FROM dbo.KhoanThuKeHoach q JOIN dbo.ChiTietHoaDonKeHoach ct
-                  ON ct.maKhoanThu=q.maKhoanThu WHERE ct.maHD=? ORDER BY q.thuTu
-                """,r->r.getString(1),h.getMaHD()).stream().findFirst().orElse(null);
+        if (maGoi == null && h != null)
+            maGoi = h.getChiTiet().stream().map(ChiTietHoaDon::getKhoanThu).filter(Objects::nonNull)
+                    .min(Comparator.comparingInt(KhoanThuKeHoach::thuTu)).map(KhoanThuKeHoach::maKHDT).orElse(null);
         String tenGoi=maGoi==null?null:LenhDAO.doc(c,"SELECT ten FROM dbo.KeHoachDieuTri WHERE maKHDT=?",
                 r->r.getString(1),maGoi).stream().findFirst().orElse(null);
         String tenDot=lienKet==null?null:LenhDAO.doc(c,"SELECT ten FROM dbo.DotDieuTri WHERE maDot=?",
@@ -162,7 +161,7 @@ public class ThuNganBUS {
                     throw new IllegalArgumentException("Phiếu không có khoản phải thu.");
                 HoaDon h = new HoaDon();
                 h.setMaHD("HD" + maPhieu.substring(2));
-                h.setMaPhieuKham(maPhieu);
+                h.setPhieuKham(pk);
                 h.setBenhNhan(pk.getBenhNhan());
                 NhanVien nv = new NhanVien();
                 nv.setMaNV(maNV);
@@ -170,19 +169,13 @@ public class ThuNganBUS {
                 h.setNgayLap(ThoiGian.bayGio());
                 h.setTrangThai(TrangThaiHoaDon.CHUA_THANH_TOAN);
                 for (ChiTietPhieuKham ct : ds) {
-                    ChiTietHoaDon d = new ChiTietHoaDon();
-                    d.setMaCTHD("DH" + UUID.randomUUID().toString().replace("-", "").substring(0, 18));
-                    d.setMaHD(h.getMaHD());
-                    d.setMaCTPK(ct.getMaCTPK());
-                    d.setTenDichVu(ct.getDichVu().getTenDV());
-                    d.setSoLuong(ct.getSoLuong());
-                    d.setDonGiaApDung(ct.getDonGiaApDung());
+                    ct.setPhieuKham(pk);
+                    ChiTietHoaDon d = ChiTietHoaDon.tuDichVu(taoMaChiTiet(), ct);
                     ThoiGian.kiemTraTien(d.tinhThanhTien());
-                    h.getChiTiet().add(d);
+                    h.themChiTiet(d);
                 }
-                for(var q:denHan)if(ghiKhoan.contains(q.maKhoanThu())){
-                    ChiTietHoaDon d=new ChiTietHoaDon();d.setMaCTHD("DH"+UUID.randomUUID().toString().replace("-", "").substring(0,18));d.setMaHD(h.getMaHD());d.setMaKhoanThu(q.maKhoanThu());d.setTenDichVu(q.ten());d.setSoLuong(1);d.setDonGiaApDung(q.soTien());h.getChiTiet().add(d);
-                }
+                for (var q : denHan)
+                    if (ghiKhoan.contains(q.maKhoanThu())) h.themChiTiet(ChiTietHoaDon.tuKhoanThu(taoMaChiTiet(), q));
                 ThoiGian.kiemTraTien(h.tinhTongTien());
                 dao.them(c, h);
                 c.commit();
@@ -192,6 +185,10 @@ public class ThuNganBUS {
                 throw e;
             }
         }
+    }
+
+    private static String taoMaChiTiet() {
+        return "DH" + UUID.randomUUID().toString().replace("-", "").substring(0, 18);
     }
 
     /** Đọc hóa đơn và phiếu khám liên kết để xuất đủ lễ tân, nha sĩ và chẩn đoán. */
@@ -230,7 +227,7 @@ public class ThuNganBUS {
                     throw new IllegalArgumentException("Chuyển khoản phải đúng số tiền hóa đơn.");
                 ThanhToan t = new ThanhToan();
                 t.setMaThanhToan("TT" + h.getMaHD().substring(2));
-                t.setMaHD(maHD);
+                t.setHoaDon(h);
                 t.setNgayThanhToan(ThoiGian.bayGio());
                 t.setPhuongThucThanhToan(phuongThuc);
                 t.setTrangThaiThanhToan(TrangThaiThanhToan.DA_THANH_TOAN);

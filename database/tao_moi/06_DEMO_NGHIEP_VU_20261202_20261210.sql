@@ -298,8 +298,9 @@ BEGIN TRY
            CASE WHEN l.moc>=5 THEN N'Cần theo dõi vệ sinh răng miệng định kỳ.' END,
            CASE WHEN l.moc>=5 THEN N'Cần theo dõi vệ sinh răng miệng định kỳ.' END
     FROM @Phieu p JOIN @Lich l ON l.stt=p.stt JOIN dbo.DichVu d ON d.maDV=l.maDV;
-    INSERT dbo.ChiTietPhieuKham(maCTPK,maPhieuKham,maDV,soLuong,donGiaApDung,ghiChu,daThucHien)
-    SELECT CONCAT('CP',p.maPhieu),p.maPhieu,d.maDV,1,d.donGia,N'Đã thực hiện trong lượt khám.',1
+    INSERT dbo.ChiTietPhieuKham(maCTPK,maPhieuKham,maDV,soLuong,donGiaApDung,ghiChu,daThucHien,
+        tenDichVuKhiKham,donViKhiKham)
+    SELECT CONCAT('CP',p.maPhieu),p.maPhieu,d.maDV,1,d.donGia,N'Đã thực hiện trong lượt khám.',1,d.tenDV,d.donViTinh
     FROM @Phieu p JOIN @Lich l ON l.stt=p.stt JOIN dbo.DichVu d ON d.maDV=CASE WHEN p.stt=8 THEN 'DV001' ELSE l.maDV END
     WHERE l.moc>=5;
     INSERT dbo.TinhTrangRang(maPhieuKham,soRangFDI,tinhTrang,giaiDoan,ghiChu,thoiDiemGhiNhan,maNV)
@@ -363,8 +364,10 @@ BEGIN TRY
     INSERT dbo.KhoanThuKeHoach(maKhoanThu,maKHDT,maDotDieuTri,thuTu,ten,soTien,ngayDuKien)
     SELECT 'KT-D2612-008',k.maKH,k.maDot,1,N'Vệ sinh răng miệng theo đợt',v.donGia,'20261208'
     FROM @KeHoach k JOIN @Phieu p ON p.stt=k.stt JOIN dbo.DichVu v ON v.maDV='DV002' WHERE k.stt=8;
-    INSERT dbo.ChiTietPhieuKham(maCTPK,maPhieuKham,maDV,soLuong,donGiaApDung,ghiChu,daThucHien,maKHDTBaoGom,maDotBaoGom)
-    SELECT CONCAT('CG',p.maPhieu),p.maPhieu,v.maDV,1,v.donGia,N'Buổi đầu trong phạm vi phác đồ đã chốt.',1,k.maKH,k.maDot
+    INSERT dbo.ChiTietPhieuKham(maCTPK,maPhieuKham,maDV,soLuong,donGiaApDung,ghiChu,daThucHien,maKHDTBaoGom,maDotBaoGom,
+        tenDichVuKhiKham,donViKhiKham)
+    SELECT CONCAT('CG',p.maPhieu),p.maPhieu,v.maDV,1,v.donGia,N'Buổi đầu trong phạm vi phác đồ đã chốt.',1,k.maKH,k.maDot,
+           v.tenDV,v.donViTinh
     FROM @KeHoach k JOIN @Phieu p ON p.stt=k.stt JOIN dbo.DichVu v ON v.maDV='DV002' WHERE k.stt=8;
 
     -- 06.11. Đề xuất tái khám và liên kết lịch hẹn

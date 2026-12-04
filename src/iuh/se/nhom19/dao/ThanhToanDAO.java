@@ -1,15 +1,16 @@
 package iuh.se.nhom19.dao;
 
 import java.sql.*;
+import iuh.se.nhom19.entity.HoaDon;
 import iuh.se.nhom19.entity.ThanhToan;
 
 public class ThanhToanDAO {
-    public ThanhToan timDaThu(Connection c, String hoaDon) throws SQLException {
+    public ThanhToan timDaThu(Connection c, HoaDon hoaDon) throws SQLException {
         return LenhDAO.doc(c,"""
                 SELECT * FROM dbo.ThanhToan WHERE maHD=? AND trangThaiThanhToan='DA_THANH_TOAN'
                 """,r->{
             var t=new ThanhToan();
-            t.setMaHD(hoaDon);
+            t.setHoaDon(hoaDon);
             t.setMaThanhToan(r.getString("maThanhToan"));
             t.setNgayThanhToan(r.getTimestamp("ngayThanhToan").toLocalDateTime());
             t.setSoTien(r.getBigDecimal("soTien"));
@@ -17,7 +18,7 @@ public class ThanhToanDAO {
                     r.getString("phuongThucThanhToan")));
             t.setTrangThaiThanhToan(iuh.se.nhom19.entity.enums.TrangThaiThanhToan.DA_THANH_TOAN);
             return t;
-        },hoaDon).stream().findFirst().orElse(null);
+        },hoaDon.getMaHD()).stream().findFirst().orElse(null);
     }
     public void them(Connection c, ThanhToan t) throws SQLException {
         try (PreparedStatement s = c.prepareStatement(

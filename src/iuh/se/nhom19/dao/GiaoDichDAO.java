@@ -59,11 +59,15 @@ public final class GiaoDichDAO {
         }
     }
 
-    public static void canHuyLichMem(Connection c) throws SQLException {
+    public static boolean coHuyLichMem(Connection c) throws SQLException {
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(
                 "SELECT 1 FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID('dbo.LichHen') AND name='CK_LichHen_TrangThai' AND is_disabled=0 AND is_not_trusted=0 AND definition LIKE '%DA_HUY%'")) {
-            if (!r.next())
-                throw new SQLException("Cần chạy database/06_HUY_LICH_MEM.sql trong SSMS trước khi hủy lịch.");
+            return r.next();
         }
+    }
+
+    public static void canHuyLichMem(Connection c) throws SQLException {
+        if (!coHuyLichMem(c))
+            throw new SQLException("Cần chạy database/06_HUY_LICH_MEM.sql trong SSMS trước khi hủy lịch.");
     }
 }

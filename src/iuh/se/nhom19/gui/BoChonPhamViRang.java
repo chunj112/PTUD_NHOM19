@@ -5,7 +5,7 @@ import java.util.*;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.swing.*;
-import iuh.se.nhom19.entity.TinhTrangRang;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 
 final class BoChonPhamViRang extends JPanel {
     static final int[] TREN = {18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28};

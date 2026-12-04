@@ -2,23 +2,26 @@ package iuh.se.nhom19.entity;
 
 import java.time.*;
 import iuh.se.nhom19.entity.enums.TrangThaiLichHen;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
 
 public class LichHen {
     private String maLH;
-    private String maDX;
-    private String maBuoiDieuTri,tenBuoiTaiKham;
+    private DeXuatTaiKham deXuatTaiKham;
+    private BuoiDieuTri buoiDieuTri;
     private String tenPhacDoTaiKham, tenDotTaiKham;
-    private String maBN;
+    private BenhNhan benhNhan;
     private NhanVien nhaSi;
     private LocalDate ngayHen;
     private LocalTime gioBatDau;
     private LocalTime gioKetThuc;
+    private LocalDateTime thoiDiemTiepNhanKham;
+    private LocalDateTime thoiDiemHoanTatKham;
     private String hoTen;
     private String soDienThoai;
     private String lyDoKham;
     private TrangThaiLichHen trangThai;
-    private String maPhong;
-    private String maPC;
+    private PhongKham phong;
     private PhanCong phanCong;
     private java.util.List<DichVuLichHen> dichVuDuKien = new java.util.ArrayList<>();
 
@@ -29,7 +32,7 @@ public class LichHen {
 			LocalTime gioKetThuc, String hoTen, String soDienThoai, String lyDoKham, TrangThaiLichHen trangThai,
 			String maPhong, String maPC) {
 		this.maLH = maLH;
-		this.maBN = maBN;
+		setMaBN(maBN);
 		this.nhaSi = nhaSi;
 		this.ngayHen = ngayHen;
 		this.gioBatDau = gioBatDau;
@@ -38,8 +41,8 @@ public class LichHen {
 		this.soDienThoai = soDienThoai;
 		this.lyDoKham = lyDoKham;
 		this.trangThai = trangThai;
-		this.maPhong = maPhong;
-		this.maPC = maPC;
+		setMaPhong(maPhong);
+		setMaPC(maPC);
 	}
     
     public String getMaLH() {
@@ -51,12 +54,15 @@ public class LichHen {
     }
 
     public String getMaBN() {
-        return maBN;
+        return ThamChieu.ma(benhNhan, BenhNhan::getMaBN);
     }
 
     public void setMaBN(String maBN) {
-        this.maBN = maBN;
+        benhNhan = ThamChieu.tuMa(maBN, BenhNhan::new, BenhNhan::setMaBN);
     }
+
+    public BenhNhan getBenhNhan() { return benhNhan; }
+    public void setBenhNhan(BenhNhan benhNhan) { this.benhNhan = benhNhan; }
 
     public NhanVien getNhaSi() {
         return nhaSi;
@@ -88,6 +94,22 @@ public class LichHen {
 
     public void setGioKetThuc(LocalTime gioKetThuc) {
         this.gioKetThuc = gioKetThuc;
+    }
+
+    public LocalDateTime getThoiDiemTiepNhanKham() {
+        return thoiDiemTiepNhanKham;
+    }
+
+    public void setThoiDiemTiepNhanKham(LocalDateTime thoiDiemTiepNhanKham) {
+        this.thoiDiemTiepNhanKham = thoiDiemTiepNhanKham;
+    }
+
+    public LocalDateTime getThoiDiemHoanTatKham() {
+        return thoiDiemHoanTatKham;
+    }
+
+    public void setThoiDiemHoanTatKham(LocalDateTime thoiDiemHoanTatKham) {
+        this.thoiDiemHoanTatKham = thoiDiemHoanTatKham;
     }
 
     public String getHoTen() {
@@ -123,19 +145,24 @@ public class LichHen {
     }
 
     public String getMaPhong() {
-        return maPhong;
+        return ThamChieu.ma(getPhong(), PhongKham::getMaPhong);
     }
 
     public void setMaPhong(String maPhong) {
-        this.maPhong = maPhong;
+        phong = ThamChieu.tuMa(maPhong, PhongKham::new, PhongKham::setMaPhong);
     }
 
+    public PhongKham getPhong() {
+        return phanCong != null && phanCong.getPhong() != null ? phanCong.getPhong() : phong;
+    }
+    public void setPhong(PhongKham phong) { this.phong = phong; }
+
     public String getMaPC() {
-        return maPC;
+        return ThamChieu.ma(phanCong, PhanCong::getMaPC);
     }
 
     public void setMaPC(String maPC) {
-        this.maPC = maPC;
+        phanCong = ThamChieu.tuMa(maPC, PhanCong::new, PhanCong::setMaPC);
     }
 
     public PhanCong getPhanCong() {
@@ -152,13 +179,18 @@ public class LichHen {
         this.dichVuDuKien = new java.util.ArrayList<>(dichVuDuKien);
     }
 
-    public String getMaDX() { return maDX; }
-    public void setMaDX(String value) { maDX=value; }
-    public String getMaBuoiDieuTri(){return maBuoiDieuTri;}
-    public void setBuoiDieuTri(String id,String ten){maBuoiDieuTri=id;tenBuoiTaiKham=ten;}
+    public DeXuatTaiKham getDeXuatTaiKham() { return deXuatTaiKham; }
+    public void setDeXuatTaiKham(DeXuatTaiKham deXuat) { deXuatTaiKham = deXuat; }
+    public String getMaDX() { return ThamChieu.ma(deXuatTaiKham, DeXuatTaiKham::maDX); }
+    public void setMaDX(String ma) { deXuatTaiKham = DeXuatTaiKham.theoMa(ma); }
+    public BuoiDieuTri getBuoiDieuTri() { return buoiDieuTri; }
+    public void setBuoiDieuTri(BuoiDieuTri buoi) { buoiDieuTri = buoi; }
+    public String getMaBuoiDieuTri() { return ThamChieu.ma(buoiDieuTri, BuoiDieuTri::maBuoi); }
+    public void setBuoiDieuTri(String ma, String ten) { buoiDieuTri = BuoiDieuTri.theoMa(ma, ten); }
     public void setNguonTaiKham(String phacDo,String dot) { tenPhacDoTaiKham=phacDo;tenDotTaiKham=dot; }
     public String getNhanTaiKham() {
-        return maDX==null?null:DeXuatTaiKham.nhanTaiKham(tenPhacDoTaiKham,tenDotTaiKham)
-                +(tenBuoiTaiKham==null?"":" · "+tenBuoiTaiKham);
+        String tenBuoi = buoiDieuTri == null ? null : buoiDieuTri.ten();
+        return deXuatTaiKham == null ? null : DeXuatTaiKham.nhanTaiKham(tenPhacDoTaiKham, tenDotTaiKham)
+                + (tenBuoi == null ? "" : " · " + tenBuoi);
     }
 }

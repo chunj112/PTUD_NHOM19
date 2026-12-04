@@ -1,7 +1,7 @@
 package iuh.se.nhom19.dao;
 import java.sql.*;
 import java.util.*;
-import iuh.se.nhom19.entity.TinhTrangRang;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 public class SoDoRangDAO {
     private void sanSang(Connection c) throws SQLException {
         if(!GiaoDichDAO.coCot(c,"TinhTrangRang","soRangFDI"))

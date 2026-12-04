@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import iuh.se.nhom19.entity.NhanVien;
-import iuh.se.nhom19.entity.ThongTinNhanSu;
+import iuh.se.nhom19.entity.record.ThongTinNhanSu;
 
 public class NhanVienDAO {
 

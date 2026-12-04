@@ -2,7 +2,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.*;
 import iuh.se.nhom19.gui.SoDoRangPanel;
-import iuh.se.nhom19.entity.TinhTrangRang;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.bus.SoDoRangBUS;
 public class KiemThuPrompt03 {
     static void nut(Component c,java.util.List<JToggleButton> b){if(c instanceof JToggleButton t)b.add(t);if(c instanceof Container p)for(var x:p.getComponents())nut(x,b);}

@@ -14,6 +14,7 @@ import javax.swing.table.*;
 import iuh.se.nhom19.bus.NhanSuBUS;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.ThongTinNhanSu;
 import iuh.se.nhom19.utils.*;
 
 public class NhanSuGUI extends ManHinhGUI {
@@ -29,7 +30,7 @@ public class NhanSuGUI extends ManHinhGUI {
     private final TableRowSorter<DefaultTableModel> boSapXep = new TableRowSorter<>(model);
     private List<ThongTinNhanSu> ds = List.of();
     private ThongTinNhanSu chon;
-    private final JTextField ma = new JTextField(), ten = new JTextField(), sdt = new JTextField(),
+    private final JTextField ma = new JTextField(), ten = new JTextField(), sdt = new ONhapSoDienThoai(),
             email = new JTextField(), diaChi = new JTextField(), user = new JTextField(), tim = new JTextField();
     private final JPasswordField matKhau = new JPasswordField();
     private final BoChonNgay sinh = new BoChonNgay(LocalDate.of(1995, 1, 1));

@@ -20,6 +20,10 @@ import iuh.se.nhom19.entity.enums.PhuongThucThanhToan;
 import iuh.se.nhom19.entity.enums.NhomRang;
 import iuh.se.nhom19.entity.enums.TrangThaiHoaDon;
 import iuh.se.nhom19.entity.enums.TrangThaiKham;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
+import iuh.se.nhom19.entity.record.SoDuKeHoach;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import static iuh.se.nhom19.gui.KiemThuRedesignLichHen.*;
 
 /** Kiểm tra bố cục và chuyển màn Swing với dữ liệu giả lập. */
@@ -470,24 +474,65 @@ public final class KiemThuGiaoDienLamSang {
                 new BigDecimal("24000000"),new BigDecimal("24000000"),new BigDecimal("12000000")),
                 List.of(new TaiChinhKeHoachBUS.PhanBoDot("DT03","Tinh chỉnh khớp cắn",true,SAU_TRIEU,"Chờ thanh toán",true),
                         new TaiChinhKeHoachBUS.PhanBoDot("DT04","Duy trì",false,SAU_TRIEU,"Chưa đến hạn",true)),SAU_TRIEU);
+        var phieuDaThu=phieu();
+        phieuDaThu.setMaPhieuKham("PK-DA-THU");
+        var hoaDonDaThu=new HoaDon();
+        hoaDonDaThu.setTrangThai(TrangThaiHoaDon.DA_THANH_TOAN);
+        var khoanDaThu=new ThuNganBUS.KhoanTheoPhieu(phieuDaThu,hoaDonDaThu,null,null,null,false,false,
+                List.of(new ThuNganBUS.DongTien("Lấy cao răng","Khám lẻ",1,CAO_RANG)));
+        var phieuChoThanhToan=phieu();
+        phieuChoThanhToan.setMaPhieuKham("PK-CHO-THANH-TOAN");
+        var hoaDonChoThanhToan=new HoaDon();
+        hoaDonChoThanhToan.setTrangThai(TrangThaiHoaDon.CHUA_THANH_TOAN);
+        var khoanChoThanhToan=new ThuNganBUS.KhoanTheoPhieu(phieuChoThanhToan,hoaDonChoThanhToan,null,null,null,false,false,
+                khoanDaThu.dongTien());
+        var phieuChoGia=phieu();
+        phieuChoGia.setMaPhieuKham("PK-CHO-GIA");
+        var khoanChoGia=new ThuNganBUS.KhoanTheoPhieu(phieuChoGia,null,"KH02","Gói chờ giá","Khám",
+                true,true,List.of());
         var thu=new ThuNganBUS(null) {
-            @Override public List<KhoanTheoPhieu> danhSachThu(){return List.of(dong);}
+            @Override public List<KhoanTheoPhieu> danhSachThu(){return List.of(dong,khoanDaThu,khoanChoThanhToan,khoanChoGia);}
             @Override public ChiTietThu chiTietThu(String ma){return new ChiTietThu(dong,goi,null);}
         };
         var quyen=edt(()->new ThuNganGUI(null,thu));
         JTable bang=(JTable)get(quyen,"bang");
-        waitFor(()->bang.getRowCount()==1);
+        waitFor(()->bang.getRowCount()==2);
+        render(quyen,1158,684,"thu-ngan-danh-sach.png");
         edt(()->{
             var nhom=(JTabbedPane)get(quyen,"nhom");
-            nhom.setSelectedIndex(1);ok(bang.getRowCount()==0,"Lọc khám lẻ bỏ phiếu theo đợt");
-            nhom.setSelectedIndex(2);ok(bang.getRowCount()==1,"Lọc theo phác đồ hiện đúng phiếu");
+            var loai=(JTabbedPane)get(quyen,"loai");
+            ok(nhom.getTabCount()==3 && nhom.getTitleAt(0).equals("Chưa lập hóa đơn")
+                    && nhom.getTitleAt(1).equals("Chờ thanh toán") && nhom.getTitleAt(2).equals("Đã thanh toán")
+                    && nhom.getSelectedIndex()==0 && bang.getRowCount()==2
+                    && p.getMaPhieuKham().equals(bang.getValueAt(0,0)) && phieuChoGia.getMaPhieuKham().equals(bang.getValueAt(1,0)),
+                    "Mặc định mở tab Chưa lập hóa đơn, gồm cả khoản đang chờ chốt giá");
+            ok(loai.getTabCount()==3 && loai.getTitleAt(0).equals("Tất cả") && loai.getTitleAt(1).equals("Khám lẻ / ngoài gói")
+                    && loai.getTitleAt(2).equals("Theo phác đồ") && children(quyen).stream().noneMatch(JComboBox.class::isInstance),
+                    "Loại khoản thu có ba tab nhỏ, thay các hộp chọn trên danh sách");
+            nhom.setSelectedIndex(1);
+            ok(bang.getRowCount()==1&&phieuChoThanhToan.getMaPhieuKham().equals(bang.getValueAt(0,0)),
+                    "Tab Chờ thanh toán chỉ hiện hóa đơn chưa thu");
+            nhom.setSelectedIndex(2);
+            ok(bang.getRowCount()==1&&phieuDaThu.getMaPhieuKham().equals(bang.getValueAt(0,0)),
+                    "Tab Đã thanh toán hiện các khoản đã thu");
+            loai.setSelectedIndex(2);
+            ok(bang.getRowCount()==0,"Lọc theo phác đồ bỏ khoản khám lẻ đã thu");
+            loai.setSelectedIndex(1);
+            ok(bang.getRowCount()==1,"Lọc khám lẻ hiện đúng khoản đã thu");
+            nhom.setSelectedIndex(0);
+            ok(loai.getSelectedIndex()==1 && bang.getRowCount()==0,"Đổi tab trạng thái giữ lựa chọn loại khoản thu");
+            nut(quyen,"Xóa lọc").doClick(0);
+            ok(nhom.getSelectedIndex()==0 && loai.getSelectedIndex()==0 && bang.getRowCount()==2,
+                    "Xóa lọc đưa loại về Tất cả trong tab Chưa lập hóa đơn");
+            loai.setSelectedIndex(2);
+            ok(bang.getRowCount()==2,"Tab Theo phác đồ hiện đúng phiếu chưa lập hóa đơn");
             var sdt=(JTextField)get(quyen,"sdt");
             sdt.setText("9");
-            ok(bang.getRowCount()==1,"Thu ngân khớp chữ số ở giữa SĐT khi gõ");
+            ok(bang.getRowCount()==2,"Thu ngân khớp chữ số ở giữa SĐT khi gõ");
             sdt.setText("8");
             ok(bang.getRowCount()==0,"Thu ngân lọc ngay số không khớp");
             sdt.setText("");
-            ok(bang.getRowCount()==1,"Xóa SĐT khôi phục kết quả theo tab đang chọn");
+            ok(bang.getRowCount()==2,"Xóa SĐT khôi phục kết quả theo tab đang chọn");
             bang.setRowSelectionInterval(0,0);nut(quyen,"Xem chi tiết").doClick(0);
             return null;
         });
@@ -640,6 +685,7 @@ public final class KiemThuGiaoDienLamSang {
             return new BufferedImage(160,160,BufferedImage.TYPE_INT_RGB);
         }));
         JTable bang=(JTable)get(ui,"bang");
+        edt(()->{((JTabbedPane)get(ui,"nhom")).setSelectedIndex(1);return null;});
         waitFor(()->bang.getRowCount()==1);
         edt(()->{bang.setRowSelectionInterval(0,0);nut(ui,"Xem chi tiết").doClick(0);return null;});
         waitFor(()->coChu(ui,"Phương thức thanh toán"));

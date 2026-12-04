@@ -8,6 +8,10 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.GoiDieuTri;
+import iuh.se.nhom19.entity.record.KhoanThuKeHoach;
+import iuh.se.nhom19.entity.record.SoDuKeHoach;
 import iuh.se.nhom19.utils.*;
 public class TaiChinhKeHoachBUS {
     public record PhanBoDot(String maDot, String ten, boolean daHoanThanh, BigDecimal soTien,

@@ -5,8 +5,10 @@ import java.awt.event.WindowEvent;
 import java.time.format.DateTimeFormatter;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import iuh.se.nhom19.entity.LichHen;
 import iuh.se.nhom19.entity.NhanVien;
 import iuh.se.nhom19.entity.enums.ChucVu;
+import iuh.se.nhom19.entity.enums.TrangThaiLichHen;
 import iuh.se.nhom19.utils.PhienDangNhap;
 import iuh.se.nhom19.utils.ThoiGian;
 
@@ -48,7 +50,8 @@ public class KhungChinhGUI extends JPanel {
                     "Gói điều trị", "Báo cáo" };
             break;
         case LE_TAN:
-            muc = new String[] { "Dashboard", "Tiếp nhận & Lịch hẹn", "Hồ sơ bệnh nhân", "Tư vấn điều trị", "Thu ngân", "Lịch làm việc" };
+            muc = new String[] { "Dashboard", TiepNhanLichHenGUI.TEN_TRANG, "Hồ sơ bệnh nhân", TraCuuTuVanGUI.TEN_TRANG,
+                    "Thu ngân", "Lịch làm việc" };
             break;
         case NHA_SI:
             muc = new String[] { "Dashboard", "Danh sách chờ khám", "Khám bệnh", "Lịch làm việc" };
@@ -66,21 +69,23 @@ public class KhungChinhGUI extends JPanel {
             nut.addActionListener(e -> {
                 if (!phien.daDangNhap())
                     return;
+                if (ten.equals(TiepNhanLichHenGUI.TEN_TRANG)) {
+                    moTiepNhan(phien, null, null);
+                    return;
+                }
                 if (ten.equals("Khám bệnh") && noiDung.getComponentCount() > 0
                         && noiDung.getComponent(0) instanceof KhamBenhGUI kham && kham.dangKham())
                     return;
                 if (!coTheRoiTrang())
                     return;
                 lblDuongDan.setText(nv.getChucVu().getTenHienThi() + " / " + ten);
-                if (ten.equals("Tiếp nhận & Lịch hẹn") && nv.getChucVu() == ChucVu.LE_TAN)
-                    hienThi(new TiepNhanLichHenGUI(phien));
-                else if (ten.equals("Danh sách chờ khám") && nv.getChucVu() == ChucVu.NHA_SI)
+                if (ten.equals("Danh sách chờ khám") && nv.getChucVu() == ChucVu.NHA_SI)
                     hienDanhSachNhaSi(phien);
                 else if (ten.equals("Khám bệnh") && nv.getChucVu() == ChucVu.NHA_SI) {
                     moPhieuDangKham(phien);
                     return;
                 } else if (ten.equals("Dashboard"))
-                    hienThi(new DashboardGUI(phien, this::bamMenu));
+                    hienThi(taoDashboard(phien));
                 else if (ten.equals("Nhân sự & tài khoản") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
                     hienThi(new NhanSuGUI(phien));
                 else if (ten.equals("Phân công") && nv.getChucVu() == ChucVu.NHAN_VIEN_QUAN_LY)
@@ -95,10 +100,10 @@ public class KhungChinhGUI extends JPanel {
                     hienThi(new BaoCaoGUI(phien));
                 else if (ten.equals("Hồ sơ bệnh nhân") && nv.getChucVu() == ChucVu.LE_TAN)
                     hienThi(new HoSoBenhNhanGUI(phien));
+                else if (ten.equals(TraCuuTuVanGUI.TEN_TRANG) && nv.getChucVu() == ChucVu.LE_TAN)
+                    hienThi(new TraCuuTuVanGUI(phien));
                 else if (ten.equals("Thu ngân") && nv.getChucVu() == ChucVu.LE_TAN)
                     hienThi(new ThuNganGUI(phien));
-                else if (ten.equals("Tư vấn điều trị") && nv.getChucVu() == ChucVu.LE_TAN)
-                    hienThi(new TuVanDieuTriGUI(phien));
                 else if (ten.equals("Danh sách chờ khám") && nv.getChucVu() == ChucVu.Y_TA)
                     hienThi(new DanhSachYTaGUI(phien));
                 else if (ten.equals("Lịch làm việc"))
@@ -155,7 +160,7 @@ public class KhungChinhGUI extends JPanel {
         workspace.add(top, BorderLayout.NORTH);
         workspace.add(noiDung, BorderLayout.CENTER);
         add(workspace, BorderLayout.CENTER);
-        hienThi(new DashboardGUI(phien, this::bamMenu));
+        hienThi(taoDashboard(phien));
         for (Component c : menu.getComponents())
             if (c instanceof JButton b && b.getText().equals("Dashboard"))
                 b.setBackground(Color.decode("#E7F4F6"));
@@ -163,6 +168,19 @@ public class KhungChinhGUI extends JPanel {
 
     private void capNhatDongHo() {
         lblDongHo.setText(ThoiGian.bayGio().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")));
+    }
+
+    private DashboardGUI taoDashboard(PhienDangNhap phien) {
+        return new DashboardGUI(phien, this::bamMenu, trangThai -> moTiepNhan(phien, trangThai, null),
+                lich -> moTiepNhan(phien, null, lich));
+    }
+
+    private void moTiepNhan(PhienDangNhap phien, TrangThaiLichHen trangThai, LichHen lich) {
+        if (!phien.daDangNhap() || phien.getTaiKhoan().getNhanVien().getChucVu() != ChucVu.LE_TAN || !coTheRoiTrang())
+            return;
+        lblDuongDan.setText(ChucVu.LE_TAN.getTenHienThi() + " / " + TiepNhanLichHenGUI.TEN_TRANG);
+        hienThi(new TiepNhanLichHenGUI(phien, trangThai, lich));
+        chonMenu(TiepNhanLichHenGUI.TEN_TRANG);
     }
 
     @Override
@@ -238,8 +256,6 @@ public class KhungChinhGUI extends JPanel {
         if (noiDung.getComponent(0) instanceof TiepNhanLichHenGUI trang)
             return trang.coTheRoiTrang();
         if (noiDung.getComponent(0) instanceof ThuNganGUI trang)
-            return trang.coTheRoiTrang();
-        if (noiDung.getComponent(0) instanceof TuVanDieuTriGUI trang)
             return trang.coTheRoiTrang();
         if (noiDung.getComponent(0) instanceof DanhSachChoKhamGUI trang)
             return trang.coTheRoiTrang();

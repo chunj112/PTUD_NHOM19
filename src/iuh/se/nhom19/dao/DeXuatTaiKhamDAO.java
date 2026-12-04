@@ -3,6 +3,7 @@ import java.sql.*;
 import java.time.*;
 import java.util.*;
 import iuh.se.nhom19.entity.*;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
 public class DeXuatTaiKhamDAO {
     private static final String NOI_DUNG="""
             dx.*,bn.hoTen,bn.soDienThoai,kh.ten AS tenPhacDo,dd.ten AS tenDot,nv.hoTen AS tenNhaSi,

@@ -7,7 +7,6 @@ import iuh.se.nhom19.entity.enums.*;
 
 public class HoaDon {
     private String maHD;
-    private String maPhieuKham;
     private PhieuKham phieuKham;
     private BenhNhan benhNhan;
     private NhanVien nhanVienLap;
@@ -22,14 +21,14 @@ public class HoaDon {
     public HoaDon(String maHD, String maPhieuKham, PhieuKham phieuKham, BenhNhan benhNhan, NhanVien nhanVienLap,
 			LocalDateTime ngayLap, String ghiChu, TrangThaiHoaDon trangThai, List<ChiTietHoaDon> chiTiet) {
 		this.maHD = maHD;
-		this.maPhieuKham = maPhieuKham;
-		this.phieuKham = phieuKham;
+		setMaPhieuKham(maPhieuKham);
+		if (phieuKham != null) setPhieuKham(phieuKham);
 		this.benhNhan = benhNhan;
 		this.nhanVienLap = nhanVienLap;
 		this.ngayLap = ngayLap;
 		this.ghiChu = ghiChu;
 		this.trangThai = trangThai;
-		this.chiTiet = chiTiet;
+		setChiTiet(chiTiet);
 	}
     
     public String getMaHD() {
@@ -41,20 +40,21 @@ public class HoaDon {
     }
 
     public String getMaPhieuKham() {
-        return maPhieuKham;
+        return ThamChieu.ma(phieuKham, PhieuKham::getMaPhieuKham);
     }
 
     public void setMaPhieuKham(String maPhieuKham) {
-        this.maPhieuKham = maPhieuKham;
+        phieuKham = ThamChieu.tuMa(maPhieuKham, PhieuKham::new, PhieuKham::setMaPhieuKham);
     }
 
-    /** Thông tin phiếu liên kết được đọc khi xuất hóa đơn, không thêm cột SQL. */
     public PhieuKham getPhieuKham() {
         return phieuKham;
     }
 
     public void setPhieuKham(PhieuKham phieuKham) {
         this.phieuKham = phieuKham;
+        for (var dong : chiTiet)
+            if (dong.getChiTietPhieuKham() != null) dong.getChiTietPhieuKham().setPhieuKham(phieuKham);
     }
 
     public BenhNhan getBenhNhan() {
@@ -102,7 +102,13 @@ public class HoaDon {
     }
 
     public void setChiTiet(List<ChiTietHoaDon> chiTiet) {
+        chiTiet.forEach(dong -> dong.setHoaDon(this));
         this.chiTiet = chiTiet;
+    }
+
+    public void themChiTiet(ChiTietHoaDon dong) {
+        dong.setHoaDon(this);
+        chiTiet.add(dong);
     }
 
     public BigDecimal tinhTongTien() {

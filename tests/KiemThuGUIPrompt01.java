@@ -1,3 +1,4 @@
+import java.awt.event.FocusEvent;
 import java.io.PrintStream;
 import java.lang.reflect.*;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +14,7 @@ import javax.swing.*;
 import iuh.se.nhom19.bus.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.ThongTinBenhNhan;
 import iuh.se.nhom19.gui.*;
 import iuh.se.nhom19.utils.ThoiGian;
 
@@ -83,19 +85,21 @@ public class KiemThuGUIPrompt01 {
         final AtomicInteger soLan = new AtomicInteger();
         volatile CountDownLatch cho;
         NguonHoSo() { super(null); }
-        @Override public List<BenhNhan> layDanhSach(String sdt) {
+        @Override public List<ThongTinBenhNhan> timDanhSachLeTan(String tu, Boolean coBenhAn) {
             soLan.incrementAndGet();
             if (cho != null) {
                 try { cho.await(5, TimeUnit.SECONDS); }
                 catch (InterruptedException loi) { Thread.currentThread().interrupt(); }
             }
-            if (sdt.equals("09")) {
+            if (tu.equals("09")) {
                 BenhNhan khac = benhNhan();
                 khac.setMaBN("BN-KHAC");
                 khac.setSoDienThoai("0910000012");
-                return List.of(benhNhan(), khac);
+                return List.of(new ThongTinBenhNhan(benhNhan(), null), new ThongTinBenhNhan(khac, null));
             }
-            return benhNhan().getSoDienThoai().contains(sdt) ? List.of(benhNhan()) : List.of();
+            BenhNhan b = benhNhan();
+            return b.getSoDienThoai().contains(tu) || b.getMaBN().contains(tu) || b.getHoTen().contains(tu)
+                    ? List.of(new ThongTinBenhNhan(b, null)) : List.of();
         }
         @Override public List<Object[]> layLichSu(String ma) { return List.of(); }
     }
@@ -109,10 +113,6 @@ public class KiemThuGUIPrompt01 {
         JTextField tim = oNhap(g[0], "tim");
         edt(() -> {
             can(bang.getRowCount() == 0 && bus.soLan.get() == 0, "C-GUI1 Mở trang không truy vấn toàn bộ");
-            for (String sai : List.of("Nguyễn Văn A", "BN26110001", "090-12", "01234567890")) {
-                tim.setText(sai); tim.postActionEvent();
-            }
-            can(bus.soLan.get() == 0, "C-GUI2 Sai SĐT bị chặn trước BUS");
             tim.setText("09");
         });
         doi(() -> bang.getRowCount() == 2);
@@ -125,6 +125,15 @@ public class KiemThuGUIPrompt01 {
         edt(() -> {
             bang.setRowSelectionInterval(0, 0);
             can(oNhap(g[0], "ten").getText().equals("Bệnh nhân xem trước"), "C-GUI3 Chọn đúng thông tin tìm thấy");
+            nut(g[0], "sua").doClick(0);
+            JTextField sdt = oNhap(g[0], "sdt");
+            sdt.selectAll();
+            sdt.replaceSelection("090-12");
+            can(sdt.getText().equals("0900000011"), "C-GUI2 Ô sửa SĐT giữ số hiện có khi dán sai ký tự");
+            sdt.setText("01234567890");
+            can(sdt.getText().equals("0123456789"), "C-GUI2a Ô sửa SĐT bỏ phần dư khi dán");
+            sdt.setText("0900000011");
+            nut(g[0], "moi").doClick(0);
             tim.setText("");
             can(bang.getRowCount() == 0 && oNhap(g[0], "ten").getText().isEmpty(), "C-GUI4 Xóa ô tìm xóa kết quả ngay");
             tim.setText("0900000099"); tim.postActionEvent();
@@ -141,6 +150,11 @@ public class KiemThuGUIPrompt01 {
         edt(() -> tim.setText("1"));
         doi(() -> bang.getRowCount() == 1);
         edt(() -> can(bang.getValueAt(0,2).equals("0900000011"), "C-GUI7 Một chữ số ở cuối SĐT cũng có gợi ý"));
+        for (String tu : List.of("BN26110001", "Bệnh nhân xem trước")) {
+            edt(() -> tim.setText(tu));
+            doi(() -> bang.getRowCount() == 1);
+            edt(() -> can(bang.getValueAt(0, 0).equals("BN26110001"), "C-GUI8 Tìm bệnh nhân theo " + tu));
+        }
     }
 
     private static class NguonLich extends TiepNhanBUS {
@@ -160,7 +174,7 @@ public class KiemThuGUIPrompt01 {
         @Override public List<PhanCong> layCa(LocalDate ngay) { return List.of(ca); }
         @Override public List<LichHen> layLich(LocalDate tu, LocalDate den) { return new ArrayList<>(lich); }
         @Override public List<LichHen> layLich(LocalDate tu, LocalDate den, boolean huy) { return new ArrayList<>(lich); }
-        @Override public String luuLich(LichHen h, String maCa) throws SQLException {
+        @Override public String luuLich(LichHen h, String maCa, Integer phutDaXacNhan) throws SQLException {
             soLanLuu.incrementAndGet();
             try { choLuu.await(5, TimeUnit.SECONDS); }
             catch (InterruptedException loi) { Thread.currentThread().interrupt(); }
@@ -173,7 +187,7 @@ public class KiemThuGUIPrompt01 {
         @Override public List<HoSoTraCuu> traCuuHoSo(String ma, String sdt) {
             try { choHoSo.await(5, TimeUnit.SECONDS); }
             catch (InterruptedException loi) { Thread.currentThread().interrupt(); }
-            return List.of(new HoSoTraCuu(benhNhan(), true));
+            return "0900000011".equals(sdt) ? List.of(new HoSoTraCuu(benhNhan(), true)) : List.of();
         }
     }
 
@@ -181,8 +195,14 @@ public class KiemThuGUIPrompt01 {
         edt(() -> nut(gui, "btnThem").doClick(0));
         doi(() -> ((JComboBox<?>) doc(gui, "cboCa")).getItemCount() > 1);
         edt(() -> {
+            JTextField so = oNhap(gui, "txtSDT");
+            so.setText("0900000099");
+            var e = new FocusEvent(so, FocusEvent.FOCUS_LOST, false, oNhap(gui, "txtHoTen"));
+            for (var listener : so.getFocusListeners()) listener.focusLost(e);
+        });
+        doi(() -> oNhap(gui, "txtHoTen").isEditable());
+        edt(() -> {
             oNhap(gui, "txtHoTen").setText("Khách mới");
-            oNhap(gui, "txtSDT").setText("0900000011");
             oNhap(gui, "txtLyDo").setText("Khám");
             @SuppressWarnings("unchecked")
             DefaultListModel<DichVuLichHen> ds = (DefaultListModel<DichVuLichHen>) doc(gui, "dichVuChon");
@@ -232,9 +252,8 @@ public class KiemThuGUIPrompt01 {
         edt(() -> {
             try {
                 goi(g[0], "moTiepNhan", new Class<?>[] { boolean.class }, true);
-                oNhap(g[0], "txtSDT").setText("0900000011");
                 bus.choHoSo = new CountDownLatch(1);
-                goi(g[0], "capNhatHoSo", new Class<?>[0]);
+                oNhap(g[0], "txtSDT").setText("0900000011");
                 goi(g[0], "xoaFormLich", new Class<?>[0]);
                 formSach(g[0]);
             } catch (Exception loi) { throw new RuntimeException(loi); }

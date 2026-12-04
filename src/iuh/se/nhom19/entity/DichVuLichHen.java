@@ -2,7 +2,7 @@ package iuh.se.nhom19.entity;
 
 /** Dịch vụ dự kiến và thời lượng chụp tại lúc đặt; không phải dịch vụ tính tiền. */
 public class DichVuLichHen {
-    private String maDV;
+    private DichVu dichVu;
     private String tenDV;
     private int thoiLuong;
 
@@ -10,18 +10,25 @@ public class DichVuLichHen {
     }
 
     public DichVuLichHen(String maDV, String tenDV, int thoiLuong) {
-        this.maDV = maDV;
+        this(ThamChieu.dichVu(maDV), tenDV, thoiLuong);
+    }
+
+    public DichVuLichHen(DichVu dichVu, String tenDV, int thoiLuong) {
+        this.dichVu = dichVu;
         this.tenDV = tenDV;
         this.thoiLuong = thoiLuong;
     }
 
     public String getMaDV() {
-        return maDV;
+        return ThamChieu.ma(dichVu, DichVu::getMaDV);
     }
 
     public void setMaDV(String maDV) {
-        this.maDV = maDV;
+        dichVu = ThamChieu.dichVu(maDV);
     }
+
+    public DichVu getDichVu() { return dichVu; }
+    public void setDichVu(DichVu dichVu) { this.dichVu = dichVu; }
 
     public String getTenDV() {
         return tenDV;

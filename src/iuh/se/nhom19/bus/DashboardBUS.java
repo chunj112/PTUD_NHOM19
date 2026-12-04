@@ -60,6 +60,7 @@ public class DashboardBUS {
                             h.getSoDienThoai(), h.getNhaSi().getHoTen(), h.getMaPhong(), h.getTrangThai() });
                 long tiep = tk.demTiepNhan(c, ngay), cho = tk.demChoKham(c, ngay), lap = tk.demChoLapHoaDon(c, ngay);
                 if (role == ChucVu.LE_TAN) {
+                    k.put("lichHen", lich);
                     k.put("nhan",
                             new String[] { "Lịch hẹn hôm nay", "Đã tiếp nhận", "Đang chờ khám", "Chờ lập hóa đơn" });
                     k.put("giaTri", new Object[] { lich.size(), tiep, cho, lap });

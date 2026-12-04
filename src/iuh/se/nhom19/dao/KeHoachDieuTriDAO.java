@@ -4,6 +4,8 @@ import java.time.*;
 import java.util.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
+import iuh.se.nhom19.entity.record.GoiDieuTri;
 public class KeHoachDieuTriDAO {
     public static final String SQL_BAO_GIA="14_BAO_GIA_DIEU_TRI_THEO_DON_VI.sql";
     public record HangTuVan(String maKHDT,String benhNhan,String soDienThoai,String ten,String nhaSi,

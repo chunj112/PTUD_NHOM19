@@ -50,12 +50,8 @@ public class DichVuGUI extends ManHinhGUI {
         bang.setRowSorter(sapXep);
         themLoc(GiaoDienChung.oNhap("Tìm mã / tên", tim));
         themLoc(GiaoDienChung.oNhap("Trạng thái", locThai));
-        var hienTatCa = PhongCachLichHen.nut("Hiển thị tất cả", false);
+        var hienTatCa = new NutHienTatCa(tim, locThai, TAT_CA, this::loc);
         themLoc(hienTatCa);
-        hienTatCa.addActionListener(e -> {
-            locThai.setSelectedItem(TAT_CA);
-            tim.setText("");
-        });
         var duyetGia=PhongCachLichHen.nut("Duyệt giá ngoại lệ",false);
         themLoc(duyetGia);
         duyetGia.addActionListener(e->{
@@ -113,7 +109,7 @@ public class DichVuGUI extends ManHinhGUI {
                 dien();
         });
         luu.addActionListener(e -> luu());
-        GiaoDienChung.ganLocKhiTim(tim, locThai, CHON_TRANG_THAI, DANG_AP_DUNG, this::loc);
+        GiaoDienChung.ganLocKhiTim(tim, locThai, CHON_TRANG_THAI, DANG_AP_DUNG, hienTatCa, this::loc);
         khoa(false);
         loc();
         tai();

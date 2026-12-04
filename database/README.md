@@ -16,7 +16,7 @@ Mở từng file trong `tao_moi` bằng SSMS và chạy theo thứ tự **01 →
 
 Các bước **01–05** tạo đủ **32 bảng nghiệp vụ**, gồm **20 khóa chính đơn** và **12 khóa chính ghép**, cùng hai sequence cấp mã. Để tìm một bảng hoặc ràng buộc, dùng tên SQL tương ứng như `CREATE TABLE dbo.BenhNhan`, `PK_BenhNhan` hoặc `CK_PhongKham_Ma`. Mỗi file có tiêu đề đánh số cho từng nhóm câu lệnh.
 
-Bộ tạo mới tổng hợp schema cuối từ các SQL nền và migration 01–18. Sau bước 05 đã có đủ schema và danh mục nền. Bước 06 bổ sung bộ demo tháng 12.
+Bộ tạo mới tổng hợp schema cuối từ các SQL nền và migration 01–19. Sau bước 05 đã có đủ schema và danh mục nền. Bước 06 bổ sung bộ demo tháng 12.
 
 Demo tháng 12 gồm 13 nhân viên, 32 hồ sơ bệnh nhân, 34 lịch hẹn, 6 phiếu khám, 3 hóa đơn và 189 phân công. Một lịch đã khám của ngày 02/12 được chuyển sang 18:15 để cả ba phòng có đủ chỗ trong từng ca. Chạy lại bước 05 và 06 sau khi nạp đủ vẫn cho cùng bộ dữ liệu demo.
 
@@ -39,6 +39,8 @@ Hai khoảng nghỉ là 12:00–13:00 và 17:00–18:00. Mỗi ca đủ người
 SQL kiểm tra định mức cho phân công mới hoặc đổi ca. Lịch hẹn mới phải nằm trọn trong ca có đủ nha sĩ và y tá. Khi ca còn lịch chờ tiếp nhận, có thể thay y tá ngay trên phân công đó hoặc chuyển lịch trước khi hủy phân công y tá. Demo tháng 12 xếp đủ bảy vị trí trong từng ca và luân phiên nhân viên qua các ngày.
 
 ## Nâng cấp database đang dùng
+
+Chạy [migration 19](19_CHOT_TEN_DICH_VU_KHI_KHAM.sql) trong SSMS để lưu tên và đơn vị của dịch vụ từ lần chốt phiếu khám tiếp theo. Script giữ dữ liệu hiện có. Phiếu cũ thiếu giá trị đã chốt sẽ hiển thị tên và đơn vị hiện có trong danh mục.
 
 Chọn database DentaFlow đang dùng trong SSMS và chạy [migration 18](18_BA_CA_VA_DINH_MUC_PHAN_CONG.sql) sau khi đã có quy tắc mã phòng PKXXX của [migration 17](17_MA_PHONG_KHAM_TU_TANG.sql). Migration 18 mở PK001–PK003 và P001, chuyển các phòng còn lại sang trạng thái ngừng hoạt động, gắn P001 cho ca lễ tân cũ đang để trống phòng và giữ mã ca, giờ ca cùng các liên kết lịch hẹn, phiếu khám. Cuối file có danh sách ca tương lai theo lịch cũ để quản lý đối chiếu.
 

@@ -262,6 +262,8 @@ BEGIN TRY
         maDV VARCHAR(20) NOT NULL,
         soLuong INT NOT NULL CONSTRAINT DF_CTPK_SoLuong DEFAULT (1),
         donGiaApDung DECIMAL(19,2) NOT NULL,
+        tenDichVuKhiKham NVARCHAR(150) NULL,
+        donViKhiKham NVARCHAR(30) NULL,
         ghiChu NVARCHAR(2000) NULL,
         daThucHien BIT NOT NULL CONSTRAINT DF_CTPK_ThucHien DEFAULT (1),
         maKHDTBaoGom VARCHAR(40) NULL,

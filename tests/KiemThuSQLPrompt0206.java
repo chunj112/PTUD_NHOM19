@@ -15,6 +15,13 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
+import iuh.se.nhom19.entity.record.GoiDieuTri;
+import iuh.se.nhom19.entity.record.KhoanThuKeHoach;
+import iuh.se.nhom19.entity.record.ThongTinNhanSu;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.*;
 
 /**
@@ -176,6 +183,12 @@ public class KiemThuSQLPrompt0206 {
                 && daNgung.getThoiGianThucHien() == 30, "Cập nhật nhanh chỉ ghi trạng thái dịch vụ xuống SQL");
         can(tiepNhan.layDichVuDatLich().stream().noneMatch(d -> "DV002".equals(d.getMaDV())),
                 "Dịch vụ ngừng áp dụng rời danh mục đặt lịch");
+        var dsTraCuu = new DichVuBUS(leTan).traCuuLeTan();
+        can(dsTraCuu.stream().anyMatch(d -> "DV001".equals(d.getMaDV()))
+                && dsTraCuu.stream().allMatch(DichVu::isDangApDung)
+                && dsTraCuu.stream().noneMatch(d -> "DV002".equals(d.getMaDV())),
+                "Tra cứu của Lễ tân chỉ trả dịch vụ đang áp dụng");
+        biChan(() -> new DichVuBUS(yTa).traCuuLeTan(), "Y tá không dùng điểm tra cứu dịch vụ của Lễ tân");
         catalog.capNhatTrangThai("DV002", true);
         can(tiepNhan.layDichVuDatLich().stream().anyMatch(d -> "DV002".equals(d.getMaDV())),
                 "Dịch vụ được bật lại xuất hiện khi đặt lịch");
@@ -336,10 +349,117 @@ public class KiemThuSQLPrompt0206 {
         return b;
     }
 
+    private TiepNhanBUS leTanLuc(LocalDate ngay, String gio) {
+        return new TiepNhanBUS(leTan, Clock.fixed(ngay.atTime(LocalTime.parse(gio))
+                .atZone(dongHo.getZone()).toInstant(), dongHo.getZone()));
+    }
+
+    private void kiemTraKhachDenTre() throws Exception {
+        ketNoi.setAutoCommit(true);
+        LocalDate ngayHen = ngay.plusDays(42);
+        String ca = "PC-TAM-DEN-TRE";
+        String maNhaSi = "NV098";
+        LenhDAO.ghi(ketNoiDAO(), """
+                INSERT dbo.NhanVien(maNV,hoTen,gioiTinh,ngaySinh,soDienThoai,chucVu)
+                VALUES(?,N'Nha sĩ kiểm tra khách trễ',N'Nam','19900101','0900000798','NHA_SI')
+                """, maNhaSi);
+        LenhDAO.ghi(ketNoiDAO(), """
+                INSERT dbo.PhanCong(maPC,maNV,maPhong,ngayLam,gioBatDau,gioKetThuc,caLam)
+                VALUES(?,?,'PK001',?,'08:00','12:00','SANG')
+                """, ca, maNhaSi, ngayHen);
+        LichHen som = lich("0900000721", "08:15");
+        LichHen sau = lich("0900000722", "09:10");
+        LichHen lienKe = lich("0900000723", "09:35");
+        LichHen hetCho = lich("0900000724", "11:20");
+        LichHen hetCa = lich("0900000725", "11:45");
+        TiepNhanBUS dat = leTanLuc(ngayHen, "08:00");
+        for (LichHen h : List.of(som, sau, lienKe, hetCho, hetCa)) {
+            h.setNgayHen(ngayHen);
+            dat.luuLich(h, ca);
+        }
+        TiepNhanBUS denTre = leTanLuc(ngayHen, "08:21");
+        can(denTre.layLich(ngayHen, ngayHen).stream()
+                .anyMatch(h -> h.getMaLH().equals(som.getMaLH()) && h.getTrangThai().conChoTiepNhan()),
+                "Qua giờ hẹn vẫn chờ tiếp nhận khi còn đủ thời lượng trong ca");
+        PhieuKham phieu = denTre.tiepNhan(som.getMaLH(), ca, benhNhan(som.getSoDienThoai()), "Đến trễ");
+        var daNhan = denTre.layLich(ngayHen, ngayHen, true).stream()
+                .filter(h -> h.getMaLH().equals(som.getMaLH())).findFirst().orElseThrow();
+        can(phieu.getThoiDiemTiepNhan().equals(ngayHen.atTime(8, 21))
+                && daNhan.getTrangThai() == TrangThaiLichHen.DA_DEN && daNhan.getGioBatDau().equals(LocalTime.of(8, 15)),
+                "Tiếp nhận trễ giữ giờ hẹn gốc và ghi giờ tiếp nhận thực tế");
+        LichHen chen = lich("0900000726", "08:43");
+        chen.setNgayHen(ngayHen);
+        biChanNghiepVu(() -> denTre.luuLich(chen, ca), "10 phút đệm",
+                "Khoảng bận sau tiếp nhận trễ dùng giờ thực tế khi kiểm tra lịch mới");
+        ketNoi.setAutoCommit(true);
+        new PhieuKhamDAO().batDau(ketNoiDAO(), phieu.getMaPhieuKham(), maNhaSi, ngayHen.atTime(8, 22));
+        biChanNghiepVu(() -> leTanLuc(ngayHen, "09:11")
+                .tiepNhan(sau.getMaLH(), ca, benhNhan(sau.getSoDienThoai()), "Đến trễ"),
+                "Lịch vẫn chờ tiếp nhận", "Không nhận ngay khi không đủ khoảng đệm trước lịch kế tiếp");
+        biChanNghiepVu(() -> leTanLuc(ngayHen, "09:36")
+                .tiepNhan(lienKe.getMaLH(), ca, benhNhan(lienKe.getSoDienThoai()), "Đến trễ"),
+                "còn lượt đang khám", "Nha sĩ đang khám thì giữ lịch đến trễ ở trạng thái chờ");
+        ketNoi.setAutoCommit(true);
+        LenhDAO.ghi(ketNoiDAO(), """
+                UPDATE dbo.PhieuKham SET trangThaiKham='DA_KHAM',thoiDiemHoanTat=? WHERE maPhieuKham=?
+                """, ngayHen.atTime(9, 38), phieu.getMaPhieuKham());
+        can(leTanLuc(ngayHen, "09:48").tiepNhan(lienKe.getMaLH(), ca, benhNhan(lienKe.getSoDienThoai()), "Đến trễ")
+                .getTrangThaiKham() == TrangThaiKham.CHO_KHAM, "Nha sĩ hoàn tất lượt trước và đủ đệm thì tiếp nhận được");
+        biChanNghiepVu(() -> leTanLuc(ngayHen, "11:22")
+                .tiepNhan(hetCho.getMaLH(), ca, benhNhan(hetCho.getSoDienThoai()), "Đến trễ"),
+                "Lịch đã chuyển sang Đã hủy", "Ca còn mở nhưng kín mọi khoảng đủ thời lượng thì hủy");
+        can(leTanLuc(ngayHen, "11:46").layLich(ngayHen, ngayHen, true).stream()
+                .anyMatch(h -> h.getMaLH().equals(hetCa.getMaLH()) && h.getTrangThai() == TrangThaiLichHen.DA_HUY)
+                && dem("SELECT COUNT(*) FROM dbo.PhieuKham WHERE maLH='" + hetCho.getMaLH()
+                        + "' OR maLH='" + hetCa.getMaLH() + "'") == 0,
+                "Tự hủy khi ca không còn đủ thời lượng, không cấp phiếu khám");
+        LocalDate ngayKhac = ngayHen.plusDays(1);
+        String caKhac = "PC-TAM-QUA-NGAY";
+        LenhDAO.ghi(ketNoiDAO(), """
+                INSERT dbo.PhanCong(maPC,maNV,maPhong,ngayLam,gioBatDau,gioKetThuc,caLam)
+                VALUES(?,?,'PK001',?,'08:00','12:00','SANG')
+                """, caKhac, maNhaSi, ngayKhac);
+        LichHen quaNgay = lich("0900000727", "08:30");
+        LichHen coTheNhan = lich("0900000728", "10:50");
+        LichHen coTheXongSom = lich("0900000729", "11:20");
+        coTheXongSom.setDichVuDuKien(List.of(new DichVuLichHen("DV002", "Lấy cao răng", 30)));
+        for (LichHen h : List.of(quaNgay, coTheNhan, coTheXongSom)) {
+            h.setNgayHen(ngayKhac);
+            leTanLuc(ngayKhac, "08:00").luuLich(h, caKhac);
+        }
+        PhieuKham dangKham = leTanLuc(ngayKhac, "11:20").tiepNhan(coTheXongSom.getMaLH(), caKhac,
+                benhNhan(coTheXongSom.getSoDienThoai()), "Khám đúng hẹn");
+        ketNoi.setAutoCommit(true);
+        new PhieuKhamDAO().batDau(ketNoiDAO(), dangKham.getMaPhieuKham(), maNhaSi, ngayKhac.atTime(11, 20));
+        var denSau = leTanLuc(ngayKhac, "11:21");
+        can(denSau.layLich(ngayKhac, ngayKhac).stream()
+                .anyMatch(h -> h.getMaLH().equals(coTheNhan.getMaLH()) && h.getTrangThai().conChoTiepNhan()),
+                "Giữ chờ tiếp nhận nếu lượt đang khám có thể kết thúc đủ sớm để đón khách trễ");
+        biChanNghiepVu(() -> denSau.tiepNhan(coTheNhan.getMaLH(), caKhac, benhNhan(coTheNhan.getSoDienThoai()), "Đến trễ"),
+                "Lịch vẫn chờ tiếp nhận", "Lễ tân đợi nha sĩ hoàn tất lượt trước thay vì hủy theo giờ dự kiến");
+        ketNoi.setAutoCommit(true);
+        LenhDAO.ghi(ketNoiDAO(), """
+                UPDATE dbo.PhieuKham SET trangThaiKham='DA_KHAM',thoiDiemHoanTat=? WHERE maPhieuKham=?
+                """, ngayKhac.atTime(11, 25), dangKham.getMaPhieuKham());
+        can(leTanLuc(ngayKhac, "11:35").tiepNhan(coTheNhan.getMaLH(), caKhac,
+                benhNhan(coTheNhan.getSoDienThoai()), "Đến trễ").getTrangThaiKham() == TrangThaiKham.CHO_KHAM,
+                "Tiếp nhận khách trễ sau khi nha sĩ khám xong sớm và hết giờ đệm");
+        can(leTanLuc(ngayKhac.plusDays(1), "08:00").layLich(ngayKhac, ngayKhac, true).stream()
+                .anyMatch(h -> h.getMaLH().equals(quaNgay.getMaLH()) && h.getTrangThai() == TrangThaiLichHen.DA_HUY),
+                "Qua ngày hẹn tự hủy lịch chưa tiếp nhận");
+    }
+
     private void kiemTraLuot() throws Exception {
         TiepNhanBUS tiep = new TiepNhanBUS(leTan, dongHo);
         LichHen a = lich("0900000011", "18:30");
-        a.setMaLH(tiep.luuLich(a, "PC-TAM-NS"));
+        lenh("UPDATE dbo.DichVu SET thoiGianThucHien=25 WHERE maDV='DV001'");
+        ketNoi.commit();
+        biChanNghiepVu(() -> tiep.luuLich(a, "PC-TAM-NS", 15), "đổi từ 15 thành 25",
+                "Đổi thời lượng sau xác nhận bắt buộc lễ tân xác nhận lại");
+        can(dem("SELECT COUNT(*) FROM dbo.LichHen") == 0, "Thời lượng đổi không ghi lịch hẹn");
+        lenh("UPDATE dbo.DichVu SET thoiGianThucHien=15 WHERE maDV='DV001'");
+        ketNoi.commit();
+        a.setMaLH(tiep.luuLich(a, "PC-TAM-NS", 15));
         can(dem("SELECT COUNT(*) FROM dbo.LichHen") == 1, "A1 Đặt lịch mới");
         a.setGioBatDau(LocalTime.of(18, 45));
         tiep.luuLich(a, "PC-TAM-NS");
@@ -360,6 +480,22 @@ public class KiemThuSQLPrompt0206 {
         b.setMaLH(tiep.luuLich(b, "PC-TAM-NS"));
         can(dem("SELECT COUNT(*) FROM dbo.LichHen") == 2, "A8 Đặt cùng giờ/SĐT lịch đã hủy");
         biChan(() -> tiep.luuLich(lich("0900000012", "18:45"), "PC-TAM-NS"), "A9 Trùng lịch còn hiệu lực");
+        biChanNghiepVu(() -> tiep.luuLich(lich("0900000012", "18:21"), "PC-TAM-NS"), "10 phút đệm",
+                "Chặn lịch kết thúc chỉ cách lịch sau 9 phút");
+        biChanNghiepVu(() -> tiep.luuLich(lich("0900000012", "19:09"), "PC-TAM-NS"), "10 phút đệm",
+                "Chặn lịch bắt đầu chỉ cách lịch trước 9 phút");
+        String maLienKe = tiep.luuLich(lich("0900000012", "19:10"), "PC-TAM-NS");
+        can(dem("SELECT COUNT(*) FROM dbo.LichHen WHERE maLH='" + maLienKe + "' AND gioBatDau='19:10'") == 1,
+                "Đặt lịch thành công khi cách lịch trước đúng 10 phút");
+        lenh("UPDATE dbo.LichHen SET gioBatDau='19:05',gioKetThuc='19:20' WHERE maLH='" + maLienKe + "'");
+        ketNoi.commit();
+        b.setLyDoKham("Cập nhật nội dung lịch cũ");
+        can(b.getMaLH().equals(tiep.luuLich(b, "PC-TAM-NS")), "Lịch cũ thiếu đệm vẫn sửa được nội dung");
+        b.setGioBatDau(LocalTime.of(18, 46));
+        biChanNghiepVu(() -> tiep.luuLich(b, "PC-TAM-NS"), "10 phút đệm",
+                "Đổi giờ lịch cũ phải thỏa thời gian đệm");
+        b.setGioBatDau(LocalTime.of(18, 45));
+        tiep.huyLich(maLienKe);
         biChan(() -> tiep.luuLich(lich("0900000012", "19:00"), "CA-SAI"), "A10 Ca không hợp lệ");
         biChan(() -> tiep.luuLich(lich("tên bệnh nhân", "19:00"), "PC-TAM-NS"), "A11 SĐT sai");
         PhieuKham p = tiep.tiepNhan(b.getMaLH(), "PC-TAM-NS", benhNhan(b.getSoDienThoai()), "Khám");
@@ -396,13 +532,36 @@ public class KiemThuSQLPrompt0206 {
         can(kham.xoaDichVu(p.getMaPhieuKham(), maCT).isEmpty(), "D1 Xóa DV001");
         can(kham.layPhieu(p.getMaPhieuKham()).getDanhSachDichVu().isEmpty(), "D2 Tải lại không thêm DV001");
         can(dem("SELECT COUNT(*) FROM dbo.DichVu WHERE maDV='DV001'") == 1
-                && dem("SELECT COUNT(*) FROM dbo.LichHenDichVu") == 2, "D3 Giữ danh mục/dự kiến");
+                && dem("SELECT COUNT(*) FROM dbo.LichHenDichVu WHERE maLH IN ('" + a.getMaLH()
+                        + "','" + b.getMaLH() + "')") == 2, "D3 Giữ danh mục/dự kiến");
         ds = kham.luuDichVu(p.getMaPhieuKham(), null, "DV002", 2, "");
         can(ds.getFirst().tinhThanhTien().compareTo(new BigDecimal("500000")) == 0, "D4 Số lượng và thành tiền");
         can(kham.xoaDichVu(p.getMaPhieuKham(), ds.getFirst().getMaCTPK()).isEmpty(), "D5 Xóa dịch vụ thường");
         ds = kham.luuDichVu(p.getMaPhieuKham(), null, "DV001", 1, "");
         maCT = ds.getFirst().getMaCTPK();
-        kham.hoanTatKham(p.getMaPhieuKham(), "Lâm sàng", "Chẩn đoán", "", false);
+        var dichVuGoc = ds.getFirst().getDichVu();
+        var gioKetThucThucTe = LocalTime.of(18, 52);
+        new KhamBenhBUS(nhaSi, dongHo(ngay, gioKetThucThucTe))
+                .hoanTatKham(p.getMaPhieuKham(), "Lâm sàng", "Chẩn đoán", "", false);
+        var tiepSauKhiKham = new TiepNhanBUS(leTan, dongHo(ngay, LocalTime.of(18, 54)));
+        var lichCapNhat = tiepSauKhiKham.layLich(ngay, ngay);
+        var henDaKham = lichCapNhat.stream().filter(h -> b.getMaLH().equals(h.getMaLH())).findFirst().orElseThrow();
+        can(ngay.atTime(gioKetThucThucTe).equals(henDaKham.getThoiDiemHoanTatKham())
+                && LocalTime.of(19, 0).equals(henDaKham.getGioKetThuc())
+                && QuyTacDatLich.gioTrong(ca, 15, lichCapNhat, null, ngay.atTime(18, 54))
+                        .contains(LocalTime.of(19, 2)), "Lịch thực tế mở giờ theo phiếu đã hoàn tất và giữ giờ hẹn gốc");
+        biChanNghiepVu(() -> tiepSauKhiKham.luuLich(lich("0900000069", "19:01"), "PC-TAM-NS"),
+                "10 phút đệm", "Chưa đủ 10 phút sau khi khám xong thì chưa đặt được");
+        String maHenSom = tiepSauKhiKham.luuLich(lich("0900000069", "19:02"), "PC-TAM-NS");
+        can(dem("SELECT COUNT(*) FROM dbo.LichHen WHERE maLH='" + maHenSom + "' AND gioBatDau='19:02'") == 1,
+                "Đặt được lịch khi đủ đệm từ giờ hoàn tất thực tế");
+        tiepSauKhiKham.huyLich(maHenSom);
+        lenh("UPDATE dbo.DichVu SET tenDV=N'Khám lúc lập hóa đơn',donViTinh=N'Buổi',donGia=123456 WHERE maDV='DV001'");
+        ketNoi.commit();
+        var dongPhieu = kham.layPhieu(p.getMaPhieuKham()).getDanhSachDichVu().getFirst();
+        can(dichVuGoc.getTenDV().equals(dongPhieu.getTenDichVuKhiKham())
+                && dichVuGoc.getDonViTinh().equals(dongPhieu.getDonViKhiKham()),
+                "Phiếu đã chốt giữ tên và đơn vị khi khám");
         ThuNganBUS thu = new ThuNganBUS(leTan);
         can(thu.layChoLap().size() == 1, "D6 Phiếu sang thu ngân");
         HoaDon hd = thu.lapHoaDon(p.getMaPhieuKham());
@@ -416,6 +575,20 @@ public class KiemThuSQLPrompt0206 {
         can(dem("SELECT COUNT(*) FROM dbo.ThanhToan") == 0, "D11 Lỗi thu tiền không lưu dở");
         thu.thanhToan(hd.getMaHD(), PhuongThucThanhToan.TIEN_MAT, new BigDecimal("200000"));
         can(thu.layHoaDon(hd.getMaHD()).getTrangThai() == TrangThaiHoaDon.DA_THANH_TOAN, "D12 Thanh toán đủ");
+        lenh("UPDATE dbo.DichVu SET tenDV=N'Khám sau thanh toán',donGia=456789 WHERE maDV='DV001'");
+        ketNoi.commit();
+        var hoaDonDaThu = thu.layHoaDon(hd.getMaHD());
+        var dongHoaDon = hoaDonDaThu.getChiTiet().getFirst();
+        can("Khám lúc lập hóa đơn".equals(dongHoaDon.getTenDichVu())
+                && dongHoaDon.getDonGiaApDung().compareTo(new BigDecimal("150000")) == 0 && dongHoaDon.getSoLuong() == 1,
+                "Đổi danh mục không đổi tên lúc lập, giá áp dụng và số lượng trên hóa đơn đã thu");
+        can(dongHoaDon.getHoaDon() == hoaDonDaThu
+                && dongHoaDon.getChiTietPhieuKham().getPhieuKham() == hoaDonDaThu.getPhieuKham()
+                && dichVuGoc.getMaDV().equals(dongHoaDon.getChiTietPhieuKham().getDichVu().getMaDV()),
+                "Tải hóa đơn dựng lại các quan hệ object tới phiếu khám và dịch vụ");
+        LenhDAO.ghi(ketNoiDAO(), "UPDATE dbo.DichVu SET tenDV=?,donViTinh=?,donGia=? WHERE maDV='DV001'",
+                dichVuGoc.getTenDV(), dichVuGoc.getDonViTinh(), dichVuGoc.getDonGia());
+        ketNoi.commit();
         biChan(() -> thu.thanhToan(hd.getMaHD(), PhuongThucThanhToan.TIEN_MAT, new BigDecimal("200000")),
                 "D13 Thu tiền lần hai");
         PhieuKham walk = tiep.tiepNhan(null, "PC-TAM-NS", benhNhan("0900000013"), "Không hẹn");
@@ -456,6 +629,30 @@ public class KiemThuSQLPrompt0206 {
         var p = bus.layPhieuKhamQuanLy(maBN, daKham.getMaPhieuKham());
         can("Chẩn đoán".equals(p.getChanDoan()) && p.getDanhSachDichVu().size() == 1,
                 "Quản lý đọc chẩn đoán và dịch vụ của phiếu đã hoàn tất");
+        var hoSoLeTan = new HoSoBenhNhanBUS(leTan);
+        can(hoSoLeTan.timDanhSachLeTan("", null).getFirst().benhNhan().getMaBN().equals(maBN)
+                && hoSoLeTan.timDanhSachLeTan(chuaCo.getMaBN(), true).isEmpty()
+                && hoSoLeTan.timDanhSachLeTan(chuaCo.getMaBN(), false).getFirst().benhNhan().getMaBN().equals(chuaCo.getMaBN()),
+                "Lễ tân lọc bệnh án và sắp bệnh nhân theo lượt khám đã hoàn tất gần nhất");
+        can(hoSoLeTan.timDanhSachLeTan("benh nhan tam " + chuaCo.getSoDienThoai(), false).size() == 1,
+                "Lễ tân tìm được bệnh nhân theo họ tên gõ không dấu");
+        can(hoSoLeTan.timDanhSachLeTan(chuaCo.getSoDienThoai().substring(5), false).size() == 1
+                && hoSoLeTan.timDanhSachLeTan(benhAn.benhAn().getMaHSBA(), true).size() == 1,
+                "Lễ tân tìm theo một phần SĐT hoặc mã bệnh án");
+        can(hoSoLeTan.timDanhSachLeTan("%", null).isEmpty(), "Ký tự LIKE trong ô tìm được xử lý nguyên văn");
+        var benhAnLeTan = hoSoLeTan.layBenhAnLeTan(maBN);
+        can(benhAnLeTan.benhAn().getMaHSBA().equals(benhAn.benhAn().getMaHSBA())
+                && benhAnLeTan.lichSu().size() == 1 && hoSoLeTan.layBenhAnLeTan(chuaCo.getMaBN()).benhAn() == null
+                && hoSoLeTan.layPhieuKhamLeTan(maBN, p.getMaPhieuKham()).getChanDoan().equals(p.getChanDoan()),
+                "Lễ tân đọc hồ sơ bệnh án và chi tiết phiếu hoàn tất");
+        biChan(() -> hoSoLeTan.layPhieuKhamLeTan(chuaCo.getMaBN(), p.getMaPhieuKham()),
+                "Lễ tân bị chặn xem phiếu của bệnh nhân khác");
+        biChan(() -> hoSoLeTan.layPhieuKhamLeTan(dangCho.getBenhNhan().getMaBN(), dangCho.getMaPhieuKham()),
+                "Lễ tân bị chặn xem phiếu chưa hoàn tất qua bệnh án");
+        var hoSoYTa = new HoSoBenhNhanBUS(yTa);
+        biChan(() -> hoSoYTa.timDanhSachLeTan("", null), "Y tá không dùng bộ lọc bệnh nhân của Lễ tân");
+        biChan(() -> hoSoYTa.layBenhAnLeTan(maBN), "Y tá không dùng chức năng xem bệnh án của Lễ tân");
+        biChan(() -> hoSoYTa.layPhieuKhamLeTan(maBN, p.getMaPhieuKham()), "Y tá không dùng chức năng xem phiếu của Lễ tân");
         biChan(() -> bus.layPhieuKhamQuanLy(dangCho.getBenhNhan().getMaBN(), daKham.getMaPhieuKham()),
                 "Chặn xem phiếu khám qua sai mã bệnh nhân");
         biChan(() -> bus.layPhieuKhamQuanLy(dangCho.getBenhNhan().getMaBN(), dangCho.getMaPhieuKham()),
@@ -551,6 +748,15 @@ public class KiemThuSQLPrompt0206 {
         can(finance.theoSDT(p.getBenhNhan().getSoDienThoai()).getFirst().daThu().compareTo(new BigDecimal("6000000"))==0,"06 khoản thu cập nhật theo chứng từ");
         lenh("UPDATE dbo.DichVu SET donGia=999999 WHERE maDV='DV001'");ketNoi.commit();
         can(thu.layHoaDon(hd.getMaHD()).tinhTongTien().compareTo(new BigDecimal("6150000"))==0,"06 đổi giá danh mục không đổi snapshot hóa đơn");
+        var dongKhoanThu = thu.layHoaDon(hd.getMaHD()).getChiTiet().stream()
+                .filter(d -> d.getKhoanThu() != null).findFirst().orElseThrow();
+        var khoanThu = due.getFirst();
+        var giaoDichDaThu = thu.chiTietThu(p.getMaPhieuKham()).thanhToan();
+        can(dongKhoanThu.getKhoanThu().maKhoanThu().equals(khoanThu.maKhoanThu())
+                && dongKhoanThu.getTenDichVu().equals(khoanThu.ten())
+                && dongKhoanThu.getDonGiaApDung().compareTo(khoanThu.soTien()) == 0
+                && giaoDichDaThu.getHoaDon().getMaHD().equals(hd.getMaHD()),
+                "06 dòng khoản thu và giao dịch dựng lại quan hệ, hóa đơn giữ tên và giá đã lập");
         PhieuKham p2=tiep.tiepNhan(h.getMaLH(),"PC-TAM-NS",benhNhan(p.getBenhNhan().getSoDienThoai()),"Tái khám");kham.batDauKham(p2.getMaPhieuKham());
         can(kham.layDangKy(p2.getMaPhieuKham()).size()==1 && kham.layPhieu(p2.getMaPhieuKham()).getDanhSachDichVu().isEmpty(),"02 xem đề xuất không phát sinh chi tiết phiếu");
         can(rang.lay(p2.getMaPhieuKham(),p2.getMaPhieuKham()).isEmpty()&&rang.lay(p2.getMaPhieuKham(),p.getMaPhieuKham()).size()==2,"03 hai lần khám giữ lịch sử độc lập");
@@ -640,6 +846,9 @@ public class KiemThuSQLPrompt0206 {
         h2.setDichVuDuKien(List.of(new DichVuLichHen("DV002","Lấy cao răng",30)));
         biChanNghiepVu(()->nhan.luuLich(h2,ca),"lượt khám nguồn","12 chặn lưu trực tiếp đề xuất trước khi chốt lượt");
         kham.chotLuot(p1,b2,false,kham.xemTruoc(p1,b2,false));
+        can(dem("SELECT COUNT(*) FROM dbo.ChiTietPhieuKham WHERE maPhieuKham='" + p1
+                + "' AND tenDichVuKhiKham IS NOT NULL AND donViKhiKham IS NOT NULL") > 0,
+                "12 chốt lượt lưu tên và đơn vị của dịch vụ vào chi tiết phiếu");
         can("DANG_THUC_HIEN".equals(kham.dotCuaLuot(p1).trangThaiDot())
                 && khaThu(thu,p1)==null && kham.layPhieu(p1).getDanhSachDichVu().getFirst().isDaThucHien(),
                 "12 lượt đầu đóng dịch vụ chung, đợt vẫn mở và chưa thu");
@@ -744,21 +953,44 @@ public class KiemThuSQLPrompt0206 {
     private void kiemTraTrangThaiGoi(String maGoi, PhienDangNhap ns) throws Exception {
         var bus = new GoiDieuTriBUS(quanLy);
         var dao = new GoiDieuTriDAO();
+        var tiepNhan = new TiepNhanBUS(leTan);
         GoiDieuTri truoc = dao.tim(ketNoiDAO(), maGoi);
+        can(tiepNhan.layGoiDieuTriDatLich().stream().anyMatch(truoc::equals),
+                "Lễ tân xem được gói đang áp dụng và đầy đủ dịch vụ của gói");
+        biChan(() -> new TiepNhanBUS(yTa).layGoiDieuTriDatLich(), "Y tá không lấy danh mục gói của màn đặt lịch");
         biChan(() -> new GoiDieuTriBUS(leTan).capNhatTrangThai(maGoi, false),
                 "Lễ tân không được đổi trạng thái gói điều trị");
         biChanNghiepVu(() -> bus.capNhatTrangThai("GOI-KHONG-TON-TAI", false), "không còn tồn tại",
                 "Đổi trạng thái báo lỗi khi gói không tồn tại");
         bus.capNhatTrangThai(maGoi, false);
         GoiDieuTri daNgung = dao.tim(ketNoiDAO(), maGoi);
-        can(daNgung.equals(new GoiDieuTri(maGoi, truoc.ten(), truoc.gia(), truoc.ghiChu(), false, truoc.dichVu())),
+        can(daNgung.equals(new GoiDieuTri(maGoi, truoc.ten(), truoc.gia(), truoc.ghiChu(), false, truoc.cacDichVu())),
                 "Đổi nhanh trạng thái gói giữ giá, ghi chú và các dịch vụ trong gói");
         var chonGoi = new GoiDieuTriBUS(ns);
         can(chonGoi.danhSachChon().stream().noneMatch(g -> maGoi.equals(g.maGoi())),
                 "Danh mục của nha sĩ ẩn gói đã ngừng áp dụng");
+        can(tiepNhan.layGoiDieuTriDatLich().stream().noneMatch(g -> maGoi.equals(g.maGoi())),
+                "Danh mục đặt lịch ẩn gói đã ngừng áp dụng");
+        var traCuu = new GoiDieuTriBUS(leTan);
+        can(traCuu.traCuuLeTan().stream().noneMatch(g -> maGoi.equals(g.maGoi())),
+                "Tra cứu của Lễ tân ẩn gói ngừng áp dụng");
+        biChan(() -> new GoiDieuTriBUS(yTa).traCuuLeTan(), "Y tá không dùng điểm tra cứu gói của Lễ tân");
         bus.capNhatTrangThai(maGoi, true);
         can(chonGoi.danhSachChon().stream().anyMatch(g -> maGoi.equals(g.maGoi()))
-                && dao.tim(ketNoiDAO(), maGoi).equals(truoc), "Bật lại gói để nha sĩ chọn khi lập phác đồ");
+                && traCuu.traCuuLeTan().stream().anyMatch(truoc::equals)
+                && dao.tim(ketNoiDAO(), maGoi).equals(truoc), "Bật lại gói để lập phác đồ và tra cứu");
+        var dichVu = new DichVuDAO();
+        String maDV = truoc.dichVu().getFirst();
+        dichVu.capNhatTrangThai(ketNoiDAO(), maDV, false);
+        try {
+            can(tiepNhan.layGoiDieuTriDatLich().stream().noneMatch(g -> maGoi.equals(g.maGoi())),
+                    "Gói có dịch vụ ngừng áp dụng bị loại nguyên gói khi đặt lịch");
+            GoiDieuTri g = traCuu.traCuuLeTan().stream().filter(x -> maGoi.equals(x.maGoi())).findFirst().orElseThrow();
+            can(g.dangApDung() && g.dichVu().equals(truoc.dichVu().stream().filter(x -> !x.equals(maDV)).toList()),
+                    "Chi tiết gói đang áp dụng chỉ trả dịch vụ thành phần đang áp dụng");
+        } finally {
+            dichVu.capNhatTrangThai(ketNoiDAO(), maDV, true);
+        }
     }
 
     private void thoaThuanDieuTri() throws Exception {
@@ -783,7 +1015,7 @@ public class KiemThuSQLPrompt0206 {
         var quanLyGoi=new GoiDieuTriBUS(quanLy);
         var thu=new ThuNganBUS(leTan);
         BigDecimal gia=new BigDecimal("24000000"), motDot=new BigDecimal("6000000");
-        var goiMoi=new GoiDieuTri(null,"Điều trị bốn đợt",gia,"",true,List.of("DV012"));
+        var goiMoi=GoiDieuTri.tuMaDichVu(null,"Điều trị bốn đợt",gia,"",true,List.of("DV012"));
         biChan(()->new GoiDieuTriBUS(leTan).luu(goiMoi),"13 chỉ Quản lý cấu hình giá gói");
         String maGoi=quanLyGoi.luu(goiMoi);
         kiemTraTrangThaiGoi(maGoi, ns);
@@ -813,7 +1045,7 @@ public class KiemThuSQLPrompt0206 {
                         && tuVan.choTuVan().stream().anyMatch(h->h.maKHDT().equals(ma)),
                 "13 thứ tự, số buổi và danh sách tư vấn khớp");
         biChan(()->kham.ganDot(p,dot1),"13 chưa xác nhận thì chưa được liên kết đợt");
-        quanLyGoi.luu(new GoiDieuTri(maGoi,goiMoi.ten(),new BigDecimal("26000000"),"",true,List.of("DV002")));
+        quanLyGoi.luu(GoiDieuTri.tuMaDichVu(maGoi,goiMoi.ten(),new BigDecimal("26000000"),"",true,List.of("DV002")));
         var hoSo=tuVan.moTuVan(ma);
         can(hoSo.giaApDung().compareTo(gia)==0&&hoSo.dichVuBaoGom().equals(List.of("DV012")),
                 "13 giữ giá và dịch vụ của gói đã chuyển tư vấn khi danh mục đổi");
@@ -847,7 +1079,7 @@ public class KiemThuSQLPrompt0206 {
         var soDu=thu.chiTietThu(p2).goi().tong();
         can(soDu.daThu().compareTo(motDot)==0&&soDu.conLai().compareTo(gia.subtract(motDot))==0,
                 "13 chỉ tiền đợt được cộng vào tiến độ phác đồ");
-        String maChuaGia=quanLyGoi.luu(new GoiDieuTri(null,"Gói cần duyệt",null,"",true,List.of("DV012")));
+        String maChuaGia=quanLyGoi.luu(GoiDieuTri.tuMaDichVu(null,"Gói cần duyệt",null,"",true,List.of("DV012")));
         String p3=nhan.tiepNhan(null,ca,benhNhan(so),"Tư vấn gói cần duyệt").getMaPhieuKham();
         kham.batDauKham(p3);
         k.setMaGoiDieuTri(maChuaGia);
@@ -857,7 +1089,7 @@ public class KiemThuSQLPrompt0206 {
         String maChoDuyet=choDuyet.getMaKHDT();
         biChanNghiepVu(()->tuVan.luuTuVan(maChoDuyet,choDuyet.getCapNhat(),null,true,"",giaChoDuyet,true),
                 "Quản lý duyệt giá","13 không xác nhận gói chưa được Quản lý duyệt");
-        quanLyGoi.luu(new GoiDieuTri(maChuaGia,"Gói cần duyệt",gia,"",true,List.of("DV012")));
+        quanLyGoi.luu(GoiDieuTri.tuMaDichVu(maChuaGia,"Gói cần duyệt",gia,"",true,List.of("DV012")));
         can(tuVan.moTuVan(maChoDuyet).giaApDung().compareTo(gia)==0,"13 tư vấn đọc giá khi Quản lý duyệt");
         biChan(()->lenh("UPDATE dbo.KeHoachDieuTri SET trangThai='DANG_THUC_HIEN' WHERE maKHDT='"+maChoDuyet+"'"),
                 "13 CHECK chặn kích hoạt khi thiếu thỏa thuận");
@@ -1446,6 +1678,14 @@ public class KiemThuSQLPrompt0206 {
             can(true, "Migration 06 chạy trên bảng tạm");
             bai.lenh(migration);
             can(true, "Migration 06 chạy lại trên bảng tạm");
+            bai.lenh("ALTER TABLE dbo.ChiTietPhieuKham DROP COLUMN tenDichVuKhiKham, donViKhiKham");
+            migration = Files.readString(Path.of("database/19_CHOT_TEN_DICH_VU_KHI_KHAM.sql"), StandardCharsets.UTF_8)
+                    .replaceAll("(?m)^GO\\s*$", "");
+            bai.lenh(migration);
+            bai.lenh(migration);
+            can(GiaoDichDAO.coCot(bai.ketNoiDAO(), "ChiTietPhieuKham", "tenDichVuKhiKham")
+                    && GiaoDichDAO.coCot(bai.ketNoiDAO(), "ChiTietPhieuKham", "donViKhiKham"),
+                    "Migration 19 bổ sung cột cho schema cũ và chạy lại được");
             // BUS thực tế mở kết nối mới, không dùng các SET của phiên SSMS chạy migration.
             bai.lenh("SET NOCOUNT OFF; SET XACT_ABORT OFF;");
             List<Driver> cu = Collections.list(DriverManager.getDrivers());
@@ -1478,6 +1718,7 @@ public class KiemThuSQLPrompt0206 {
                 bai.baoGiaTheoRang();
                 bai.giaNhomVaBuoi();
                 bai.banNhapThieuGia();
+                bai.kiemTraKhachDenTre();
                 bai.nhanSuVaKhoaTaiKhoan();
             } finally {
                 if(!that.getAutoCommit())that.rollback();

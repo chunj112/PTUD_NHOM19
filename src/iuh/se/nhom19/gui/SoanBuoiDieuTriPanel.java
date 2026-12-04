@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
-import iuh.se.nhom19.entity.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
 import iuh.se.nhom19.entity.DichVu;
 
 final class SoanBuoiDieuTriPanel extends JPanel {

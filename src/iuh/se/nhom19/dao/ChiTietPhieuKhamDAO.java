@@ -13,10 +13,23 @@ public class ChiTietPhieuKhamDAO {
     public void nguonTinhPhi(Connection c,String phieu,String ct,String goi)throws SQLException {
         if(LenhDAO.ghi(c,"UPDATE dbo.ChiTietPhieuKham SET maKHDTBaoGom=? WHERE maPhieuKham=? AND maCTPK=?",goi,phieu,ct)!=1)throw new IllegalArgumentException("Dịch vụ không thuộc phiếu.");
     }
+
+    public void chotThongTinDichVu(Connection c, String maPhieu) throws SQLException {
+        if (!GiaoDichDAO.coCot(c, "ChiTietPhieuKham", "tenDichVuKhiKham")) return;
+        LenhDAO.ghi(c, """
+                UPDATE ct
+                SET tenDichVuKhiKham=COALESCE(ct.tenDichVuKhiKham,dv.tenDV),
+                    donViKhiKham=COALESCE(ct.donViKhiKham,dv.donViTinh)
+                FROM dbo.ChiTietPhieuKham ct JOIN dbo.DichVu dv ON dv.maDV=ct.maDV
+                WHERE ct.maPhieuKham=?
+                """, maPhieu);
+    }
+
     public List<ChiTietPhieuKham> layTheoPhieu(Connection ketNoi, String maPhieu) throws SQLException {
         boolean coPhamVi = GiaoDichDAO.coDotNhieuLuot(ketNoi);
         boolean coThucHien = GiaoDichDAO.coCot(ketNoi, "ChiTietPhieuKham", "daThucHien");
         boolean coGoi = GiaoDichDAO.coCot(ketNoi, "ChiTietPhieuKham", "maKHDTBaoGom");
+        boolean coThongTinKhiKham = GiaoDichDAO.coCot(ketNoi, "ChiTietPhieuKham", "tenDichVuKhiKham");
         boolean coNhom=DichVuDAO.coGiaNhom(ketNoi);
         String sql = """
                 SELECT ct.*,dv.tenDV,dv.donViTinh,dv.donGia,dv.dangApDung%s
@@ -41,6 +54,10 @@ public class ChiTietPhieuKhamDAO {
                     phieu.setMaPhieuKham(maPhieu);
                     chiTiet.setPhieuKham(phieu);
                     chiTiet.setDichVu(dichVu);
+                    if (coThongTinKhiKham) {
+                        chiTiet.setThongTinDichVuKhiKham(ketQua.getString("tenDichVuKhiKham"),
+                                ketQua.getString("donViKhiKham"));
+                    }
                     chiTiet.setSoLuong(ketQua.getInt("soLuong"));
                     chiTiet.setDonGiaApDung(ketQua.getBigDecimal("donGiaApDung"));
                     chiTiet.setGhiChu(ketQua.getString("ghiChu"));

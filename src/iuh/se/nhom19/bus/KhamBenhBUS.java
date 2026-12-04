@@ -21,6 +21,9 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.ChucVu;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.PhienDangNhap;
 import iuh.se.nhom19.utils.ThoiGian;
 
@@ -49,8 +52,8 @@ public class KhamBenhBUS {
         }
 
         public static ServiceSnapshot tu(ChiTietPhieuKham d) {
-            return new ServiceSnapshot(d.getMaCTPK(),d.getDichVu().getMaDV(),d.getDichVu().getTenDV(),
-                    d.getDichVu().getDonViTinh(),d.getSoLuong(),d.getDonGiaApDung(),d.getMaKHDTBaoGom(),
+            return new ServiceSnapshot(d.getMaCTPK(),d.getDichVu().getMaDV(),d.getTenDichVuKhiKham(),
+                    d.getDonViKhiKham(),d.getSoLuong(),d.getDonGiaApDung(),d.getMaKHDTBaoGom(),
                     d.getRang(),d.getPhamViHam(),d.getGhiChu(),d.getMaDotBaoGom(),d.isDaThucHien());
         }
     }
@@ -509,6 +512,10 @@ public class KhamBenhBUS {
                 // Kiểm tra dưới khóa để tránh hoàn tất theo trạng thái dịch vụ cũ ở cửa sổ khác.
                 if (dichVuDaLuu.isEmpty() != xacNhanKhongTinhPhi)
                     throw new IllegalArgumentException("Danh sách dịch vụ đã thay đổi. Mở lại phiếu và xác nhận.");
+                if (!dichVuDaLuu.isEmpty()) {
+                    chiTietDAO.chotThongTinDichVu(ketNoi, maPhieu);
+                    dichVuDaLuu = chiTietDAO.layTheoPhieu(ketNoi, maPhieu);
+                }
                 phieuDAO.hoanTat(ketNoi, maPhieu, maNhaSi(), lamSan, chanDoan, ghiChu, LocalDateTime.now(dongHo));
                 DeXuatTaiKhamBUS.kham(ketNoi,phieu,true);
                 phieu.setTinhTrangLamSan(lamSan);
@@ -730,6 +737,7 @@ public class KhamBenhBUS {
                 if (daXem != null) {
                     var luc = LocalDateTime.now(dongHo);
                     chiTietDAO.xacNhanCaPhieu(c,maPhieu);
+                    chiTietDAO.chotThongTinDichVu(c,maPhieu);
                     phieuDAO.hoanTat(c,maPhieu,maNhaSi(),b.lamSan(),thucTe.chanDoan(),b.ghiChu(),luc);
                     if (chotDot) new DotDieuTriDAO().hoanThanh(c,thucTe.dot().maDot(),maPhieu,maNhaSi(),luc);
                 }

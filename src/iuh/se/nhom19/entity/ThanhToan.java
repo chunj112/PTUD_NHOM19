@@ -7,7 +7,7 @@ import iuh.se.nhom19.entity.enums.*;
 
 public class ThanhToan {
     private String maThanhToan;
-    private String maHD;
+    private HoaDon hoaDon;
     private LocalDateTime ngayThanhToan;
     private PhuongThucThanhToan phuongThucThanhToan;
     private TrangThaiThanhToan trangThaiThanhToan;
@@ -21,7 +21,7 @@ public class ThanhToan {
             PhuongThucThanhToan phuongThucThanhToan, TrangThaiThanhToan trangThaiThanhToan, BigDecimal soTien,
             String maGiaoDich) {
         this.maThanhToan = maThanhToan;
-        this.maHD = maHD;
+        setMaHD(maHD);
         this.ngayThanhToan = ngayThanhToan;
         this.phuongThucThanhToan = phuongThucThanhToan;
         this.trangThaiThanhToan = trangThaiThanhToan;
@@ -38,12 +38,15 @@ public class ThanhToan {
     }
 
     public String getMaHD() {
-        return maHD;
+        return ThamChieu.ma(hoaDon, HoaDon::getMaHD);
     }
 
     public void setMaHD(String maHD) {
-        this.maHD = maHD;
+        hoaDon = ThamChieu.tuMa(maHD, HoaDon::new, HoaDon::setMaHD);
     }
+
+    public HoaDon getHoaDon() { return hoaDon; }
+    public void setHoaDon(HoaDon hoaDon) { this.hoaDon = hoaDon; }
 
     public LocalDateTime getNgayThanhToan() {
         return ngayThanhToan;

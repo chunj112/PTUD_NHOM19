@@ -7,6 +7,7 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.ThongTinBenhNhan;
 import iuh.se.nhom19.utils.*;
 
 public class HoSoBenhNhanBUS {
@@ -16,7 +17,7 @@ public class HoSoBenhNhanBUS {
     private final HoSoBenhAnDAO benhAnDAO = new HoSoBenhAnDAO();
     private final PhieuKhamDAO phieuKhamDAO = new PhieuKhamDAO();
 
-    public record BenhAnQuanLy(HoSoBenhAn benhAn, List<PhieuKham> lichSu) { }
+    public record BenhAnVaLichSu(HoSoBenhAn benhAn, List<PhieuKham> lichSu) { }
 
     public HoSoBenhNhanBUS(PhienDangNhap phien) {
         this.phien = phien;
@@ -90,17 +91,40 @@ public class HoSoBenhNhanBUS {
         }
     }
 
-    public BenhAnQuanLy layBenhAnQuanLy(String maBN) throws SQLException, IOException {
+    public List<ThongTinBenhNhan> timDanhSachLeTan(String tu, Boolean coBenhAn) throws SQLException, IOException {
         try (Connection c = ConnectDB.layKetNoi()) {
-            QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+            QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
+            return dao.timDanhSachBenhAn(c, tu == null ? "" : tu.strip(), coBenhAn);
+        }
+    }
+
+    public BenhAnVaLichSu layBenhAnQuanLy(String maBN) throws SQLException, IOException {
+        return layBenhAn(maBN, ChucVu.NHAN_VIEN_QUAN_LY);
+    }
+
+    public BenhAnVaLichSu layBenhAnLeTan(String maBN) throws SQLException, IOException {
+        return layBenhAn(maBN, ChucVu.LE_TAN);
+    }
+
+    private BenhAnVaLichSu layBenhAn(String maBN, ChucVu chucVu) throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, chucVu);
             HoSoBenhAn benhAn = benhAnDAO.timTheoBenhNhan(c, maBN, false);
-            return new BenhAnQuanLy(benhAn, benhAn == null ? List.of() : phieuKhamDAO.layLichSu(c, maBN));
+            return new BenhAnVaLichSu(benhAn, benhAn == null ? List.of() : phieuKhamDAO.layLichSu(c, maBN));
         }
     }
 
     public PhieuKham layPhieuKhamQuanLy(String maBN, String maPhieu) throws SQLException, IOException {
+        return layPhieuKham(maBN, maPhieu, ChucVu.NHAN_VIEN_QUAN_LY);
+    }
+
+    public PhieuKham layPhieuKhamLeTan(String maBN, String maPhieu) throws SQLException, IOException {
+        return layPhieuKham(maBN, maPhieu, ChucVu.LE_TAN);
+    }
+
+    private PhieuKham layPhieuKham(String maBN, String maPhieu, ChucVu chucVu) throws SQLException, IOException {
         try (Connection c = ConnectDB.layKetNoi()) {
-            QuyenBUS.kiemTra(c, phien, ChucVu.NHAN_VIEN_QUAN_LY);
+            QuyenBUS.kiemTra(c, phien, chucVu);
             PhieuKham p = phieuKhamDAO.timTheoMa(c, maPhieu, false);
             if (p == null || !p.getBenhNhan().getMaBN().equals(maBN) || p.getTrangThaiKham() != TrangThaiKham.DA_KHAM)
                 throw new IllegalArgumentException("Không tìm thấy phiếu khám đã hoàn tất của bệnh nhân này.");

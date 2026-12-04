@@ -30,7 +30,7 @@ final class TuVanDieuTriGUI extends JPanel {
         @Override public boolean isCellEditable(int r,int c) { return false; }
     };
     private final JTable bang=new JTable(model);
-    private final JTextField sdt=new JTextField();
+    private final JTextField sdt = new ONhapSoDienThoai();
     private final JButton mo=PhongCachLichHen.nut("Tư vấn & xác nhận",true);
     private List<KeHoachDieuTriDAO.HangTuVan> ds=List.of();
 

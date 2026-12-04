@@ -4,7 +4,7 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 import iuh.se.nhom19.entity.BenhNhan;
-import iuh.se.nhom19.entity.ThongTinBenhNhan;
+import iuh.se.nhom19.entity.record.ThongTinBenhNhan;
 
 public class BenhNhanDAO {
     public BenhNhan timTheoSDT(Connection c, String dt) throws SQLException {
@@ -38,7 +38,11 @@ public class BenhNhanDAO {
     }
 
     public List<ThongTinBenhNhan> layDanhSachQuanLy(Connection c) throws SQLException {
-        return LenhDAO.doc(c, """
+        return timDanhSachBenhAn(c, "", null);
+    }
+
+    public List<ThongTinBenhNhan> timDanhSachBenhAn(Connection c, String tu, Boolean coBenhAn) throws SQLException {
+        String sql = """
                 SELECT b.*, h.maHSBA FROM dbo.BenhNhan b
                 LEFT JOIN dbo.HoSoBenhAn h ON h.maBN=b.maBN
                 LEFT JOIN (
@@ -47,8 +51,22 @@ public class BenhNhanDAO {
                     WHERE trangThaiKham='DA_KHAM'
                     GROUP BY maBN
                 ) k ON k.maBN=b.maBN
-                ORDER BY k.lanKhamGanNhat DESC,b.hoTen,b.maBN
-                """, r -> new ThongTinBenhNhan(doc(r), r.getString("maHSBA")));
+                WHERE 1=1
+                """;
+        if (coBenhAn != null)
+            sql += coBenhAn ? " AND h.maHSBA IS NOT NULL" : " AND h.maHSBA IS NULL";
+        List<String> thamSo = new ArrayList<>();
+        if (!tu.isBlank()) {
+            sql += """
+                     AND (b.maBN LIKE ? ESCAPE '~' OR b.hoTen COLLATE Latin1_General_100_CI_AI LIKE ? ESCAPE '~'
+                          OR b.soDienThoai LIKE ? ESCAPE '~' OR h.maHSBA LIKE ? ESCAPE '~')
+                    """;
+            String mau = mauTim(tu);
+            thamSo.addAll(List.of(mau, mau, mau, mau));
+        }
+        sql += " ORDER BY k.lanKhamGanNhat DESC,b.hoTen,b.maBN";
+        return LenhDAO.doc(c, sql, r -> ThongTinBenhNhan.tuMaBenhAn(doc(r), r.getString("maHSBA")),
+                thamSo.toArray());
     }
 
     public BenhNhan timTheoMa(Connection c, String maBN) throws SQLException {
@@ -91,7 +109,7 @@ public class BenhNhanDAO {
         java.util.List<BenhNhan> ds = new java.util.ArrayList<>();
         if (tu == null || tu.isBlank())
             return ds;
-        String mau = "%" + tu.replace("~", "~~").replace("%", "~%").replace("_", "~_").replace("[", "~[") + "%";
+        String mau = mauTim(tu);
         try (PreparedStatement s = c.prepareStatement("""
                 SELECT * FROM dbo.BenhNhan
                 WHERE maBN LIKE ? ESCAPE '~' OR hoTen LIKE ? ESCAPE '~' OR soDienThoai LIKE ? ESCAPE '~'
@@ -106,6 +124,10 @@ public class BenhNhanDAO {
             }
         }
         return ds;
+    }
+
+    private static String mauTim(String tu) {
+        return "%" + tu.replace("~", "~~").replace("%", "~%").replace("_", "~_").replace("[", "~[") + "%";
     }
 
     public void capNhat(Connection c, BenhNhan b) throws SQLException {

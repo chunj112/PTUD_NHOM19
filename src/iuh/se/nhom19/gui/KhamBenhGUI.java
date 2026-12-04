@@ -14,6 +14,9 @@ import iuh.se.nhom19.bus.*;
 import iuh.se.nhom19.dao.DotDieuTriDAO;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.*;
 
 /** Một phiên khám giữ bản nhập khi mở hồ sơ, sơ đồ răng và màn rà soát. */
@@ -288,10 +291,10 @@ public class KhamBenhGUI extends JPanel {
                 String nguon=k==null?(d.getMaDotBaoGom()==null?"Đã chuyển sang phác đồ":"Đã bao gồm trong phác đồ")
                         :k.getTrangThai()==TrangThaiKeHoach.DANG_THUC_HIEN||k.getTrangThai()==TrangThaiKeHoach.HOAN_THANH
                         ?"Đã bao gồm trong phác đồ":k.getTrangThai().toString();
-                dichVuGoiModel.addRow(new Object[]{d.getDichVu().getTenDV(),phamVi,soLuong,nguon});
+                dichVuGoiModel.addRow(new Object[]{d.getTenDichVuKhiKham(),phamVi,soLuong,nguon});
             } else {
                 cacDong.add(nhom);
-                dichVuModel.addRow(new Object[]{d.getDichVu().getTenDV(),phamVi,soLuong,
+                dichVuModel.addRow(new Object[]{d.getTenDichVuKhiKham(),phamVi,soLuong,
                         nhom.size()>1?"Theo nhóm răng":ThoiGian.tien(d.getDonGiaApDung()),ThoiGian.tien(thanhTien)});
             }
         }
@@ -556,7 +559,7 @@ public class KhamBenhGUI extends JPanel {
             GiaoDienChung.them(c,GiaoDienChung.chu(html("Nha sĩ: "+x.getNhaSi().getHoTen()),13,false));
             GiaoDienChung.them(c,GiaoDienChung.chu(html("Chẩn đoán: "+chu(x.getChanDoan())),13,false));
             GiaoDienChung.them(c,GiaoDienChung.chu(html("Dịch vụ: "+String.join(", ",x.getDanhSachDichVu()
-                    .stream().map(y->y.getDichVu().getTenDV()).toList())),13,false));
+                    .stream().map(ChiTietPhieuKham::getTenDichVuKhiKham).toList())),13,false));
             GiaoDienChung.them(p,the(x.getMaPhieuKham()+" · "+x.getNgayKham().format(ngay),c));
         }
         dialog("Lịch sử khám",p,true).setVisible(true);

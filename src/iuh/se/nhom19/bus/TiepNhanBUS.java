@@ -11,6 +11,8 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.ChucVu;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
+import iuh.se.nhom19.entity.record.GoiDieuTri;
 import iuh.se.nhom19.utils.PhienDangNhap;
 import iuh.se.nhom19.utils.ThoiGian;
 import iuh.se.nhom19.utils.QuyTacDatLich;
@@ -54,6 +56,14 @@ public class TiepNhanBUS {
         }
     }
 
+    public List<GoiDieuTri> layGoiDieuTriDatLich() throws SQLException, IOException {
+        kiemTraQuyen();
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
+            return new GoiDieuTriDAO().layDatLich(c);
+        }
+    }
+
     public List<LichHen> layLich(LocalDate tu, LocalDate den) throws SQLException, IOException {
         return layLich(tu, den, false);
     }
@@ -62,8 +72,60 @@ public class TiepNhanBUS {
         kiemTraQuyen();
         try (Connection c = ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
-            return lichHenDAO.layDanhSach(c, tu, den, baoGomDaHuy);
+            List<LichHen> ds = lichHenDAO.layDanhSach(c, tu, den, baoGomDaHuy);
+            LocalDateTime luc = LocalDateTime.now(dongHo).withNano(0);
+            if (ds.stream().noneMatch(h -> canHuyLichTre(h, ds, luc))
+                    || !GiaoDichDAO.coCot(c, "LichHen", "maPC") || !GiaoDichDAO.coHuyLichMem(c))
+                return ds;
+            return capNhatLichTre(c, tu, den, baoGomDaHuy);
         }
+    }
+
+    private List<LichHen> capNhatLichTre(Connection c, LocalDate tu, LocalDate den, boolean baoGomDaHuy)
+            throws SQLException {
+        c.setAutoCommit(false);
+        try {
+            GiaoDichDAO.khoa(c);
+            QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
+            LocalDateTime luc = LocalDateTime.now(dongHo).withNano(0);
+            List<LichHen> ds = lichHenDAO.layDanhSach(c, tu, den, baoGomDaHuy);
+            var cho = ds.stream().filter(h -> h.getTrangThai().conChoTiepNhan())
+                    .sorted(Comparator.comparing(LichHen::getNgayHen).thenComparing(LichHen::getGioBatDau).reversed())
+                    .toList();
+            boolean daHuy = false;
+            for (LichHen h : cho) {
+                if (!canHuyLichTre(h, ds, luc)) continue;
+                huyLichCho(c, h);
+                daHuy = true;
+            }
+            var ketQua = daHuy ? lichHenDAO.layDanhSach(c, tu, den, baoGomDaHuy) : ds;
+            c.commit();
+            return ketQua;
+        } catch (SQLException | RuntimeException e) {
+            c.rollback();
+            throw e;
+        }
+    }
+
+    private static boolean canHuyLichTre(LichHen h, List<LichHen> ds, LocalDateTime luc) {
+        if (!h.getTrangThai().conChoTiepNhan() || !luc.isAfter(h.getNgayHen().atTime(h.getGioBatDau())))
+            return false;
+        if (h.getNgayHen().isBefore(luc.toLocalDate())) return true;
+        PhanCong ca = h.getPhanCong();
+        return ca == null || ca.getGioKetThuc() == null
+                || h.getGioBatDau().isBefore(ca.getGioBatDau()) || h.getGioKetThuc().isAfter(ca.getGioKetThuc())
+                || QuyTacDatLich.gioNhanTre(ca, h, ds, luc).isEmpty() && !coTheTrongSauLuotDangCho(ca, h, ds, luc);
+    }
+
+    private static boolean coTheTrongSauLuotDangCho(PhanCong ca, LichHen hen, List<LichHen> ds, LocalDateTime luc) {
+        // Lượt đã tiếp nhận chưa có giờ hoàn tất thực tế có thể kết thúc sớm hơn dự kiến.
+        var lichCoGioChacChan = ds.stream()
+                .filter(h -> h.getTrangThai() != TrangThaiLichHen.DA_DEN || h.getThoiDiemHoanTatKham() != null
+                        || !h.getNgayHen().equals(hen.getNgayHen()) || !h.getNhaSi().getMaNV().equals(hen.getNhaSi().getMaNV())
+                        || h.getGioBatDau().isAfter(luc.toLocalTime()))
+                .toList();
+        return lichCoGioChacChan.size() < ds.size()
+                && QuyTacDatLich.gioNhanTre(ca, hen, lichCoGioChacChan, luc.plusMinutes(QuyTacDatLich.PHUT_DEM_NHA_SI)).isPresent();
     }
 
     public DeXuatTaiKham layDeXuat(String ma) throws SQLException,IOException {
@@ -99,7 +161,25 @@ public class TiepNhanBUS {
             throw new IllegalArgumentException("SĐT phải có 10 số, bắt đầu bằng 0.");
     }
 
+    public static final class ThoiLuongLichHenDaDoi extends IllegalArgumentException {
+        private final List<DichVuLichHen> dichVuDuKien;
+
+        public ThoiLuongLichHenDaDoi(int phutCu, int phutMoi, List<DichVuLichHen> dichVuDuKien) {
+            super("Thời lượng đã đổi từ " + phutCu + " thành " + phutMoi
+                    + " phút. Kiểm tra giờ hẹn rồi xác nhận lại.");
+            this.dichVuDuKien = List.copyOf(dichVuDuKien);
+        }
+
+        public List<DichVuLichHen> dichVuDuKien() {
+            return dichVuDuKien;
+        }
+    }
+
     public String luuLich(LichHen h, String maCa) throws SQLException, IOException {
+        return luuLich(h, maCa, null);
+    }
+
+    public String luuLich(LichHen h, String maCa, Integer phutDaXacNhan) throws SQLException, IOException {
         kiemTraQuyen();
         kiemTraSDT(h.getSoDienThoai());
         if (h.getHoTen() == null || h.getHoTen().isBlank() || h.getHoTen().length() > 120)
@@ -131,11 +211,11 @@ public class TiepNhanBUS {
                         throw new IllegalArgumentException("Chỉ sửa lịch còn chờ tiếp nhận. Lịch đã tiếp nhận hoặc đã hủy chỉ được xem.");
                     if (!cu.getSoDienThoai().equals(h.getSoDienThoai()) || !cu.getHoTen().trim().equals(h.getHoTen().trim()))
                         throw new IllegalArgumentException("Không đổi bệnh nhân hoặc SĐT của lịch hẹn đã lưu.");
-                    h.setMaBN(cu.getMaBN());
+                    h.setBenhNhan(cu.getBenhNhan());
                 } else if (h.getMaBN() != null) {
                     xacDinhBenhNhan(c, h.getSoDienThoai(), h.getMaBN(), h.getHoTen());
                 }
-                if(cu!=null) h.setMaDX(cu.getMaDX());
+                if(cu!=null) h.setDeXuatTaiKham(cu.getDeXuatTaiKham());
                 // Đọc lại danh mục trong transaction, không tin thời lượng gửi từ GUI.
                 // Dòng đã lưu giữ nguyên thời lượng cũ nếu vẫn chọn dịch vụ đó.
                 List<DichVuLichHen> duKien = new ArrayList<>();
@@ -151,7 +231,7 @@ public class TiepNhanBUS {
                     boolean giuThoiLuongCu = cuDichVu != null && cuDichVu.getThoiLuong() == d.getThoiLuong();
                     if (dv == null || (!dv.isDangApDung() && !giuThoiLuongCu))
                         throw new IllegalArgumentException("Dịch vụ đã ngừng áp dụng. Chọn lại dịch vụ.");
-                    duKien.add(giuThoiLuongCu ? cuDichVu : new DichVuLichHen(dv.getMaDV(),dv.getTenDV(),dv.getThoiGianThucHien()));
+                    duKien.add(giuThoiLuongCu ? cuDichVu : new DichVuLichHen(dv,dv.getTenDV(),dv.getThoiGianThucHien()));
                 }
                 h.setDichVuDuKien(duKien);
                 int phut = QuyTacDatLich.tongPhut(duKien);
@@ -160,6 +240,8 @@ public class TiepNhanBUS {
                     throw new IllegalArgumentException("Chọn ca còn hiệu lực có đủ nha sĩ và y tá.");
                 h.setNhaSi(ca.getNhanVien());
                 phut=DeXuatTaiKhamBUS.kiemTraDat(c,h,cu,phut);
+                if (phutDaXacNhan != null && phutDaXacNhan != phut)
+                    throw new ThoiLuongLichHenDaDoi(phutDaXacNhan, phut, duKien);
                 // Không cho phép cộng giờ tràn sang ngày mới.
                 if (h.getGioBatDau().toSecondOfDay() + phut * 60 >= 24 * 3600)
                     throw new IllegalArgumentException("Khoảng hẹn phải kết thúc trong ngày.");
@@ -169,12 +251,16 @@ public class TiepNhanBUS {
                         || h.getGioKetThuc().isBefore(h.getGioBatDau()))
                     throw new IllegalArgumentException("Toàn bộ thời lượng dịch vụ phải nằm trong ca nha sĩ.");
                 h.setNhaSi(ca.getNhanVien());
-                h.setMaPC(ca.getMaPC());
-                h.setMaPhong(ca.getPhong().getMaPhong());
+                h.setPhanCong(ca);
                 if (lichHenDAO.trungSDT(c, h))
                     throw new IllegalArgumentException("Bệnh nhân/SĐT đã có lịch trùng giờ.");
-                if (lichHenDAO.trungGio(c, h))
-                    throw new IllegalArgumentException("Nha sĩ đã có lịch trùng giờ. Chọn giờ khác.");
+                int phutDem = QuyTacDatLich.phutDemNhaSi(cu, h.getNgayHen(), h.getNhaSi().getMaNV(),
+                        h.getGioBatDau(), h.getGioKetThuc());
+                if (lichHenDAO.trungGio(c, h, phutDem))
+                    throw new IllegalArgumentException(phutDem == 0
+                            ? "Nha sĩ đã có lịch trùng giờ. Chọn giờ khác."
+                            : "Nha sĩ đã có lịch trùng giờ hoặc chưa đủ " + phutDem
+                                    + " phút đệm giữa hai lịch hẹn. Chọn giờ khác.");
                 if (them)
                     h.setMaLH("LH-" + h.getNgayHen().format(DateTimeFormatter.BASIC_ISO_DATE) + "-"
                             + String.format(Locale.ROOT, "%03d", boDemDAO.laySo(c, "LICH_HEN", h.getNgayHen())));
@@ -202,14 +288,32 @@ public class TiepNhanBUS {
                 if (h == null || !h.getTrangThai().conChoTiepNhan())
                     throw new IllegalArgumentException("Lịch đã tiếp nhận, đã hủy hoặc không còn tồn tại.");
                 GiaoDichDAO.canHuyLichMem(c);
-                lichHenDAO.huyLich(c, ma);
-                DeXuatTaiKhamBUS.huyLich(c,h);
+                huyLichCho(c, h);
                 c.commit();
             } catch (SQLException | RuntimeException loi) {
                 c.rollback();
                 throw loi;
             }
         }
+    }
+
+    private void huyLichCho(Connection c, LichHen h) throws SQLException {
+        lichHenDAO.huyLich(c, h.getMaLH());
+        DeXuatTaiKhamBUS.huyLich(c, h);
+        h.setTrangThai(TrangThaiLichHen.DA_HUY);
+    }
+
+    public static final class LichHenTuDongHuy extends IllegalArgumentException {
+        public LichHenTuDongHuy(String lyDo) {
+            super(lyDo + " Lịch đã chuyển sang Đã hủy.");
+        }
+    }
+
+    private LichHenTuDongHuy huyLichTre(Connection c, LichHen hen, String lyDo) throws SQLException {
+        GiaoDichDAO.canHuyLichMem(c);
+        huyLichCho(c, hen);
+        c.commit();
+        return new LichHenTuDongHuy(lyDo);
     }
 
     public PhieuKham tiepNhan(String maLH, String maCa, BenhNhan thongTin, String lyDo)
@@ -233,23 +337,51 @@ public class TiepNhanBUS {
                 LichHen hen = null;
                 if (maLH != null) {
                     hen = lichHenDAO.khoaLich(c, maLH);
+                    if (hen != null && hen.getTrangThai() == TrangThaiLichHen.DA_HUY) {
+                        c.commit();
+                        throw new LichHenTuDongHuy("Lịch hẹn vừa được cập nhật.");
+                    }
                     if (hen == null || !hen.getTrangThai().conChoTiepNhan())
-                        throw new IllegalArgumentException("Lịch đã tiếp nhận, đã hủy hoặc không còn tồn tại.");
-                    if (!hen.getNgayHen().equals(ngay))
-                        throw new IllegalArgumentException("Chỉ tiếp nhận lịch hẹn của hôm nay.");
+                        throw new IllegalArgumentException("Lịch đã tiếp nhận hoặc không còn tồn tại.");
                     if (!hen.getSoDienThoai().equals(thongTin.getSoDienThoai()))
                         throw new IllegalArgumentException("SĐT không khớp lịch hẹn.");
+                    if (!Objects.equals(hen.getMaPC(), maCa))
+                        throw new IllegalArgumentException("Ca không khớp lịch hẹn.");
+                    if (hen.getNgayHen().isBefore(ngay))
+                        throw huyLichTre(c, hen, "Đã qua ngày hẹn.");
+                    if (hen.getNgayHen().isAfter(ngay))
+                        throw new IllegalArgumentException("Chỉ tiếp nhận lịch hẹn của hôm nay.");
                 }
-                PhanCong ca = phanCongDAO.khoaCa(c, maCa, ngay, hen != null && Objects.equals(hen.getMaPC(), maCa));
-                if (ca == null || !luc.toLocalTime().isBefore(ca.getGioKetThuc()))
+                PhanCong ca = phanCongDAO.khoaCa(c, maCa, ngay, hen != null);
+                boolean denTre = hen != null && luc.toLocalTime().isAfter(hen.getGioBatDau());
+                if (ca == null || !luc.toLocalTime().isBefore(ca.getGioKetThuc())) {
+                    if (denTre) throw huyLichTre(c, hen, "Ca nha sĩ của lịch hẹn đã kết thúc hoặc hết hiệu lực.");
                     throw new IllegalArgumentException("Chọn ca nha sĩ hôm nay còn hiệu lực.");
+                }
                 if (hen == null && luc.toLocalTime().isBefore(ca.getGioBatDau()))
                     throw new IllegalArgumentException("Chọn ca nha sĩ đang diễn ra khi tiếp nhận không hẹn.");
-                if (hen != null && (!java.util.Objects.equals(hen.getMaPC(), ca.getMaPC())
-                        || !hen.getNhaSi().getMaNV().equals(ca.getNhanVien().getMaNV())
+                if (hen != null && (!hen.getNhaSi().getMaNV().equals(ca.getNhanVien().getMaNV())
                         || hen.getGioBatDau().isBefore(ca.getGioBatDau())
-                        || hen.getGioKetThuc().isAfter(ca.getGioKetThuc())))
+                        || hen.getGioKetThuc().isAfter(ca.getGioKetThuc()))) {
+                    if (denTre) throw huyLichTre(c, hen, "Ca phân công của lịch hẹn đã thay đổi.");
                     throw new IllegalArgumentException("Ca không khớp nha sĩ và giờ của lịch hẹn.");
+                }
+                if (denTre) {
+                    var lichTrongNgay = lichHenDAO.layDanhSach(c, ngay, ngay);
+                    var gio = QuyTacDatLich.gioNhanTre(ca, hen, lichTrongNgay, luc);
+                    if (gio.isEmpty()) {
+                        if (coTheTrongSauLuotDangCho(ca, hen, lichTrongNgay, luc))
+                            throw new IllegalArgumentException("Ca có thể còn thời gian sau khi nha sĩ hoàn tất lượt trước. "
+                                    + "Lịch vẫn chờ tiếp nhận.");
+                        throw huyLichTre(c, hen, "Ca đã đặt không còn khoảng trống đủ thời lượng dự kiến.");
+                    }
+                    if (gio.get().isAfter(luc.toLocalTime()))
+                        throw new IllegalArgumentException("Chưa đủ thời gian khám ngay. Còn khung từ "
+                                + gio.get() + " trong ca đã đặt. Lịch vẫn chờ tiếp nhận.");
+                    String maNhaSi = ca.getNhanVien().getMaNV();
+                    if (phieuDAO.dangKhamKhac(c, maNhaSi, "") || phieuDAO.coPhieuChoDenGio(c, maNhaSi, luc))
+                        throw new IllegalArgumentException("Nha sĩ còn lượt đang khám hoặc chờ đến lượt. Lịch vẫn chờ tiếp nhận.");
+                }
                 // Kiểm tra lại SĐT trong transaction, không tin trạng thái hồ sơ ở GUI.
                 String maChon = thongTin.getMaBN();
                 if (hen != null && hen.getMaBN() != null) {
@@ -282,7 +414,7 @@ public class TiepNhanBUS {
                         "PK" + ngay.format(DateTimeFormatter.BASIC_ISO_DATE) + String.format(Locale.ROOT, "%06d", so));
                 p.setBenhNhan(b);
                 p.setMaLH(maLH);
-                p.setMaPC(ca.getMaPC());
+                p.setPhanCong(ca);
                 p.setNhaSi(ca.getNhanVien());
                 p.setPhong(ca.getPhong());
                 p.setNgayCapSo(ngay);
@@ -297,6 +429,8 @@ public class TiepNhanBUS {
                     lichHenDAO.danhDauDaDen(c, maLH, b.getMaBN());
                 c.commit();
                 return p;
+            } catch (LichHenTuDongHuy daHuy) {
+                throw daHuy;
             } catch (SQLException | RuntimeException loi) {
                 c.rollback();
                 throw loi;

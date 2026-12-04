@@ -27,6 +27,7 @@ public class LichCaNhanGUI extends ManHinhGUI {
         super("Lịch làm việc cá nhân");
         this.bus = bus;
         lich = new BangLichPhanCong(bang, model, false);
+        kieu.setSelectedIndex(1);
         themLoc(PhongCachLichHen.oNhap("Ngày xem", ngay));
         themLoc(PhongCachLichHen.oNhap("Chế độ", kieu));
         JButton homNay = PhongCachLichHen.nut("Hôm nay", false);
@@ -35,14 +36,35 @@ public class LichCaNhanGUI extends ManHinhGUI {
             ngay.setNgay(ThoiGian.homNay());
             if (kieu.getSelectedIndex() == 0) tai(); else kieu.setSelectedIndex(0);
         });
+        JButton truoc = PhongCachLichHen.nut("‹ Tuần trước", false);
+        JButton tuanNay = PhongCachLichHen.nut("Tuần này", false);
+        JButton sau = PhongCachLichHen.nut("Tuần sau ›", false);
+        JPanel dieuHuong = GiaoDienChung.hang(truoc, tuanNay, sau);
+        trai.add(dieuHuong, BorderLayout.SOUTH);
+        truoc.addActionListener(e -> doiTuan(-1));
+        tuanNay.addActionListener(e -> chonNgay(ThoiGian.homNay()));
+        sau.addActionListener(e -> doiTuan(1));
         khungBang.removeAll();
         khungBang.add(PhongCachLichHen.cuonBang(bang), BorderLayout.CENTER);
         trong.setHorizontalAlignment(SwingConstants.CENTER);
         khungBang.add(trong, BorderLayout.SOUTH);
         add(thongBao, BorderLayout.SOUTH);
         ngay.addActionListener(e -> tai());
-        kieu.addActionListener(e -> tai());
+        kieu.addActionListener(e -> {
+            dieuHuong.setVisible(kieu.getSelectedIndex() == 1);
+            tai();
+        });
         lich.khiChon(this::hienChiTiet);
+        tai();
+    }
+
+    private void doiTuan(int soTuan) {
+        LocalDate ngayChon = ngay.getNgay();
+        if (ngayChon != null) chonNgay(ngayChon.plusWeeks(soTuan));
+    }
+
+    private void chonNgay(LocalDate ngayChon) {
+        ngay.setNgay(ngayChon);
         tai();
     }
 
@@ -82,7 +104,7 @@ public class LichCaNhanGUI extends ManHinhGUI {
         chay(() -> bus.layDanhSach(tu, den), m -> {
             List<PhanCong> hienThi = m.stream().filter(pc -> BangLichPhanCong.trongKhoang(pc, tu, den)).toList();
             lich.ve(ngayChon, hienThi);
-            trong.setText(tuan ? "Bạn không có ca làm trong tuần này." : "Bạn không có ca làm trong ngày này.");
+            trong.setText(tuan ? "Bạn không có ca làm trong tuần đang xem." : "Bạn không có ca làm trong ngày này.");
             trong.setVisible(hienThi.isEmpty());
         });
     }

@@ -11,7 +11,7 @@ import iuh.se.nhom19.dao.DichVuDAO;
 import iuh.se.nhom19.dao.GiaoDichDAO;
 import iuh.se.nhom19.dao.GoiDieuTriDAO;
 import iuh.se.nhom19.entity.DichVu;
-import iuh.se.nhom19.entity.GoiDieuTri;
+import iuh.se.nhom19.entity.record.GoiDieuTri;
 import iuh.se.nhom19.entity.enums.ChucVu;
 import iuh.se.nhom19.utils.PhienDangNhap;
 import iuh.se.nhom19.utils.ThoiGian;
@@ -37,6 +37,13 @@ public class GoiDieuTriBUS {
         try (var c=ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c,phien,ChucVu.NHA_SI);
             return dao.lay(c,true);
+        }
+    }
+
+    public List<GoiDieuTri> traCuuLeTan() throws SQLException, IOException {
+        try (var c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
+            return dao.layTraCuu(c);
         }
     }
 
@@ -84,7 +91,7 @@ public class GoiDieuTriBUS {
                 }
                 boolean them=g.maGoi()==null;
                 String ma=them?"GOI"+UUID.randomUUID().toString().replace("-",""):g.maGoi();
-                dao.luu(c,new GoiDieuTri(ma,g.ten().trim(),g.gia(),g.ghiChu(),g.dangApDung(),g.dichVu()),
+                dao.luu(c,new GoiDieuTri(ma,g.ten().trim(),g.gia(),g.ghiChu(),g.dangApDung(),g.cacDichVu()),
                         nguoi,ThoiGian.bayGio(),them);
                 c.commit();
                 return ma;

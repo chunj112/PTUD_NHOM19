@@ -23,7 +23,6 @@ public class HoaDonDAO {
             while (r.next()) {
                 HoaDon h = new HoaDon();
                 h.setMaHD(r.getString("maHD"));
-                h.setMaPhieuKham(r.getString("maPhieuKham"));
                 BenhNhan b = new BenhNhan();
                 b.setMaBN(r.getString("maBN"));
                 b.setHoTen(r.getString("hoTen"));
@@ -35,7 +34,7 @@ public class HoaDonDAO {
                 h.setNhanVienLap(n);
                 // Lấy thông tin để đối chiếu ngay trên form, không truy vấn lại khi chọn từng hàng.
                 PhieuKham phieu = new PhieuKham();
-                phieu.setMaPhieuKham(h.getMaPhieuKham());
+                phieu.setMaPhieuKham(r.getString("maPhieuKham"));
                 phieu.setChanDoan(r.getString("chanDoan"));
                 phieu.setNgayKham(r.getDate("ngayKham").toLocalDate());
                 phieu.setBenhNhan(b);
@@ -47,7 +46,7 @@ public class HoaDonDAO {
                 h.setNgayLap(r.getTimestamp("ngayLap").toLocalDateTime());
                 h.setTrangThai(TrangThaiHoaDon.valueOf(r.getString("trangThai")));
                 h.setGhiChu(r.getString("ghiChu"));
-                h.setChiTiet(layChiTiet(c, h.getMaHD()));
+                h.setChiTiet(layChiTiet(c, h));
                 ds.add(h);
             }
         }
@@ -70,16 +69,25 @@ public class HoaDonDAO {
         return null;
     }
 
-    public List<ChiTietHoaDon> layChiTiet(Connection c, String ma) throws SQLException {
+    private List<ChiTietHoaDon> layChiTiet(Connection c, HoaDon hoaDon) throws SQLException {
         List<ChiTietHoaDon> ds = new ArrayList<>();
-        try (PreparedStatement s = c.prepareStatement("SELECT * FROM dbo.ChiTietHoaDon WHERE maHD=? ORDER BY maCTHD")) {
-            s.setString(1, ma);
+        try (PreparedStatement s = c.prepareStatement("""
+                SELECT d.*, p.maDV FROM dbo.ChiTietHoaDon d
+                LEFT JOIN dbo.ChiTietPhieuKham p ON p.maCTPK=d.maCTPK
+                WHERE d.maHD=? ORDER BY d.maCTHD
+                """)) {
+            s.setString(1, hoaDon.getMaHD());
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
                     ChiTietHoaDon d = new ChiTietHoaDon();
                     d.setMaCTHD(r.getString("maCTHD"));
-                    d.setMaHD(ma);
-                    d.setMaCTPK(r.getString("maCTPK"));
+                    var nguon = new ChiTietPhieuKham();
+                    nguon.setMaCTPK(r.getString("maCTPK"));
+                    nguon.setPhieuKham(hoaDon.getPhieuKham());
+                    var dichVu = new DichVu();
+                    dichVu.setMaDV(r.getString("maDV"));
+                    nguon.setDichVu(dichVu);
+                    d.setChiTietPhieuKham(nguon);
                     d.setTenDichVu(r.getString("tenDichVu"));
                     d.setSoLuong(r.getInt("soLuong"));
                     d.setDonGiaApDung(r.getBigDecimal("donGiaApDung"));
@@ -87,8 +95,20 @@ public class HoaDonDAO {
                 }
             }
         }
-        if(GiaoDichDAO.coCot(c,"ChiTietHoaDonKeHoach","maKhoanThu"))
-            ds.addAll(LenhDAO.doc(c,"SELECT * FROM dbo.ChiTietHoaDonKeHoach WHERE maHD=? ORDER BY maCTHD",r->{var d=new ChiTietHoaDon();d.setMaCTHD(r.getString("maCTHD"));d.setMaHD(ma);d.setMaKhoanThu(r.getString("maKhoanThu"));d.setTenDichVu(r.getString("tenDichVu"));d.setSoLuong(1);d.setDonGiaApDung(r.getBigDecimal("donGiaApDung"));return d;},ma));
+        if (GiaoDichDAO.coCot(c,"ChiTietHoaDonKeHoach","maKhoanThu"))
+            ds.addAll(LenhDAO.doc(c, """
+                    SELECT d.maCTHD, d.tenDichVu, d.donGiaApDung, q.*, d.maHD, h.trangThai
+                    FROM dbo.ChiTietHoaDonKeHoach d JOIN dbo.KhoanThuKeHoach q ON q.maKhoanThu=d.maKhoanThu
+                    JOIN dbo.HoaDon h ON h.maHD=d.maHD WHERE d.maHD=? ORDER BY d.maCTHD
+                    """, r -> {
+                        var d = new ChiTietHoaDon();
+                        d.setMaCTHD(r.getString("maCTHD"));
+                        d.setKhoanThu(TaiChinhKeHoachDAO.doc(r));
+                        d.setTenDichVu(r.getString("tenDichVu"));
+                        d.setSoLuong(1);
+                        d.setDonGiaApDung(r.getBigDecimal("donGiaApDung"));
+                        return d;
+                    }, hoaDon.getMaHD()));
         return ds;
     }
 

@@ -1,6 +1,7 @@
 import java.time.*;
 import java.util.*;
 import iuh.se.nhom19.entity.*;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
 import iuh.se.nhom19.bus.DeXuatTaiKhamBUS;
 import iuh.se.nhom19.utils.ThoiGian;
 public class KiemThuPrompt05 {

@@ -1,7 +1,10 @@
 package iuh.se.nhom19.gui;
 
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
+import java.awt.event.InputMethodEvent;
+import java.awt.im.InputContext;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.PrintStream;
@@ -10,6 +13,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.sql.SQLException;
+import java.text.AttributedString;
 import java.time.*;
 import java.util.*;
 import java.util.List;
@@ -18,6 +22,7 @@ import java.util.function.BooleanSupplier;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.text.DefaultEditorKit;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.ui.FlatButtonUI;
 import iuh.se.nhom19.bus.DichVuBUS;
@@ -30,6 +35,10 @@ import iuh.se.nhom19.bus.PhanCongBUS;
 import iuh.se.nhom19.bus.NhanSuBUS;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
+import iuh.se.nhom19.entity.record.GoiDieuTri;
+import iuh.se.nhom19.entity.record.ThongTinBenhNhan;
+import iuh.se.nhom19.entity.record.ThongTinNhanSu;
 import iuh.se.nhom19.utils.ThoiGian;
 
 /** GUI fixture outside src: never connects to SQL Server or writes real appointments. */
@@ -57,18 +66,25 @@ public class KiemThuRedesignLichHen {
 
     static class Fixture extends TiepNhanBUS {
         final List<LichHen> lich=new ArrayList<>();final List<DichVu> dichVu=new ArrayList<>();
+        final List<GoiDieuTri> goiDieuTri = new ArrayList<>();
         volatile int tra,luu,tiepNhan;
         volatile boolean loi;
         volatile boolean loiTra;
         volatile long tre;
+        volatile boolean doiThoiLuong;
         volatile String maGhi, maTiepNhan, maBenhNhanTiepNhan, maDaTra;
         Fixture(){super(null);String[] ten={"Khám răng","Lấy cao răng","Trám răng"};int[] phut={15,30,30};
             for(int i=0;i<3;i++){DichVu d=new DichVu();d.setMaDV("DV00"+(i+1));d.setTenDV(ten[i]);d.setDonGia(new java.math.BigDecimal((i+1)*150000));d.setThoiGianThucHien(phut[i]);d.setDangApDung(true);dichVu.add(d);}
+            goiDieuTri.add(new GoiDieuTri("GOI01", "Vệ sinh định kỳ", null, null, true,
+                    List.of(dichVu.get(0), dichVu.get(1))));
+            goiDieuTri.add(new GoiDieuTri("GOI02", "Khám và trám răng", null, null, true,
+                    List.of(dichVu.get(0), dichVu.get(2))));
             for(int i=0;i<5;i++){LichHen h=new LichHen();h.setMaLH("LH-QA-"+i);h.setHoTen("Khách kiểm thử "+(i+1));h.setSoDienThoai("090000000"+i);h.setNgayHen(ThoiGian.homNay());h.setGioBatDau(LocalTime.of(8+i,0));h.setGioKetThuc(h.getGioBatDau().plusMinutes(i==1?45:30));h.setMaPC("PC-QA");h.setMaPhong("PK001");NhanVien nv=new NhanVien();nv.setMaNV("NV003");nv.setHoTen("Nha sĩ kiểm thử");h.setNhaSi(nv);h.setLyDoKham("Kiểm thử giao diện");h.setTrangThai(i==4?TrangThaiLichHen.DA_HUY:i==3?TrangThaiLichHen.DA_DEN:TrangThaiLichHen.CHO_XAC_NHAN);h.setDichVuDuKien(List.of(new DichVuLichHen("DV001","Khám răng",15)));lich.add(h);}
         }
         @Override public List<LichHen> layLich(LocalDate tu,LocalDate den,boolean huy){return lich.stream().filter(h->!h.getNgayHen().isBefore(tu)&&!h.getNgayHen().isAfter(den)&&(huy||h.getTrangThai()!=TrangThaiLichHen.DA_HUY)).toList();}
         @Override public List<LichHen> layLich(LocalDate tu,LocalDate den){return layLich(tu,den,false);}
         @Override public List<DichVu> layDichVuDatLich(){return new ArrayList<>(dichVu);}
+        @Override public List<GoiDieuTri> layGoiDieuTriDatLich(){return List.copyOf(goiDieuTri);}
         @Override public List<PhanCong> layCa(LocalDate ngay) {
             var nv = new NhanVien(); nv.setMaNV("NV003"); nv.setHoTen("Nha sĩ kiểm thử");
             var room = new PhongKham("PK001", "Phòng kiểm thử", true);
@@ -96,12 +112,18 @@ public class KiemThuRedesignLichHen {
                 default -> List.of();
             };
         }
-        @Override public String luuLich(LichHen h,String ca)throws SQLException {
+        @Override public String luuLich(LichHen h, String ca, Integer phutDaXacNhan) throws SQLException {
             luu++;
             maGhi = h.getMaLH();
             try { Thread.sleep(tre); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             if (loi)
                 throw new SQLException("Lỗi kết nối kiểm thử");
+            if (doiThoiLuong) {
+                var ds = new ArrayList<>(h.getDichVuDuKien());
+                var dv = ds.getFirst();
+                ds.set(0, new DichVuLichHen(dv.getDichVu(), dv.getTenDV(), dv.getThoiLuong() + 10));
+                throw new ThoiLuongLichHenDaDoi(phutDaXacNhan, phutDaXacNhan + 10, ds);
+            }
             if (maGhi == null)
                 h.setMaLH("LH-QA-NEW-" + luu);
             else
@@ -132,6 +154,145 @@ public class KiemThuRedesignLichHen {
     }
 
     static TiepNhanLichHenGUI page(Fixture f){return new TiepNhanLichHenGUI(null,f){@Override protected boolean xacNhan(String q){return auto||super.xacNhan(q);}};}
+
+    static void roiOSDT(TiepNhanLichHenGUI p) {
+        JTextField o = text(p, "txtSDT");
+        var e = new FocusEvent(o, FocusEvent.FOCUS_LOST, false, text(p, "txtHoTen"));
+        for (var listener : o.getFocusListeners()) listener.focusLost(e);
+    }
+
+    static void goBangBoGo(JTextField o, String vanBan, int soKyTuDaChot) {
+        o.dispatchEvent(new InputMethodEvent(o, InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+                new AttributedString(vanBan).getIterator(), soKyTuDaChot, null, null));
+    }
+
+    static void gioiHanNhapSDT() throws Exception {
+        var p = edt(() -> page(new Fixture()));
+        edt(() -> {
+            button(p, "btnThem").doClick(0);
+            JTextField so = text(p, "txtSDT");
+            so.replaceSelection("09");
+            so.replaceSelection("a");
+            so.replaceSelection("+12-34");
+            ok("09".equals(so.getText()), "Ô SĐT chặn ký tự ngoài số khi gõ hoặc dán");
+            so.replaceSelection("123456789");
+            ok("0912345678".equals(so.getText()), "Nhập nhiều số chỉ bỏ phần dư, giữ đủ 10 chữ số");
+            so.replaceSelection("9");
+            so.setCaretPosition(3);
+            so.replaceSelection("9");
+            ok("0912345678".equals(so.getText()), "Số thứ 11 bị bỏ dù nhập ở cuối hay giữa dãy");
+            so.selectAll();
+            so.replaceSelection("09123456789");
+            ok("0912345678".equals(so.getText()), "Thao tác không hợp lệ giữ nguyên số đang chọn");
+            goBangBoGo(so, "a", 0);
+            ok("0912345678".equals(so.getText()), "Bộ gõ không làm mất các chữ số đang chọn");
+            so.select(2, 4);
+            so.replaceSelection("88");
+            ok("0988345678".equals(so.getText()), "Ô SĐT nhận đủ 10 số và cho thay phần đang chọn");
+            so.select(8, 10);
+            so.replaceSelection("");
+            ok("09883456".equals(so.getText()), "Ô SĐT vẫn xóa được các chữ số");
+            goBangBoGo(so, "789", 3);
+            ok("0988345678".equals(so.getText()), "Ô SĐT nhận phần chữ số còn vừa và bỏ số dư từ bộ gõ");
+            so.selectAll();
+            goBangBoGo(so, "091", 0);
+            goBangBoGo(so, "09123456789", 0);
+            ok("0912345678".equals(so.getText()), "Bộ gõ đang tổ hợp hiện 10 số đầu khi văn bản nhập vượt giới hạn");
+            goBangBoGo(so, "09123456789", 0);
+            goBangBoGo(so, "0912345678a", 0);
+            goBangBoGo(so, "0912345678", 10);
+            ok("0912345678".equals(so.getText()), "Bộ gõ giữ 10 số khi nhập sai và không lặp số lúc xác nhận");
+            so.selectAll();
+            goBangBoGo(so, "091", 0);
+            roiOSDT(p);
+            goBangBoGo(so, "091", 3);
+            ok("091".equals(so.getText()), "Bộ gõ xác nhận sau khi rời ô không lặp các số đã hiện");
+            return null;
+        });
+    }
+
+    static void xoaSDTSauKhiGoDu() throws Exception {
+        edt(() -> {
+            var so = new ONhapSoDienThoai();
+            var boDem = new StringBuilder();
+            var boGo = new InputContext() {
+                @Override public void endComposition() {
+                    String daChot = boDem.toString();
+                    boDem.setLength(0);
+                    goBangBoGo(so, daChot, daChot.length());
+                }
+            };
+            var vungNhap = new JPanel() {
+                @Override public InputContext getInputContext() { return boGo; }
+            };
+            vungNhap.add(so);
+            for (char chuSo : "09123456789999".toCharArray()) {
+                boDem.append(chuSo);
+                goBangBoGo(so, boDem.toString(), 0);
+            }
+            ok("0912345678".equals(so.getText()) && boDem.isEmpty(),
+                    "Nhập dư nhiều số giải phóng phần bộ gõ đang giữ");
+            var backspace = so.getActionMap().get(DefaultEditorKit.deletePrevCharAction);
+            backspace.actionPerformed(new ActionEvent(so, ActionEvent.ACTION_PERFORMED, ""));
+            ok("091234567".equals(so.getText()), "Backspace một lần xóa ngay số cuối đang hiển thị");
+            goBangBoGo(so, "0", 1);
+            ok("0912345670".equals(so.getText()), "Thay được số cuối ngay sau khi bấm Backspace");
+            return null;
+        });
+    }
+
+    static void goiYLichTaiKham() throws Exception {
+        LocalDate ngay = ThoiGian.homNay().plusDays(1);
+        NhanVien nhaSiKhac = new NhanVien();
+        nhaSiKhac.setMaNV("NV004");
+        nhaSiKhac.setHoTen("Nha sĩ khác");
+        Fixture f = new Fixture() {
+            @Override public List<PhanCong> layCa(LocalDate d) {
+                PhanCong goc = super.layCa(d).getFirst();
+                return List.of(goc, new PhanCong("PC-QA-2", nhaSiKhac, new PhongKham("PK002", "Phòng 2", true),
+                        d, goc.getGioBatDau(), goc.getGioKetThuc(), goc.getCaLam(), ""));
+            }
+        };
+        LichHen ban = f.lich.getFirst();
+        ban.setNgayHen(ngay);
+        ban.setNhaSi(nhaSiKhac);
+        ban.setGioBatDau(LocalTime.of(13, 0));
+        ban.setGioKetThuc(LocalTime.of(13, 20));
+        TiepNhanLichHenGUI p = edt(() -> page(f));
+        edt(() -> {
+            button(p, "btnThem").doClick(0);
+            var chonNgay = (BoChonNgay) get(p, "txtNgay");
+            chonNgay.setNgay(ngay);
+            chonNgay.postActionEvent();
+            return null;
+        });
+        var ca = (JComboBox<?>) get(p, "cboCa");
+        var nhaSi = (JComboBox<?>) get(p, "cboNhaSi");
+        var gio = (JComboBox<?>) get(p, "cboGio");
+        waitFor(() -> ca.getItemCount() > 1 && text(p, "chonDichVu").isEnabled());
+        edt(() -> {
+            chonDanhMuc(p, "chonDichVu", "DV001");
+            ca.setSelectedIndex(1);
+            nhaSi.setSelectedIndex(1);
+            ok("13:00".equals(gio.getItemAt(0)), "Nha sĩ đang chọn còn giờ 13:00");
+            text(p, "txtSDT").setText(ban.getSoDienThoai());
+            ok("13:20".equals(gio.getItemAt(0)), "Nhập đủ SĐT loại lịch bận nha sĩ khác và gợi ý giờ 13:20");
+
+            var datDeXuat = TiepNhanLichHenGUI.class.getDeclaredMethod("datDeXuat", DeXuatTaiKham.class);
+            datDeXuat.setAccessible(true);
+            datDeXuat.invoke(p, new DeXuatTaiKham("DX-QA", null, null, "NV003", null, ngay, ngay.plusDays(1),
+                    15, "Tái khám", null, "CHO_DAT_LICH", ban.getHoTen(), ban.getSoDienThoai(), ban.getDichVuDuKien()));
+            call(p, "dienDanhSachCa");
+            ok(nhaSi.getItemCount() == 2 && nhaSi.getItemAt(1).toString().startsWith("NV003"),
+                    "Chỉ hiện nha sĩ trong đề xuất tái khám");
+            var chonNgay = (BoChonNgay) get(p, "txtNgay");
+            chonNgay.setNgay(ngay.plusDays(2));
+            chonNgay.postActionEvent();
+            ok(ca.getItemCount() == 1 && gio.getItemCount() == 0 && !button(p, "btnLuu").isEnabled(),
+                    "Ngày ngoài khoảng tái khám không gợi ý ca, giờ hoặc cho lưu");
+            return null;
+        });
+    }
     static Color color(JButton b,String method)throws Exception{Method m=FlatButtonUI.class.getDeclaredMethod(method,JComponent.class);m.setAccessible(true);return (Color)m.invoke(b.getUI(),b);}
     static void styles()throws Exception{
         edt(()->{GiaoDienChung.caiDat();JButton b=PhongCachLichHen.nut("Xác nhận đặt lịch",true);b.setSize(b.getPreferredSize());
@@ -149,6 +310,49 @@ public class KiemThuRedesignLichHen {
         edt(()->{p.setSize(width,height);layout(p);var img=new BufferedImage(width,height,BufferedImage.TYPE_INT_RGB);var g=img.createGraphics();g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);p.paint(g);g.dispose();ImageIO.write(img,"png",OUT.resolve(file).toFile());return null;});
     }
 
+    static void thuTuLichNgay() throws Exception {
+        var p = edt(() -> page(new Fixture()));
+        var bang = (JTable) get(p, "tblNgay");
+        waitFor(() -> bang.getRowCount() == 3);
+        edt(() -> {
+            LocalDate ngay = ThoiGian.homNay();
+            p.capNhatThuTuLichNgay(ngay.atTime(8, 30));
+            ok("0900000001".equals(bang.getValueAt(0, 2)) && "0900000002".equals(bang.getValueAt(1, 2))
+                    && "0900000000".equals(bang.getValueAt(2, 2)), "Lịch sắp tới gần nhất nằm trên lịch đã qua giờ");
+            chonLichTheoSDT(bang, "0900000002");
+            p.capNhatThuTuLichNgay(ngay.atTime(9, 30));
+            ok("0900000002".equals(bang.getValueAt(0, 2)) && "0900000001".equals(bang.getValueAt(1, 2))
+                    && "0900000000".equals(bang.getValueAt(2, 2))
+                    && bang.getSelectedRow() == 0 && "0900000002".equals(((LichHen) get(p, "lichDangChon")).getSoDienThoai()),
+                    "Đổi thứ tự theo giờ hiện tại giữ lịch đang chọn và ưu tiên lịch trễ gần nhất trong nhóm cuối");
+            ((JComboBox<?>) get(p, "cboLocTrangThai")).setSelectedItem("Tất cả trạng thái");
+            p.capNhatThuTuLichNgay(ngay.atTime(9, 30));
+            ok(bang.getRowCount() == 5 && "0900000002".equals(bang.getValueAt(0, 2))
+                    && "0900000001".equals(bang.getValueAt(3, 2)) && "0900000000".equals(bang.getValueAt(4, 2)),
+                    "Bộ lọc tất cả vẫn đưa lịch chờ đã qua giờ xuống cuối bảng ngày");
+            var gioTre = (JLabel) bang.prepareRenderer(bang.getCellRenderer(4, 0), 4, 0);
+            ok(gioTre.getText().contains("08:00–08:30") && gioTre.getText().contains("color:#9A3412")
+                    && gioTre.getText().contains("Đã quá giờ")
+                    && "Chờ tiếp nhận".equals(bang.getValueAt(4, 5)),
+                    "Nhãn cam nằm cạnh giờ hẹn của lịch trễ và giữ trạng thái Chờ tiếp nhận");
+            for (int dong = 0; dong < 3; dong++) {
+                var gio = (JLabel) bang.prepareRenderer(bang.getCellRenderer(dong, 0), dong, 0);
+                ok(!gio.getText().contains("Đã quá giờ"), "Nhãn quá giờ chỉ hiển thị trên lịch chờ đã trễ");
+            }
+            ((JComboBox<?>) get(p, "cboLocTrangThai")).setSelectedItem("Chờ tiếp nhận");
+            p.capNhatThuTuLichNgay(ngay.atTime(10, 0));
+            var gioDungHen = (JLabel) bang.prepareRenderer(bang.getCellRenderer(0, 0), 0, 0);
+            ok(!gioDungHen.getText().contains("Đã quá giờ"), "Lịch vừa đến giờ hẹn chưa có nhãn trễ");
+            p.capNhatThuTuLichNgay(ngay.atTime(10, 0, 1));
+            var gioMoiTre = (JLabel) bang.prepareRenderer(bang.getCellRenderer(0, 0), 0, 0);
+            ok("0900000002".equals(bang.getValueAt(0, 2)) && gioMoiTre.getText().contains("Đã quá giờ"),
+                    "Nhãn xuất hiện khi qua giờ ngay cả khi thứ tự bảng giữ nguyên");
+            p.capNhatThuTuLichNgay(ngay.atTime(9, 30));
+            return null;
+        });
+        render(p, 1366 - 208, 768 - 84, "lich-ngay-qua-gio.png");
+    }
+
     static void checkPage()throws Exception{
         Fixture f=new Fixture();var p=edt(()->page(f));waitFor(()->((JTable)get(p,"tblNgay")).getRowCount()==3);
         edt(()->{ok(f.tra==0,"Mở trang/lọc rỗng không tra toàn bộ hồ sơ");ok(children(p).stream().noneMatch(c->c instanceof JSplitPane),"Trang chính không có form cố định bên phải");
@@ -161,6 +365,29 @@ public class KiemThuRedesignLichHen {
         awaitSnapshot(p,"lich-trong");
         edt(()->{text(p,"txtLocSDT").setText("");text(p,"txtLocSDT").postActionEvent();return null;});awaitSnapshot(p,"lich-ngay");
         edt(() -> {
+            var tim = text(p, "txtLocSDT");
+            var trangThai = (JComboBox<?>) get(p, "cboLocTrangThai");
+            var nhaSi = (JComboBox<?>) get(p, "cboLocNhaSi");
+            var bang = (JTable) get(p, "tblNgay");
+            String ngay = text(p, "txtNgayXem").getText();
+            nhaSi.setSelectedIndex(1);
+            Object nhaSiDaChon = nhaSi.getSelectedItem();
+            trangThai.setSelectedItem("Đã hủy");
+            bamOTim(tim);
+            ok("Tất cả trạng thái".equals(trangThai.getSelectedItem()) && bang.getRowCount() == 5
+                    && ngay.equals(text(p, "txtNgayXem").getText()) && nhaSiDaChon.equals(nhaSi.getSelectedItem()),
+                    "Bấm ô SĐT hiện mọi trạng thái trong ngày và giữ bộ lọc nha sĩ");
+            tim.setText("0900000004");
+            ok(bang.getRowCount() == 1 && "Đã hủy".equals(bang.getValueAt(0, 5)),
+                    "Tìm theo SĐT thấy cả lịch đã hủy sau khi bấm ô tìm");
+            trangThai.setSelectedItem("Đã tiếp nhận");
+            tim.setText("0900000003");
+            ok("Đã tiếp nhận".equals(trangThai.getSelectedItem()) && bang.getRowCount() == 1,
+                    "Đổi từ khóa giữ bộ lọc trạng thái đã chọn thủ công");
+            nutTheoTen(p, "Xóa bộ lọc").doClick(0);
+            return null;
+        });
+        edt(() -> {
             nutTheoTen(p,"Lịch tuần").doClick(0);
             SwingUtilities.updateComponentTreeUI(p);
             ok(((JTabbedPane)get(p,"tabLich")).getSelectedIndex() == 1
@@ -170,41 +397,141 @@ public class KiemThuRedesignLichHen {
         });
         awaitSnapshot(p,"lich-tuan");
         edt(()->{((JTabbedPane)get(p,"tabLich")).setSelectedIndex(0);button(p,"btnThem").doClick(0);((BoChonNgay)get(p,"txtNgay")).setNgay(ThoiGian.homNay().plusDays(1));text(p,"txtNgay").postActionEvent();return null;});
-        waitFor(()->((JComboBox<?>)get(p,"cboCa")).getItemCount()>1&&((JComboBox<?>)get(p,"cboDichVu")).getItemCount()>1);
+        waitFor(()->((JComboBox<?>)get(p,"cboCa")).getItemCount()>1&&text(p,"chonDichVu").isEnabled());
         edt(() -> {
-            text(p,"txtSDT").setText("0900000000");
-            text(p,"txtSDT").postActionEvent();
+            text(p,"txtSDT").setText("0900000002");
+            JTextField so = text(p, "txtSDT");
+            so.selectAll();
+            goBangBoGo(so, "0900000000", 0);
+            return null;
+        });
+        waitFor(() -> f.tra == 2 && ((JLabel)get(p,"lblHoSo")).getText().contains("Khách kiểm thử 1"));
+        edt(() -> {
+            ok(((JLabel)get(p,"lblHoSo")).getText().contains("BN-QA")
+                    && text(p,"txtHoTen").getText().isEmpty() && get(p, "hoSoDaChon") == null
+                    && !((JPanel)get(p,"vungKetQuaHoSo")).isVisible(),
+                    "Gõ đủ số qua bộ gõ hiện tên và mã bên dưới, chưa tự điền khi còn trong ô");
+            goBangBoGo(text(p, "txtSDT"), "0900000000", 10);
+            roiOSDT(p);
             return null;
         });
         waitFor(() -> text(p,"txtHoTen").getText().equals("Khách kiểm thử 1"));
         edt(() -> {
-            text(p,"txtSDT").setText("0900000099");
-            ok(text(p,"txtHoTen").getText().isEmpty(), "Đổi SĐT xóa tên tự điền từ hồ sơ trước");
+            ok(f.tra == 2 && !text(p,"txtHoTen").isEditable(), "Rời ô dùng kết quả của số mới nhất, chỉ tra một lần mỗi số");
+            text(p,"txtSDT").setText("0900000002");
             return null;
         });
-        edt(()->{text(p,"txtSDT").setText("0900000099");text(p,"txtHoTen").setText("Khách kiểm thử mới");text(p,"txtLyDo").setText("Khám răng định kỳ");((JComboBox<?>)get(p,"cboDichVu")).setSelectedIndex(1);button(p,"btnThemDV").doClick(0);((JComboBox<?>)get(p,"cboCa")).setSelectedIndex(1);((JComboBox<?>)get(p,"cboNhaSi")).setSelectedIndex(1);ok(((JComboBox<?>)get(p,"cboGio")).getItemCount()>0,"Một dịch vụ hiển thị giờ trống");return null;});
-        edt(()->{((JComboBox<?>)get(p,"cboDichVu")).setSelectedIndex(2);button(p,"btnThemDV").doClick(0);ok(text(p,"txtKetThuc").getText().contains("45 phút"),"Nhiều dịch vụ cập nhật kết thúc/tổng 45 phút");return null;});
+        waitFor(() -> ((JLabel)get(p,"lblHoSo")).getText().contains("Người thứ hai"));
         edt(() -> {
-            ((JComboBox<?>)get(p,"cboDichVu")).setSelectedIndex(2);
-            button(p,"btnThemDV").doClick(0);
-            ok(((DefaultListModel<?>)get(p,"dichVuChon")).size() == 2, "Chặn thêm dịch vụ dự kiến trùng");
-            ok(children((Component)get(p,"vungForm")).stream().noneMatch(c -> c instanceof JLabel l
-                    && l.getText().contains("Tìm dịch vụ")), "Đặt lịch chỉ chọn dịch vụ từ danh mục");
+            ok(((JLabel)get(p,"lblHoSo")).getText().contains("Người thứ nhất")
+                    && text(p,"txtHoTen").getText().isEmpty() && !((JPanel)get(p,"vungKetQuaHoSo")).isVisible(),
+                    "Xem trước các bệnh nhân dùng chung số rồi chọn hồ sơ sau khi rời ô");
+            roiOSDT(p);
+            return null;
+        });
+        waitFor(() -> ((JPanel)get(p,"vungKetQuaHoSo")).isVisible());
+        edt(() -> {
+            var ketQua = (JComboBox<?>) get(p, "cboKetQuaHoSo");
+            ok(ketQua.getItemCount() == 3 && ketQua.getSelectedItem() == null
+                    && text(p,"txtHoTen").getText().isEmpty() && !button(p,"btnLuu").isEnabled(),
+                    "Số dùng chung phải chọn đúng hồ sơ trước khi lưu");
+            ketQua.setSelectedIndex(2);
+            text(p,"txtSDT").setText("0900000099");
+            ok(text(p,"txtHoTen").getText().isEmpty(), "Đổi SĐT xóa tên tự điền từ hồ sơ trước");
+            roiOSDT(p);
+            return null;
+        });
+        waitFor(() -> text(p,"txtHoTen").isEditable());
+        edt(()->{text(p,"txtHoTen").setText("Khách kiểm thử mới");text(p,"txtLyDo").setText("Khám răng định kỳ");chonDanhMuc(p,"chonDichVu","DV001");((JComboBox<?>)get(p,"cboCa")).setSelectedIndex(1);((JComboBox<?>)get(p,"cboNhaSi")).setSelectedIndex(1);ok(((JComboBox<?>)get(p,"cboGio")).getItemCount()>0,"Một dịch vụ hiển thị giờ trống");return null;});
+        var timDv = text(p, "chonDichVu");
+        var timGoi = text(p, "chonGoi");
+        var dvKhop = (DefaultListModel<?>) get(timDv, "ketQua");
+        var goiKhop = (DefaultListModel<?>) get(timGoi, "ketQua");
+        waitFor(timGoi::isEnabled);
+        edt(() -> {
+            timDv.setText("dv003");
+            ok(dvKhop.size() == 1 && ((DichVu) dvKhop.get(0)).getMaDV().equals("DV003"),
+                    "Tìm theo mã dịch vụ chỉ hiển thị kết quả khớp");
+            timDv.setText("lay cao rang");
+            ok(dvKhop.size() == 1 && ((DichVu) dvKhop.get(0)).getMaDV().equals("DV002"),
+                    "Dịch vụ tìm được theo tên không dấu");
+            timDv.setText("không khớp");
+            timDv.postActionEvent();
+            ok(dvKhop.isEmpty() && ((DefaultListModel<?>) get(p,"dichVuChon")).size() == 1,
+                    "Tìm dịch vụ không khớp không giữ kết quả cũ");
+            timGoi.setText("goi02");
+            ok(goiKhop.size() == 1 && ((GoiDieuTri) goiKhop.get(0)).maGoi().equals("GOI02"),
+                    "Tìm gói theo mã chỉ hiển thị gói khớp");
+            timGoi.setText("ve sinh dinh ky");
+            ok(goiKhop.size() == 1 && ((GoiDieuTri) goiKhop.get(0)).maGoi().equals("GOI01"),
+                    "Gói điều trị tìm được theo tên không dấu");
+            timGoi.postActionEvent();
+            var daChon = (DefaultListModel<?>) get(p,"dichVuChon");
+            ok(daChon.size() == 2 && text(p,"txtKetThuc").getText().contains("45 phút"),
+                    "Chọn gói tự thêm dịch vụ chưa có và tính lại giờ kết thúc theo 45 phút");
+            chonDanhMuc(p, "chonGoi", "goi01");
+            ok(daChon.size() == 2 && ((JLabel) get(p, "lblThongBao")).getText().contains("đã có"),
+                    "Chọn lại gói bằng Enter không tạo dịch vụ trùng");
+            timDv.setText("dv003");
+            timDv.postActionEvent();
+            ok(daChon.size() == 3, "Enter thêm dịch vụ duy nhất trong kết quả tìm");
+            nutXoaDichVu(p, "Trám răng").doClick(0);
+            ok(daChon.size() == 2 && text(p,"txtKetThuc").getText().contains("45 phút"),
+                    "Lễ tân có thể bỏ từng dịch vụ sau khi chọn gói");
             return null;
         });
         render((JComponent)get(p,"vungForm"),1060,530,"form-dat-lich.png");
+        edt(() -> {
+            var vung = (JPanel) get(p, "vungForm");
+            var khungNhin = ((JScrollPane) vung.getComponent(0)).getViewport();
+            ok(khungNhin.getView().getWidth() == khungNhin.getExtentSize().width,
+                    "Form dịch vụ và gói vừa chiều ngang cửa sổ đặt lịch");
+            ok(SwingUtilities.convertPoint(timGoi, 0, 0, vung).y < SwingUtilities.convertPoint(timDv, 0, 0, vung).y
+                    && nutXoaDichVu(p, "Khám răng").getX() > 0
+                    && children(vung).stream().noneMatch(c -> c instanceof JButton b && b.getText().equals("Bỏ dịch vụ")),
+                    "Gói nằm trên ô chọn dịch vụ, nút × ở cuối từng dòng");
+            return null;
+        });
         f.loi=true;edt(()->{button(p,"btnLuu").doClick(0);return null;});waitFor(()->f.luu==1&&!(boolean)get(p,"dangGhi"));
         edt(()->{ok(text(p,"txtHoTen").getText().equals("Khách kiểm thử mới")&&button(p,"btnLuu").isEnabled(),"Lưu lỗi giữ dữ liệu và cho thử lại");return null;});
-        f.loi=false;f.tre=250;edt(()->{button(p,"btnLuu").doClick(0);button(p,"btnLuu").doClick(0);return null;});waitFor(()->f.luu==2&&!(boolean)get(p,"dangGhi"));
-        edt(()->{ok(text(p,"txtHoTen").getText().isEmpty()&&((DefaultListModel<?>)get(p,"dichVuChon")).isEmpty(),"Thành công reset form, không lưu hai lần");return null;});
+        int soLichTruoc = f.lich.size();
+        f.loi = false;
+        f.doiThoiLuong = true;
+        edt(() -> { button(p, "btnLuu").doClick(0); return null; });
+        waitFor(() -> f.luu == 2 && !(boolean) get(p, "dangGhi"));
+        edt(() -> {
+            ok(f.lich.size() == soLichTruoc && text(p,"txtKetThuc").getText().contains("55 phút")
+                    && button(p,"btnLuu").isEnabled(), "Thời lượng đổi cập nhật giờ kết thúc và chờ xác nhận lại");
+            return null;
+        });
+        f.doiThoiLuong=false;f.tre=250;edt(()->{button(p,"btnLuu").doClick(0);button(p,"btnLuu").doClick(0);return null;});waitFor(()->f.luu==3&&!(boolean)get(p,"dangGhi"));
+        edt(()->{ok(text(p,"txtHoTen").getText().isEmpty()&&((DefaultListModel<?>)get(p,"dichVuChon")).isEmpty()
+                && text(p,"chonGoi").getText().isEmpty() && text(p,"chonDichVu").getText().isEmpty(),
+                "Thành công reset form và từ khóa, không lưu hai lần");
+            var dat = f.lich.stream().filter(h -> "LH-QA-NEW-3".equals(h.getMaLH())).findFirst().orElseThrow();
+            ok(dat.getDichVuDuKien().stream().map(DichVuLichHen::getMaDV).toList().equals(List.of("DV001", "DV002")),
+                    "Lịch lưu cả dịch vụ lẻ và các dịch vụ đã thêm bằng gói");
+            return null;});
         waitFor(()->!((java.util.List<?>)get(p,"danhSach")).isEmpty());
-        edt(()->{var t=(JTable)get(p,"tblNgay");t.setRowSelectionInterval(0,0);button(p,"btnTiepNhan").doClick(0);return null;});waitFor(()->f.tra>0&&text(p,"txtNgaySinh").getText().length()>0);
+        edt(()->{chonLichTheoSDT((JTable)get(p,"tblNgay"),"0900000000");button(p,"btnTiepNhan").doClick(0);return null;});waitFor(()->f.tra>0&&text(p,"txtNgaySinh").getText().length()>0);
         render((JComponent)get(p,"vungForm"),1060,530,"form-tiep-nhan-co-ho-so.png");
         edt(()->{JButton tao=children((Component)get(p,"chanForm")).stream().filter(c->c instanceof JButton b&&b.getText().equals("Tạo phiếu khám")).map(c->(JButton)c).findFirst().orElseThrow();tao.doClick(0);return null;});waitFor(()->f.tiepNhan==1&&!(boolean)get(p,"dangGhi"));
         edt(()->{ok(text(p,"txtHoTen").getText().isEmpty(),"Tiếp nhận có hẹn reset form");return null;});
-        edt(()->{JButton walk=children(p).stream().filter(c->c instanceof JButton b&&b.getText().equals("Tiếp nhận không hẹn")).map(c->(JButton)c).findFirst().orElseThrow();walk.doClick(0);text(p,"txtSDT").setText("0900000098");text(p,"txtHoTen").setText("Khách không hẹn");return null;});waitFor(()->((JComboBox<?>)get(p,"cboCa")).getItemCount()>1);
-        edt(()->{call(p,"capNhatHoSo");return null;});waitFor(()->((JLabel)get(p,"lblHoSo")).getText().contains("Chưa có"));
-        edt(()->{ok(((JComboBox<?>)get(p,"cboCa")).isEnabled()&&((JComboBox<?>)get(p,"cboNhaSi")).isEnabled(),"Không hẹn cho chọn ca/nha sĩ, trạng thái chưa có hồ sơ");return null;});
+        edt(() -> {
+            nutTheoTen(p, "Tiếp nhận không hẹn").doClick(0);
+            text(p, "txtSDT").setText("0900000098");
+            roiOSDT(p);
+            return null;
+        });
+        waitFor(() -> ((JComboBox<?>)get(p,"cboCa")).getItemCount() > 1
+                && text(p,"txtHoTen").isEditable());
+        edt(() -> {
+            ok(((JComboBox<?>)get(p,"cboCa")).isEnabled() && ((JComboBox<?>)get(p,"cboNhaSi")).isEnabled()
+                    && ((BoChonNgay)get(p,"txtNgaySinh")).duocChonNgay(),
+                    "Không hẹn tự mở thông tin nhập khách mới khi rời ô SĐT");
+            text(p,"txtHoTen").setText("Khách không hẹn");
+            return null;
+        });
         render((JComponent)get(p,"vungForm"),1060,530,"form-tiep-nhan-moi.png");
         edt(() -> {
             ((BoChonNgay)get(p,"txtNgaySinh")).setNgay(LocalDate.of(2001, 1, 1));
@@ -241,10 +568,11 @@ public class KiemThuRedesignLichHen {
         JLabel hoSo = (JLabel) get(p, "lblHoSo");
         waitFor(() -> table.getRowCount() == 3);
         edt(() -> {
-            table.setRowSelectionInterval(0, 0);
+            chonLichTheoSDT(table, "0900000000");
             button(p, "btnChiTiet").doClick(0);
-            ok(!button(p,"btnTraHoSo").isEnabled() && !button(p,"btnThemDV").isEnabled()
-                    && !button(p,"btnBoDV").isEnabled() && !button(p,"btnLuu").isEnabled()
+            ok(!button(p,"btnTraHoSo").isEnabled() && !text(p,"chonDichVu").isEnabled()
+                    && !text(p,"chonGoi").isEnabled() && !button(p,"btnLuu").isEnabled()
+                    && children((Component)get(p,"vungDichVuDaChon")).stream().noneMatch(JButton.class::isInstance)
                     && !text(p,"txtHoTen").isEditable() && !text(p,"txtSDT").isEditable()
                     && !text(p,"txtLyDo").isEditable() && !((BoChonNgay)get(p,"txtNgay")).duocChonNgay()
                     && !((JComboBox<?>)get(p,"cboGio")).isEnabled(), "Chi tiết khóa các trường và thao tác ghi");
@@ -253,7 +581,7 @@ public class KiemThuRedesignLichHen {
         waitFor(() -> hoSo.getText().startsWith("Đã có hồ sơ"));
         ok("BN-QA".equals(f.maDaTra), "Xem lịch ưu tiên mã bệnh nhân đã liên kết");
         edt(() -> {
-            table.setRowSelectionInterval(1, 1);
+            chonLichTheoSDT(table, "0900000001");
             button(p,"btnChiTiet").doClick(0);
             ok(!hoSo.getText().contains("BN-QA"), "Đổi lịch xóa kết quả hồ sơ cũ");
             return null;
@@ -262,9 +590,29 @@ public class KiemThuRedesignLichHen {
         edt(() -> {
             ok(hoSo.getText().contains("BN-TIEP"), "Lịch của bệnh nhân đã có thông tin nhưng chưa có hồ sơ bệnh án");
             nutTheoTen(p,"Tiếp nhận không hẹn").doClick(0);
+            text(p,"txtSDT").setText("0900000000");
+            return null;
+        });
+        waitFor(() -> hoSo.getText().contains("Khách kiểm thử 1"));
+        edt(() -> {
+            ok(hoSo.getText().contains("BN-QA") && text(p,"txtHoTen").getText().isEmpty()
+                    && text(p,"txtNgaySinh").getText().isEmpty() && !button(p,"btnTaoPhieu").isEnabled(),
+                    "Tiếp nhận không hẹn hiện hồ sơ bên dưới trước khi điền form");
+            roiOSDT(p);
+            ok(text(p,"txtHoTen").getText().equals("Khách kiểm thử 1")
+                    && text(p,"txtNgaySinh").getText().equals("01/01/2000")
+                    && text(p,"txtDiaChi").getText().equals("Địa chỉ kiểm thử")
+                    && ((JComboBox<?>)get(p,"cboGioiTinh")).getSelectedItem().equals("Nữ"),
+                    "Rời ô SĐT tự điền họ tên, ngày sinh, giới tính và địa chỉ");
             text(p,"txtSDT").setText("0900000002");
-            ok(!button(p,"btnTaoPhieu").isEnabled(), "Walk-in chưa xác minh bị khóa tạo phiếu");
-            button(p,"btnTraHoSo").doClick(0);
+            return null;
+        });
+        waitFor(() -> hoSo.getText().contains("Người thứ hai"));
+        edt(() -> {
+            ok(text(p,"txtHoTen").getText().isEmpty() && text(p,"txtDiaChi").getText().isEmpty()
+                    && !((JPanel)get(p,"vungKetQuaHoSo")).isVisible(),
+                    "Đổi SĐT xóa hồ sơ cũ và chỉ xem trước kết quả nhiều người");
+            roiOSDT(p);
             return null;
         });
         waitFor(() -> ((JPanel)get(p,"vungKetQuaHoSo")).isVisible()
@@ -309,6 +657,272 @@ public class KiemThuRedesignLichHen {
                     "Đổi SĐT hủy kết quả xác minh và khóa tạo phiếu");
             return null;
         });
+    }
+
+    static void lichTreBiHuyKhiTaoPhieu() throws Exception {
+        var f = new Fixture() {
+            @Override public PhieuKham tiepNhan(String ma, String ca, BenhNhan b, String lyDo) {
+                lich.stream().filter(h -> h.getMaLH().equals(ma)).findFirst().orElseThrow()
+                        .setTrangThai(TrangThaiLichHen.DA_HUY);
+                throw new TiepNhanBUS.LichHenTuDongHuy("Ca nha sĩ của lịch hẹn đã kết thúc.");
+            }
+        };
+        var p = edt(() -> page(f));
+        var bang = (JTable) get(p, "tblNgay");
+        waitFor(() -> bang.getRowCount() == 3);
+        edt(() -> {
+            chonLichTheoSDT(bang, "0900000000");
+            button(p, "btnTiepNhan").doClick(0);
+            return null;
+        });
+        waitFor(() -> button(p, "btnTaoPhieu").isEnabled());
+        edt(() -> { button(p, "btnTaoPhieu").doClick(0); return null; });
+        waitFor(() -> bang.getRowCount() == 2);
+        edt(() -> {
+            ok(((JLabel) get(p, "thongBaoTrang")).getText().contains("Lịch đã chuyển sang Đã hủy"),
+                    "Lịch hết ca trong lúc tạo phiếu đóng form và báo trạng thái đã hủy");
+            ((JComboBox<?>) get(p, "cboLocTrangThai")).setSelectedItem("Đã hủy");
+            ok(bang.getRowCount() == 2 && "Đã hủy".equals(bang.getValueAt(0, 5)),
+                    "Lịch tự hủy xuất hiện trong bộ lọc Đã hủy");
+            return null;
+        });
+    }
+
+    static void traCuuTuVan() throws Exception {
+        var kham = new DichVu("DV001", "Khám răng", "Lần", BigDecimal.valueOf(150000), 15,
+                "Kiểm tra răng miệng tổng quát.", true);
+        var tram = new DichVu("DV003", "Trám răng", "Răng", BigDecimal.ZERO, 30,
+                "Phục hồi răng bằng composite.", true);
+        tram.setPhamVi(DichVu.PhamVi.RANG);
+        tram.setGiaTheoNhomRang(true);
+        tram.setGiaNhom(Map.of(NhomRang.CUA, BigDecimal.valueOf(400000)));
+        var goiA = new GoiDieuTri("GOI01", "Chăm sóc định kỳ", BigDecimal.valueOf(350000),
+                "Bao gồm các dịch vụ liệt kê bên dưới.", true, List.of(kham));
+        var goiB = new GoiDieuTri("GOI02", "Phục hồi răng", null, "", true, List.of(tram));
+        var dichVu = new DichVuBUS(null) {
+            @Override public List<DichVu> traCuuLeTan() { return List.of(kham, tram); }
+        };
+        var goi = new GoiDieuTriBUS(null) {
+            @Override public List<GoiDieuTri> traCuuLeTan() { return List.of(goiA, goiB); }
+        };
+        var p = edt(() -> new TraCuuTuVanGUI(dichVu, goi));
+        var tabs = (JTabbedPane) p.getComponent(1);
+        var dv = (ManHinhGUI) tabs.getComponentAt(0);
+        var gd = (ManHinhGUI) tabs.getComponentAt(1);
+        waitFor(() -> !dv.dangXuLy && dv.model.getRowCount() == 2);
+        edt(() -> {
+            ok("Dịch vụ".equals(tabs.getTitleAt(0)) && "Gói điều trị".equals(tabs.getTitleAt(1))
+                    && dv.bang.getRowCount() == 0 && gd.model.getRowCount() == 0,
+                    "Trang tra cứu có hai tab, mặc định trống và tải gói khi mở tab");
+            var timDichVu = text(dv, "tim");
+            bamOTim(timDichVu);
+            ok(dv.bang.getRowCount() == 0 && children(dv.loc).stream().noneMatch(JComboBox.class::isInstance),
+                    "Bấm ô tìm đang trống không mở danh sách và thanh tra cứu dịch vụ chỉ còn tìm kiếm");
+            timDichVu.setText("tram rang");
+            ok(dv.bang.getRowCount() == 1 && "DV003".equals(dv.bang.getValueAt(0, 0)),
+                    "Tra cứu dịch vụ theo tên không dấu");
+            dv.bang.setRowSelectionInterval(0, 0);
+            ok(giaTriChiTiet(dv, "Răng cửa · " + ThoiGian.tien(BigDecimal.valueOf(400000)))
+                    && giaTriChiTiet(dv, "Chọn răng FDI") && giaTriChiTiet(dv, "Phục hồi răng bằng composite."),
+                    "Tra cứu dịch vụ hiển thị giá nhóm răng, phạm vi điều trị và mô tả chỉ đọc");
+            var hienTatCa = nutHienTatCa(dv.loc);
+            hienTatCa.doClick(0);
+            ok(hienTatCa.isSelected() && timDichVu.getText().isEmpty() && dv.bang.getRowCount() == 2
+                    && !dv.bang.isCellEditable(1, 5),
+                    "Hiển thị tất cả dịch vụ đang áp dụng khi ô tìm trống và bảng chỉ đọc");
+            hienTatCa.doClick(0);
+            ok(!hienTatCa.isSelected() && "tram rang".equals(timDichVu.getText()) && dv.bang.getRowCount() == 1,
+                    "Tắt Hiển thị tất cả trả lại kết quả tìm dịch vụ của Lễ tân");
+            hienTatCa.doClick(0);
+            timDichVu.setText("DV003");
+            timDichVu.setText("");
+            ok(!hienTatCa.isSelected() && dv.bang.getRowCount() == 0,
+                    "Xóa từ khóa sau một lượt tìm dịch vụ đưa bảng về trạng thái trống");
+            hienTatCa.doClick(0);
+            dv.bang.setRowSelectionInterval(1, 1);
+            return null;
+        });
+        render(p, 1366 - 208, 768 - 84, "le-tan-tra-cuu-dich-vu.png");
+        edt(() -> { tabs.setSelectedIndex(1); return null; });
+        waitFor(() -> !gd.dangXuLy && gd.model.getRowCount() == 2);
+        edt(() -> {
+            var timGoi = text(gd, "tim");
+            bamOTim(timGoi);
+            ok(gd.bang.getRowCount() == 0 && children(gd.loc).stream().noneMatch(JComboBox.class::isInstance),
+                    "Tab gói trống khi chưa tìm hoặc bấm Hiển thị tất cả và đã bỏ ô lọc trạng thái");
+            var hienTatCa = nutHienTatCa(gd.loc);
+            hienTatCa.doClick(0);
+            ok(hienTatCa.isSelected() && timGoi.getText().isEmpty() && gd.bang.getRowCount() == 2,
+                    "Hiển thị tất cả gói đang áp dụng khi ô tìm trống");
+            hienTatCa.doClick(0);
+            ok(!hienTatCa.isSelected() && gd.bang.getRowCount() == 0 && nutHienTatCa(dv.loc).isSelected(),
+                    "Tắt Hiển thị tất cả đưa bảng gói về trống và không đổi tab Dịch vụ");
+            timGoi.setText("goi01");
+            ok(gd.bang.getRowCount() == 1 && "GOI01".equals(gd.bang.getValueAt(0, 0)),
+                    "Tra cứu gói theo mã");
+            gd.bang.setRowSelectionInterval(0, 0);
+            ok(giaTriChiTiet(gd, "DV001 · Khám răng") && !giaTriChiTiet(gd, "DV003")
+                    && giaTriChiTiet(gd, goiA.ghiChu()),
+                    "Chi tiết gói hiển thị đúng dịch vụ thành phần và chính sách");
+            var cacNut = children(p).stream()
+                    .filter(c -> c instanceof AbstractButton b && b.getText() != null && !b.getText().isBlank())
+                    .map(c -> ((AbstractButton) c).getText()).toList();
+            ok(cacNut.equals(List.of("Hiển thị tất cả", "Hiển thị tất cả")) && !gd.bang.isCellEditable(0, 4),
+                    "Cả hai tab tra cứu chỉ có thao tác xem danh mục");
+            timGoi.setText("");
+            ok(gd.bang.getRowCount() == 0, "Xóa từ khóa đưa bảng gói về trạng thái trống");
+            timGoi.setText("GOI01");
+            gd.bang.setRowSelectionInterval(0, 0);
+            return null;
+        });
+        render(p, 1366 - 208, 768 - 84, "le-tan-tra-cuu-goi.png");
+    }
+
+    private static boolean giaTriChiTiet(ManHinhGUI manHinh, String giaTri) {
+        return children(manHinh.form).stream().anyMatch(c -> c instanceof JTextArea o
+                && !o.isEditable() && o.getText().contains(giaTri));
+    }
+
+    static void hoSoLeTan() throws Exception {
+        var an = new BenhNhan("BN001", "Nguyễn Minh An", true, LocalDate.of(1996, 3, 24),
+                "0900000001", "Địa chỉ mẫu");
+        var chi = new BenhNhan("BN002", "Lê Khánh Chi", false, LocalDate.of(1999, 8, 6),
+                "0900000002", "");
+        var thoiDiem = LocalDateTime.of(2026, 12, 2, 10, 30);
+        var hoSo = new HoSoBenhAn("HS001", an, "Tiền sử kiểm thử", "Dị ứng kiểm thử", null,
+                thoiDiem, thoiDiem, 1);
+        var phieu = new PhieuKham();
+        phieu.setMaPhieuKham("PK-QA");
+        phieu.setBenhNhan(an);
+        phieu.setNgayKham(thoiDiem.toLocalDate());
+        phieu.setNhaSi(nhanVien("NV401", "Phạm Minh Đức", ChucVu.NHA_SI));
+        var bus = new HoSoBenhNhanBUS(null) {
+            private BenhNhan benhNhan = an;
+
+            @Override public List<ThongTinBenhNhan> timDanhSachLeTan(String tu, Boolean coBenhAn) {
+                return List.of(new ThongTinBenhNhan(benhNhan, hoSo), new ThongTinBenhNhan(chi, null)).stream()
+                        .filter(row -> coBenhAn == null || row.coBenhAn() == coBenhAn)
+                        .filter(row -> row.benhNhan().getSoDienThoai().contains(tu)
+                                || row.benhNhan().getHoTen().contains(tu) || row.benhNhan().getMaBN().contains(tu))
+                        .toList();
+            }
+
+            @Override public BenhAnVaLichSu layBenhAnLeTan(String maBN) {
+                return maBN.equals(an.getMaBN()) ? new BenhAnVaLichSu(hoSo, List.of(phieu))
+                        : new BenhAnVaLichSu(null, List.of());
+            }
+            @Override public List<Object[]> layLichSu(String maBN) {
+                return maBN.equals(an.getMaBN()) ? List.<Object[]>of(new Object[] {
+                        LocalDate.of(2026, 12, 2), "Phạm Minh Đức", "Kiểm tra định kỳ", TrangThaiKham.DA_KHAM })
+                        : List.of();
+            }
+
+            @Override public void luu(BenhNhan b) {
+                benhNhan = b;
+            }
+        };
+        var p = edt(() -> new HoSoBenhNhanGUI(bus));
+        var tabs = (JTabbedPane) get(p, "tabs");
+        var lich = (DefaultListModel<?>) get(p, "lichSu");
+        var benhAn = get(p, "tabBenhAn");
+        var loc = (JComboBox<?>) get(p, "locBenhAn");
+        var phieuTrongBenhAn = (DefaultListModel<?>) get(benhAn, "lichSu");
+        edt(() -> {
+            ok(p.bang.getRowCount() == 0 && tabs.getTabCount() == 3
+                    && tabs.getTitleAt(0).equals("Thông tin bệnh nhân")
+                    && tabs.getTitleAt(1).equals("Hồ sơ bệnh án") && tabs.getTitleAt(2).equals("Lịch sử tiếp nhận"),
+                    "Hồ sơ Lễ tân mở bảng trống và có cả tab Bệnh án lẫn Lịch sử tiếp nhận");
+            text(p, "tim").setText("09");
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount() == 2);
+        edt(() -> {
+            loc.setSelectedItem("Chưa có bệnh án");
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount() == 1);
+        edt(() -> {
+            ok(chi.getMaBN().equals(p.bang.getValueAt(0, 0)),
+                    "Bộ lọc chưa có bệnh án kết hợp với từ khóa SĐT");
+            nutHienTatCa(p.loc).doClick(0);
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount() == 2);
+        edt(() -> {
+            ok(nutHienTatCa(p.loc).isSelected() && "Tất cả".equals(loc.getSelectedItem()) && text(p, "tim").getText().isEmpty()
+                    && hoSo.getMaHSBA().equals(p.bang.getValueAt(0, 5)),
+                    "Hiển thị tất cả bỏ từ khóa và hiện cột mã bệnh án");
+            nutHienTatCa(p.loc).doClick(0);
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount() == 1);
+        edt(() -> {
+            ok(!nutHienTatCa(p.loc).isSelected() && "Chưa có bệnh án".equals(loc.getSelectedItem())
+                    && "09".equals(text(p, "tim").getText()) && chi.getMaBN().equals(p.bang.getValueAt(0, 0)),
+                    "Tắt Hiển thị tất cả khôi phục truy vấn hồ sơ Lễ tân");
+            nutHienTatCa(p.loc).doClick(0);
+            return null;
+        });
+        waitFor(() -> p.bang.getRowCount() == 2);
+        edt(() -> {
+            p.bang.setRowSelectionInterval(0, 0);
+            ok(text(p, "ten").getText().equals(an.getHoTen()) && lich.isEmpty() && phieuTrongBenhAn.isEmpty(),
+                    "Chọn bệnh nhân hiện thông tin hành chính và tải dữ liệu theo tab đang mở");
+            return null;
+        });
+        render(p, 1366 - 208, 768 - 84, "le-tan-ho-so-benh-nhan.png");
+        edt(() -> {
+            ok(((javax.swing.plaf.basic.BasicTabbedPaneUI) tabs.getUI()).getTabRunCount(tabs) == 1,
+                    "Ba tab hồ sơ Lễ tân nằm cùng một hàng ở 1366×768");
+            tabs.setSelectedIndex(1);
+            return null;
+        });
+        waitFor(() -> phieuTrongBenhAn.size() == 1);
+        edt(() -> {
+            var tienSu = (JTextArea) get(benhAn, "tienSu");
+            var xemPhieu = button(benhAn, "xemPhieu");
+            ok(phieuTrongBenhAn.get(0) == phieu && tienSu.getText().equals(hoSo.getTienSuBenh())
+                    && !tienSu.isEditable() && !xemPhieu.isEnabled(), "Lễ tân xem tiền sử và danh sách phiếu đã hoàn tất");
+            ((JList<?>) get(benhAn, "dsPhieu")).setSelectedIndex(0);
+            ok(xemPhieu.isEnabled(), "Chọn phiếu khám đã hoàn tất bật nút xem chi tiết");
+            nutTheoTen(p.loc, "Tải lại").doClick(0);
+            return null;
+        });
+        waitFor(() -> p.bang.getSelectedRow() == 0 && phieuTrongBenhAn.size() == 1);
+        render(p, 1366 - 208, 768 - 84, "le-tan-ho-so-benh-an.png");
+        edt(() -> { p.bang.setRowSelectionInterval(1, 1); return null; });
+        waitFor(() -> ((JLabel) get(benhAn, "trangThaiBenhAn")).getText().contains("chưa có hồ sơ"));
+        edt(() -> {
+            ok(phieuTrongBenhAn.isEmpty() && !button(benhAn, "xemPhieu").isEnabled(),
+                    "Đổi bệnh nhân xóa bệnh án và phiếu khám của người trước");
+            p.bang.setRowSelectionInterval(0, 0);
+            tabs.setSelectedIndex(2);
+            return null;
+        });
+        waitFor(() -> lich.size() == 1);
+        edt(() -> {
+            var lyDo = (JTextArea) get(p, "lyDoKham");
+            ok(lyDo.getText().equals("Kiểm tra định kỳ") && !lyDo.isEditable(),
+                    "Tab lịch sử hiện lượt tiếp nhận và lý do khám ở chế độ xem");
+            return null;
+        });
+        render(p, 1920 - 208, 1080 - 84, "le-tan-lich-su-tiep-nhan.png");
+        edt(() -> { p.bang.setRowSelectionInterval(1, 1); return null; });
+        waitFor(() -> ((JLabel) get(p, "trangThaiLichSu")).getText().equals("Chưa có lượt tiếp nhận."));
+        edt(() -> {
+            ok(lich.isEmpty() && ((JTextArea) get(p, "lyDoKham")).getText().isEmpty(),
+                    "Đổi bệnh nhân xóa lịch sử và lý do của bệnh nhân cũ");
+            p.bang.setRowSelectionInterval(0, 0);
+            tabs.setSelectedIndex(0);
+            p.sua.doClick(0);
+            text(p, "ten").setText("Nguyễn Minh An mới");
+            p.luu.doClick(0);
+            return null;
+        });
+        waitFor(() -> !p.dangXuLy && p.bang.getSelectedRow() >= 0
+                && text(p, "ten").getText().equals("Nguyễn Minh An mới"));
+        ok(p.bang.getValueAt(p.bang.getSelectedRow(), 0).equals(an.getMaBN())
+                && !text(p, "ten").isEditable(), "Lưu thông tin giữ bệnh nhân được chọn và trở lại chế độ xem");
     }
 
     static void phanCong() throws Exception {
@@ -521,21 +1135,64 @@ public class KiemThuRedesignLichHen {
             });
         }
         LichCaNhanGUI caNhan = edt(() -> new LichCaNhanGUI(new PhanCongBUS(null) {
-            @Override public List<PhanCong> layDanhSach(LocalDate tu, LocalDate den) { return List.of(ca,caNgayKhac); }
+            @Override public List<PhanCong> layDanhSach(LocalDate tu, LocalDate den) {
+                khoangDaTai.set(List.of(tu, den));
+                return List.of(ca, caNgayKhac, caTuanTruoc, caTuanSau);
+            }
         }));
         waitFor(() -> caNhan.bang.getRowCount()==1);
+        render(caNhan, 1366 - 208, 768 - 84, "lich-ca-nhan-tuan.png");
         edt(() -> {
-            ok(caNhan.bang.getColumnCount()==7 && caNhan.bang.getValueAt(0,cotHomNay)==ca
-                    && caNhan.bang.getValueAt(0,cotNgayKhac)==null, "Lịch cá nhân mặc định chỉ hiện ca hôm nay");
-            ((JComboBox<?>)get(caNhan,"kieu")).setSelectedIndex(1);
+            ok("Lịch tuần".equals(((JComboBox<?>)get(caNhan,"kieu")).getSelectedItem())
+                    && khoangDaTai.get().equals(List.of(dauTuan, dauTuan.plusDays(6)))
+                    && caNhan.bang.getColumnCount()==7 && caNhan.bang.getValueAt(0,cotHomNay)==ca
+                    && caNhan.bang.getValueAt(0,cotNgayKhac)==caNgayKhac, "Lịch cá nhân mặc định tải ca cả tuần hiện tại");
+            caNhan.bang.changeSelection(0,cotNgayKhac,false,false);
             return null;
         });
-        waitFor(() -> caNhan.bang.getRowCount()==1 && caNhan.bang.getValueAt(0,cotNgayKhac)==caNgayKhac);
-        edt(() -> { caNhan.bang.changeSelection(0,cotNgayKhac,false,false); return null; });
         waitFor(() -> children(caNhan.form).stream().anyMatch(x ->
                 x instanceof JTextField t && t.getText().equals("Kiểm tra ngày khác")));
         edt(() -> {
             ok(caNhan.bang.getSelectedColumn()==cotNgayKhac, "Lịch cá nhân chọn đúng chi tiết ca ở cột ngày khác");
+            var truoc = nutTheoTen(caNhan,"‹ Tuần trước");
+            ok(truoc.getParent().isVisible() && truoc.getY()==nutTheoTen(caNhan,"Tuần sau ›").getY(),
+                    "Lịch tuần hiện các nút điều hướng trên một hàng");
+            truoc.doClick(0);
+            return null;
+        });
+        waitFor(() -> !caNhan.dangXuLy && caNhan.bang.getRowCount()==1);
+        edt(() -> {
+            ok(khoangDaTai.get().equals(List.of(dauTuan.minusWeeks(1), dauTuan.minusDays(1)))
+                    && caNhan.bang.getValueAt(0,0)==caTuanTruoc
+                    && ((BoChonNgay)get(caNhan,"ngay")).getNgay().equals(homNay.minusWeeks(1)),
+                    "Tuần trước cập nhật ngày xem và tải lịch cá nhân lùi một tuần");
+            nutTheoTen(caNhan,"Tuần này").doClick(0);
+            return null;
+        });
+        waitFor(() -> !caNhan.dangXuLy && caNhan.bang.getRowCount()==1);
+        edt(() -> {
+            ok(khoangDaTai.get().equals(List.of(dauTuan, dauTuan.plusDays(6)))
+                    && caNhan.bang.getValueAt(0,cotHomNay)==ca
+                    && ((BoChonNgay)get(caNhan,"ngay")).getNgay().equals(homNay),
+                    "Tuần này trả lịch cá nhân về tuần hiện tại");
+            nutTheoTen(caNhan,"Tuần sau ›").doClick(0);
+            return null;
+        });
+        waitFor(() -> !caNhan.dangXuLy && caNhan.bang.getRowCount()==1);
+        edt(() -> {
+            ok(khoangDaTai.get().equals(List.of(dauTuan.plusWeeks(1), dauTuan.plusDays(13)))
+                    && caNhan.bang.getValueAt(0,6)==caTuanSau
+                    && ((BoChonNgay)get(caNhan,"ngay")).getNgay().equals(homNay.plusWeeks(1)),
+                    "Tuần sau cập nhật ngày xem và tải lịch cá nhân tiến một tuần");
+            nutTheoTen(caNhan,"Hôm nay").doClick(0);
+            return null;
+        });
+        waitFor(() -> !caNhan.dangXuLy && caNhan.bang.getRowCount()==1);
+        edt(() -> {
+            ok("Lịch ngày".equals(((JComboBox<?>)get(caNhan,"kieu")).getSelectedItem())
+                    && khoangDaTai.get().equals(List.of(homNay, homNay)) && caNhan.bang.getValueAt(0,cotNgayKhac)==null
+                    && !nutTheoTen(caNhan,"Tuần này").getParent().isVisible(),
+                    "Nút Hôm nay chuyển sang lịch ngày và ẩn điều hướng tuần");
             return null;
         });
     }
@@ -653,18 +1310,29 @@ public class KiemThuRedesignLichHen {
             ok("Tất cả".equals(loc.getSelectedItem()) && p.bang.getRowCount() == 1
                     && "DV003".equals(p.bang.getValueAt(0, 0)),
                     "Chọn Tất cả rồi bấm lại ô tìm vẫn tìm được dịch vụ ngừng áp dụng");
-            nutTheoTen(p.loc, "Hiển thị tất cả").doClick(0);
-            ok("Tất cả".equals(loc.getSelectedItem()) && text(p, "tim").getText().isEmpty()
+            var hienTatCa = nutHienTatCa(p.loc);
+            hienTatCa.doClick(0);
+            ok(hienTatCa.isSelected() && "Tất cả".equals(loc.getSelectedItem()) && text(p, "tim").getText().isEmpty()
                     && p.bang.getRowCount() == 3 && Boolean.FALSE.equals(p.bang.getValueAt(2, 5)),
                     "Nút Hiển thị tất cả xóa từ khóa và hiện dịch vụ ở mọi trạng thái");
             ok(!p.bang.isCellEditable(0, 5), "Giữ trạng thái áp dụng của dịch vụ khám cơ bản");
+            hienTatCa.doClick(0);
+            ok(!hienTatCa.isSelected() && "Tất cả".equals(loc.getSelectedItem())
+                    && "dv003".equals(text(p, "tim").getText()) && p.bang.getRowCount() == 1,
+                    "Tắt Hiển thị tất cả khôi phục từ khóa và trạng thái trong quản lý dịch vụ");
+            text(p, "tim").setText("");
+            hienTatCa.doClick(0);
+            hienTatCa.doClick(0);
+            ok(!hienTatCa.isSelected() && "Chọn trạng thái".equals(loc.getSelectedItem()) && p.bang.getRowCount() == 0,
+                    "Tắt Hiển thị tất cả đưa bảng dịch vụ về trống khi bộ lọc trước đó đã hiện tất cả");
+            hienTatCa.doClick(0);
             return null;
         });
         render(p, 1366 - 208, caoVungQuanLy(768), "dich-vu-trang-thai.png");
         edt(() -> {
             loc.setSelectedItem("Đang áp dụng");
             p.bang.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(0, SortOrder.DESCENDING)));
-            ok(p.bang.getRowCount() == 2 && "DV002".equals(p.bang.getValueAt(0, 0)),
+            ok(!nutHienTatCa(p.loc).isSelected() && p.bang.getRowCount() == 2 && "DV002".equals(p.bang.getValueAt(0, 0)),
                     "Lọc và sắp xếp danh sách dịch vụ trước khi đổi trạng thái");
             p.bang.setRowSelectionInterval(0, 0);
             tichTrangThai(p, 0, 5);
@@ -709,8 +1377,8 @@ public class KiemThuRedesignLichHen {
         var layCao = new DichVu("DV002", "Lấy cao răng", "Lần", BigDecimal.valueOf(250000), 30, "", true);
         var tram = new DichVu("DV003", "Trám răng", "Răng", BigDecimal.valueOf(450000), 45, "", false);
         var goiVeSinh = new GoiDieuTri("GOI01", "Vệ sinh định kỳ", BigDecimal.valueOf(400000), "", true,
-                List.of("DV001", "DV002"));
-        var goiTram = new GoiDieuTri("GOI02", "Trám răng sâu", null, "", false, List.of("DV001", "DV003"));
+                List.of(kham, layCao));
+        var goiTram = new GoiDieuTri("GOI02", "Trám răng sâu", null, "", false, List.of(kham, tram));
         List<GoiDieuTri> goiDaLuu = new ArrayList<>();
         List<String> trangThaiDaLuu = new ArrayList<>();
         GoiDieuTriBUS bus = new GoiDieuTriBUS(null) {
@@ -729,7 +1397,7 @@ public class KiemThuRedesignLichHen {
 
             @Override public String luu(GoiDieuTri g) {
                 String ma = g.maGoi() == null ? "GOI03" : g.maGoi();
-                goiDaLuu.add(new GoiDieuTri(ma, g.ten(), g.gia(), g.ghiChu(), g.dangApDung(), g.dichVu()));
+                goiDaLuu.add(new GoiDieuTri(ma, g.ten(), g.gia(), g.ghiChu(), g.dangApDung(), g.cacDichVu()));
                 return ma;
             }
 
@@ -768,9 +1436,16 @@ public class KiemThuRedesignLichHen {
                     && "Trám răng sâu".equals(p.bang.getValueAt(0, 0)),
                     "Xóa từ khóa trả lại trạng thái đã chọn trước khi tìm gói");
             timGoi.setText("goi01");
-            nutTheoTen(p.loc, "Hiển thị tất cả").doClick(0);
-            ok("Tất cả".equals(loc.getSelectedItem()) && timGoi.getText().isEmpty() && p.bang.getRowCount() == 2,
+            var hienTatCa = nutHienTatCa(p.loc);
+            hienTatCa.doClick(0);
+            ok(hienTatCa.isSelected() && "Tất cả".equals(loc.getSelectedItem()) && timGoi.getText().isEmpty()
+                    && p.bang.getRowCount() == 2,
                     "Nút Hiển thị tất cả bỏ từ khóa và hiển thị gói ở mọi trạng thái");
+            hienTatCa.doClick(0);
+            ok(!hienTatCa.isSelected() && "Ngừng áp dụng".equals(loc.getSelectedItem())
+                    && "goi01".equals(timGoi.getText()) && p.bang.getRowCount() == 0,
+                    "Tắt Hiển thị tất cả khôi phục cả từ khóa và bộ lọc gói");
+            hienTatCa.doClick(0);
             p.bang.setRowSelectionInterval(0, 0);
             ok(dichVu.getModel().getSize() == 2 && dichVu.getModel().getElementAt(0) == kham
                     && dichVu.getModel().getElementAt(1) == layCao,
@@ -792,7 +1467,7 @@ public class KiemThuRedesignLichHen {
             text(p, "timGoi").setText("không tìm thấy");
             ok(p.dangSua && p.bang.getRowCount() == 0 && "Vệ sinh định kỳ".equals(text(p, "ten").getText()),
                     "Lọc bảng ẩn gói đang sửa vẫn giữ bản nháp");
-            nutTheoTen(p.loc, "Hiển thị tất cả").doClick(0);
+            nutHienTatCa(p.loc).doClick(0);
             p.luu.doClick(0);
             return null;
         });
@@ -872,12 +1547,12 @@ public class KiemThuRedesignLichHen {
         List<BenhNhan> daSua = new ArrayList<>();
         HoSoBenhNhanBUS bus = new HoSoBenhNhanBUS(null) {
             @Override public List<ThongTinBenhNhan> layDanhSachQuanLy() {
-                return List.of(new ThongTinBenhNhan(an, hoSo.getMaHSBA()), new ThongTinBenhNhan(chi, null));
+                return List.of(new ThongTinBenhNhan(an, hoSo), new ThongTinBenhNhan(chi, null));
             }
 
-            @Override public BenhAnQuanLy layBenhAnQuanLy(String maBN) {
-                return maBN.equals(an.getMaBN()) ? new BenhAnQuanLy(hoSo, List.of(phieu))
-                        : new BenhAnQuanLy(null, List.of());
+            @Override public BenhAnVaLichSu layBenhAnQuanLy(String maBN) {
+                return maBN.equals(an.getMaBN()) ? new BenhAnVaLichSu(hoSo, List.of(phieu))
+                        : new BenhAnVaLichSu(null, List.of());
             }
 
             @Override public void luuQuanLy(BenhNhan b) {
@@ -888,8 +1563,9 @@ public class KiemThuRedesignLichHen {
         waitFor(() -> !p.dangXuLy && p.model.getRowCount() == 2);
         var tabs = (JTabbedPane) get(p, "tabs");
         var loc = (JComboBox<?>) get(p, "locBenhAn");
-        var lichSu = (DefaultListModel<?>) get(p, "lichSu");
-        var tienSu = (JTextArea) get(p, "tienSu");
+        var benhAn = get(p, "benhAn");
+        var lichSu = (DefaultListModel<?>) get(benhAn, "lichSu");
+        var tienSu = (JTextArea) get(benhAn, "tienSu");
         edt(() -> {
             var tim = text(p, "tim");
             ok(p.bang.getRowCount() == 0 && "Chọn tình trạng bệnh án".equals(loc.getSelectedItem())
@@ -906,10 +1582,18 @@ public class KiemThuRedesignLichHen {
             loc.setSelectedItem("Chưa có bệnh án");
             ok(p.bang.getRowCount() == 1 && chi.getMaBN().equals(p.bang.getValueAt(0, 0)), "Lọc bệnh nhân chưa có bệnh án");
             tim.setText("0900000002");
-            nutTheoTen(p.loc, "Hiển thị tất cả").doClick(0);
-            ok("Tất cả".equals(loc.getSelectedItem()) && tim.getText().isEmpty() && p.bang.getRowCount() == 2
+            var hienTatCa = nutHienTatCa(p.loc);
+            hienTatCa.doClick(0);
+            ok(hienTatCa.isSelected() && "Tất cả".equals(loc.getSelectedItem()) && tim.getText().isEmpty()
+                    && p.bang.getRowCount() == 2
                     && an.getMaBN().equals(p.bang.getValueAt(0, 0)),
                     "Hiển thị tất cả bỏ từ khóa và giữ thứ tự bệnh nhân từ SQL");
+            hienTatCa.doClick(0);
+            ok(!hienTatCa.isSelected() && "Chưa có bệnh án".equals(loc.getSelectedItem())
+                    && chi.getSoDienThoai().equals(tim.getText()) && p.bang.getRowCount() == 1
+                    && chi.getMaBN().equals(p.bang.getValueAt(0, 0)),
+                    "Tắt Hiển thị tất cả khôi phục bộ lọc danh sách bệnh nhân của Quản lý");
+            hienTatCa.doClick(0);
             p.bang.setRowSelectionInterval(0, 0);
             ok(an.getHoTen().equals(text(p, "ten").getText()) && !text(p, "ten").isEditable(),
                     "Chọn bệnh nhân hiện đúng thông tin hành chính ở chế độ xem");
@@ -928,14 +1612,14 @@ public class KiemThuRedesignLichHen {
         edt(() -> {
             ok(lichSu.get(0) == phieu && tienSu.getText().equals(hoSo.getTienSuBenh()) && !tienSu.isEditable(),
                     "Tab bệnh án hiện tiền sử và lịch sử khám chỉ đọc của người đang chọn");
-            var noiDung = QuanLyBenhNhanGUI.noiDungPhieu(phieu);
+            var noiDung = HoSoBenhAnPanel.noiDungPhieu(phieu);
             ok(children(noiDung).stream().anyMatch(c -> c instanceof JTextArea o
                     && !o.isEditable() && o.getText().equals(phieu.getChanDoan())), "Phiếu khám hiển thị chẩn đoán chỉ đọc");
             return null;
         });
         render(p, 1920 - 208, caoVungQuanLy(1080), "quan-ly-ho-so-benh-an.png");
         edt(() -> { p.bang.setRowSelectionInterval(1, 1); return null; });
-        waitFor(() -> ((JLabel) get(p, "trangThaiBenhAn")).getText().contains("chưa có hồ sơ"));
+        waitFor(() -> ((JLabel) get(benhAn, "trangThaiBenhAn")).getText().contains("chưa có hồ sơ"));
         edt(() -> {
             ok(lichSu.isEmpty() && tienSu.getText().isEmpty(), "Đổi bệnh nhân xóa thông tin và phiếu khám của người trước");
             tabs.setSelectedIndex(0);
@@ -954,9 +1638,141 @@ public class KiemThuRedesignLichHen {
         });
     }
 
+    static void goiVuotMotCa() throws Exception {
+        var f = new Fixture();
+        var dvDai = new DichVu("DV004", "Dịch vụ kiểm thử dài", "Lần", BigDecimal.ONE, 230, "", true);
+        f.dichVu.add(dvDai);
+        f.goiDieuTri.add(new GoiDieuTri("GOIDAi", "Gói cần nhiều lượt", null, null, true,
+                List.of(dvDai, f.dichVu.get(1))));
+        var p = edt(() -> page(f));
+        var cboCa = (JComboBox<?>) get(p, "cboCa");
+        var chonGoi = text(p, "chonGoi");
+        var danhSach = (DefaultListModel<?>) get(p, "dichVuChon");
+        edt(() -> {
+            ((BoChonNgay) get(p, "txtNgayXem")).setNgay(ThoiGian.homNay().plusDays(1));
+            button(p, "btnThem").doClick(0);
+            return null;
+        });
+        waitFor(() -> chonGoi.isEnabled() && cboCa.getItemCount() > 1);
+        edt(() -> {
+            chonDanhMuc(p, "chonGoi", "goidai");
+            ok(danhSach.size() == 2 && cboCa.getItemCount() == 1
+                    && ((JLabel) get(p, "lblThongBao")).getText().contains("vượt một ca"),
+                    "Gói dài vẫn đưa đủ dịch vụ vào danh sách và báo vượt ca");
+            nutXoaDichVu(p, dvDai.getTenDV()).doClick(0);
+            ok(danhSach.size() == 1 && cboCa.getItemCount() > 1,
+                    "Bỏ bớt dịch vụ của gói dài khôi phục ca còn trống");
+            return null;
+        });
+    }
+
+    private static void chonDanhMuc(TiepNhanLichHenGUI p, String tenO, String tuKhoa) {
+        var o = text(p, tenO);
+        o.setText(tuKhoa);
+        o.postActionEvent();
+    }
+
+    private static JButton nutXoaDichVu(TiepNhanLichHenGUI p, String tenDichVu) {
+        return children((Component) get(p, "vungDichVuDaChon")).stream()
+                .filter(c -> c instanceof JButton b && ("Bỏ " + tenDichVu).equals(b.getToolTipText()))
+                .map(JButton.class::cast).findFirst().orElseThrow();
+    }
+
     private static void bamOTim(JTextField tim) {
         tim.dispatchEvent(new MouseEvent(tim, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
                 0, 8, 8, 1, false, MouseEvent.BUTTON1));
+    }
+
+    private static void boChonNgay() throws Exception {
+        edt(() -> {
+            LocalDate banDau = LocalDate.of(2026, 11, 12);
+            var ngay = new BoChonNgay(banDau);
+            var lanChon = new java.util.concurrent.atomic.AtomicInteger();
+            ngay.addActionListener(e -> lanChon.incrementAndGet());
+            JPopupMenu lich = ngay.taoLich();
+            var oNam = (JFormattedTextField) get(lich, "oNam");
+            ok("2026".equals(oNam.getText()), "Năm trong ô chọn ngày hiển thị đủ bốn chữ số");
+            oNam.selectAll();
+            for (char so : "2024".toCharArray()) oNam.replaceSelection(String.valueOf(so));
+            button(lich, "chonThang").doClick(0);
+            var cacThang = (JToggleButton[]) get(lich, "cacThang");
+            ok(cacThang[1].getParent().isVisible() && children(lich).stream().noneMatch(JComboBox.class::isInstance),
+                    "Lịch mở lưới tháng ngay trong popup đang dùng");
+            cacThang[1].doClick(0);
+            ok(!cacThang[1].getParent().isVisible() && "2024".equals(oNam.getText())
+                    && nutTheoTen(lich, "29").isEnabled() && banDau.equals(ngay.getNgay()) && lanChon.get()==0,
+                    "Đổi tháng giữ năm vừa gõ, hiển thị tháng Hai nhuận và chờ chọn ngày");
+            button(lich, "sau").doClick(0);
+            ok("2024".equals(oNam.getText()) && button(lich, "chonThang").getText().contains("Tháng 3"),
+                    "Mũi tên đổi tháng theo năm đang xem");
+            button(lich, "chonThang").doClick(0);
+            cacThang[11].doClick(0);
+            button(lich, "sau").doClick(0);
+            ok("2025".equals(oNam.getText()) && button(lich, "chonThang").getText().contains("Tháng 1"),
+                    "Chuyển từ tháng 12 sang tháng 1 cập nhật năm đúng một lần");
+            button(lich, "truoc").doClick(0);
+            button(lich, "chonThang").doClick(0);
+            cacThang[1].doClick(0);
+            nutTheoTen(lich, "29").doClick(0);
+            ok(LocalDate.of(2024, 2, 29).equals(ngay.getNgay()) && lanChon.get()==1,
+                    "Chọn ngày ghi đúng ngày tháng năm và thông báo một lần");
+
+            ngay.setKhoangNgay(LocalDate.of(2024, 2, 10), LocalDate.of(2024, 2, 20));
+            JPopupMenu gioiHan = ngay.taoLich();
+            ok(!nutTheoTen(gioiHan, "9").isEnabled() && nutTheoTen(gioiHan, "10").isEnabled()
+                    && nutTheoTen(gioiHan, "20").isEnabled() && !nutTheoTen(gioiHan, "21").isEnabled(),
+                    "Bộ chọn ngày giữ ràng buộc khoảng ngày của từng màn hình");
+            ngay.setNgay(LocalDate.of(1900, 1, 1));
+            ok(!button(ngay.taoLich(), "truoc").isEnabled(), "Không lùi ra ngoài năm nhỏ nhất của lịch");
+            ngay.setNgay(LocalDate.of(2200, 12, 31));
+            ok(!button(ngay.taoLich(), "sau").isEnabled(), "Không tiến ra ngoài năm lớn nhất của lịch");
+            return null;
+        });
+    }
+
+    private static void boChonNgayNative() throws Exception {
+        var ngay = new BoChonNgay(LocalDate.of(2026, 11, 12));
+        JFrame w = edt(() -> {
+            var frame = new JFrame("Kiểm thử bộ chọn ngày");
+            frame.add(ngay, BorderLayout.NORTH);
+            frame.setSize(420, 400);
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+            frame.toFront();
+            return frame;
+        });
+        try {
+            var lich = edt(() -> {
+                bamOTim(ngay);
+                return (JPopupMenu) MenuSelectionManager.defaultManager().getSelectedPath()[0];
+            });
+            var oNam = (JFormattedTextField) get(lich, "oNam");
+            edt(() -> { oNam.requestFocusInWindow(); return null; });
+            waitFor(() -> lich.isShowing() && oNam.isFocusOwner());
+            edt(() -> {
+                oNam.selectAll();
+                oNam.replaceSelection("2034");
+                button(lich, "chonThang").doClick(0);
+                var thangSau = ((JToggleButton[])get(lich, "cacThang"))[5];
+                ok(lich.isShowing() && thangSau.isShowing(), "Chọn tháng hiển thị bên trong cửa sổ lịch");
+                thangSau.doClick(0);
+                ok(lich.isShowing() && "2034".equals(oNam.getText()), "Đổi tháng vẫn mở lịch và giữ năm đã nhập");
+                nutTheoTen(lich, "12").doClick(0);
+                ok(!lich.isShowing() && LocalDate.of(2034, 6, 12).equals(ngay.getNgay()), "Chọn ngày đóng lịch và cập nhật ô ngày");
+                return null;
+            });
+        } finally {
+            edt(() -> { w.dispose(); return null; });
+        }
+    }
+
+    private static void chonLichTheoSDT(JTable bang, String sdt) {
+        for (int dong = 0; dong < bang.getRowCount(); dong++) {
+            if (!sdt.equals(bang.getValueAt(dong, 2))) continue;
+            bang.setRowSelectionInterval(dong, dong);
+            return;
+        }
+        throw new AssertionError("Không thấy lịch theo SĐT " + sdt);
     }
 
     private static NhanVien nhanVien(String ma, String ten, ChucVu chucVu) {
@@ -970,11 +1786,19 @@ public class KiemThuRedesignLichHen {
                 .map(c -> (JButton)c).findFirst().orElseThrow();
     }
 
+    private static JToggleButton nutHienTatCa(Component goc) {
+        return children(goc).stream().filter(c -> c instanceof JToggleButton b && "Hiển thị tất cả".equals(b.getText()))
+                .map(c -> (JToggleButton) c).findFirst().orElseThrow();
+    }
+
     static void suaVaHuy(TiepNhanLichHenGUI p, Fixture f) throws Exception {
         JTable table = (JTable)get(p,"tblNgay");
         JTabbedPane tabs = (JTabbedPane)get(p,"tabLich");
+        LocalDate ngay = ThoiGian.homNay().plusDays(1);
+        String maLich = f.lich.stream().filter(h -> ngay.equals(h.getNgayHen())).findFirst().orElseThrow().getMaLH();
+        int luotLuuTiep = f.luu + 1;
         edt(() -> {
-            ((BoChonNgay)get(p,"txtNgayXem")).setNgay(ThoiGian.homNay().plusDays(1));
+            ((BoChonNgay)get(p,"txtNgayXem")).setNgay(ngay);
             text(p,"txtNgayXem").postActionEvent();
             return null;
         });
@@ -996,7 +1820,7 @@ public class KiemThuRedesignLichHen {
             button(p,"btnSua").doClick(0);
             text(p,"txtLyDo").setText("Sửa chưa lưu");
             button(p,"btnMoi").doClick(0);
-            ok(((LichHen)get(p,"lichDangChon")).getMaLH().equals("LH-QA-NEW-2")
+            ok(((LichHen)get(p,"lichDangChon")).getMaLH().equals(maLich)
                             && text(p,"txtLyDo").getText().equals("Khám răng định kỳ")
                             && button(p,"btnLuu").getText().equals("Lưu thay đổi"),
                     "Làm mới khi sửa phục hồi bản gốc và giữ chế độ cập nhật");
@@ -1009,10 +1833,10 @@ public class KiemThuRedesignLichHen {
             button(p,"btnLuu").doClick(0);
             return null;
         });
-        waitFor(() -> f.luu == 3 && !(boolean)get(p,"dangGhi") && table.getRowCount() == 1
+        waitFor(() -> f.luu == luotLuuTiep && !(boolean)get(p,"dangGhi") && table.getRowCount() == 1
                 && ((List<?>)get(p,"danhSach")).stream().anyMatch(h -> ((LichHen)h).getLyDoKham().equals("Lý do đã sửa")));
         edt(() -> {
-            ok("LH-QA-NEW-2".equals(f.maGhi), "Lưu thay đổi gửi đúng mã lịch cũ");
+            ok(maLich.equals(f.maGhi), "Lưu thay đổi gửi đúng mã lịch cũ");
             table.setRowSelectionInterval(0,0);
             button(p,"btnHuyTrang").doClick(0);
             return null;
@@ -1048,19 +1872,41 @@ public class KiemThuRedesignLichHen {
             ok(d.getContentPane().getBounds().contains(bounds)
                             && luu.getVisibleRect().contains(0,0,luu.getWidth(),luu.getHeight()),
                     "Toàn bộ nút xác nhận hiển thị, kể cả viền dưới");
-            ok(!button(p,"btnLuu").isEnabled() && !button(p,"btnThemDV").isEnabled(),
+            ok(!button(p,"btnLuu").isEnabled(),
                     "Form đặt lịch mới khóa nút khi thiếu dịch vụ và thời gian");
             ((BoChonNgay)get(p,"txtNgay")).setNgay(ThoiGian.homNay().plusDays(1));
             text(p,"txtNgay").postActionEvent();
             return null;
         });
         waitFor(() -> ((JComboBox<?>)get(p,"cboCa")).getItemCount()>1
-                && ((JComboBox<?>)get(p,"cboDichVu")).getItemCount()>1);
+                && text(p,"chonDichVu").isEnabled());
+        var timDv = text(p, "chonDichVu");
+        var popup = (JPopupMenu) get(timDv, "popup");
+        edt(() -> { timDv.requestFocusInWindow(); return null; });
+        waitFor(timDv::isFocusOwner);
+        edt(() -> { timDv.setText("rang"); return null; });
+        waitFor(popup::isShowing);
+        edt(() -> {
+            var ds = (JList<?>) get(timDv, "danhSach");
+            ok(timDv.isFocusOwner() && ds.getModel().getSize() == 3,
+                    "Cửa sổ thật mở kết quả dưới ô nhập và giữ con trỏ ở ô tìm");
+            Rectangle dong = ds.getCellBounds(0, 0);
+            ds.dispatchEvent(new MouseEvent(ds, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0,
+                    dong.x + 5, dong.y + 5, 1, false, MouseEvent.BUTTON1));
+            ok(!popup.isVisible() && timDv.getText().isEmpty() && nutXoaDichVu(p, "Khám răng").isShowing(),
+                    "Chọn kết quả bằng chuột thêm dịch vụ và đóng danh sách");
+            nutXoaDichVu(p, "Khám răng").doClick(0);
+            return null;
+        });
         edt(() -> {
             text(p,"txtSDT").setText("0900000099");
+            roiOSDT(p);
+            return null;
+        });
+        waitFor(() -> text(p,"txtHoTen").isEditable());
+        edt(() -> {
             text(p,"txtHoTen").setText("Khách kiểm thử mới");
-            ((JComboBox<?>)get(p,"cboDichVu")).setSelectedIndex(1);
-            button(p,"btnThemDV").doClick(0);
+            chonDanhMuc(p, "chonDichVu", "DV001");
             ((JComboBox<?>)get(p,"cboCa")).setSelectedIndex(1);
             ((JComboBox<?>)get(p,"cboNhaSi")).setSelectedIndex(1);
             ok(button(p,"btnLuu").isEnabled() && Color.WHITE.equals(color(button(p,"btnLuu"),"getForeground")),
@@ -1070,7 +1916,7 @@ public class KiemThuRedesignLichHen {
         render(((JDialog)get(p,"hopThoai")).getContentPane(),((JDialog)get(p,"hopThoai")).getContentPane().getWidth(),((JDialog)get(p,"hopThoai")).getContentPane().getHeight(),"dialog-dat-lich-native-layout.png");
         edt(()->{button(p,"btnDong").doClick(0);return null;});waitFor(()->get(p,"hopThoai")==null);
         edt(() -> {
-            ((JTable)get(p,"tblNgay")).setRowSelectionInterval(0,0);
+            chonLichTheoSDT((JTable)get(p,"tblNgay"), "0900000000");
             button(p,"btnChiTiet").doClick(0);
             return null;
         });
@@ -1177,7 +2023,7 @@ public class KiemThuRedesignLichHen {
                         "bang", List.<Object[]>of(new Object[] { "08:00–08:30", "Bệnh nhân mẫu", "0900000001", "Nha sĩ mẫu", "PK001", "Chờ khám" }),
                         "hoatDong", List.<Object[]>of(new Object[] { "08:00", "Tiếp nhận bệnh nhân", "Lễ tân mẫu" }));
             }
-        }, ten -> {}));
+        }, ten -> {}, trangThai -> {}, lich -> {}));
         JPanel baoCao = edt(() -> new BaoCaoGUI(new BaoCaoBUS(null) {
             @Override public List<Object[]> layBaoCao(int loai, LocalDate tu, LocalDate den) {
                 return List.<Object[]>of(new Object[] { java.sql.Date.valueOf(tu), 3, BigDecimal.valueOf(100000),
@@ -1199,6 +2045,70 @@ public class KiemThuRedesignLichHen {
         }
     }
 
+    private static void dieuHuongDashboardLeTan() throws Exception {
+        var f = new Fixture();
+        var lichDashboard = new Fixture().lich.subList(0, 4);
+        var trang = new java.util.concurrent.atomic.AtomicReference<TiepNhanLichHenGUI>();
+        var dichDen = new ArrayList<String>();
+        var p = edt(() -> new DashboardGUI(ChucVu.LE_TAN, new DashboardBUS(null) {
+            @Override public Map<String, Object> tai() {
+                return Map.of("nhan", new String[] { "Lịch hẹn hôm nay", "Đã tiếp nhận", "Đang chờ khám", "Chờ lập hóa đơn" },
+                        "giaTri", new Object[] { 4, 1, 1, 0 }, "lichHen", lichDashboard,
+                        "cot", new String[] { "Giờ hẹn", "Khách hàng", "SĐT", "Nha sĩ", "Phòng", "Trạng thái" },
+                        "bang", lichDashboard.stream().map(h -> new Object[] { h.getGioBatDau() + "–" + h.getGioKetThuc(),
+                                h.getHoTen(), h.getSoDienThoai(), h.getNhaSi().getHoTen(), h.getMaPhong(), h.getTrangThai() }).toList());
+            }
+        }, dichDen::add, tt -> trang.set(new TiepNhanLichHenGUI(null, f, tt, null)),
+                lich -> trang.set(new TiepNhanLichHenGUI(null, f, null, lich))));
+        waitFor(() -> children(p).stream().anyMatch(JTable.class::isInstance));
+        render(p, 1366 - 208, 768 - 84, "dashboard-le-tan.png");
+        String[] oChiSo = { "Lịch hẹn hôm nay", "Đã tiếp nhận", "Đang chờ khám", "Chờ lập hóa đơn" };
+        var cacNut = edt(() -> children(p).stream().filter(c -> c instanceof JButton b
+                && Arrays.stream(oChiSo).anyMatch(n -> b.getAccessibleContext().getAccessibleName().startsWith(n + ", ")))
+                .map(JButton.class::cast).toList());
+        ok(cacNut.size() == 4, "Dashboard Lễ tân có bốn ô chỉ số bấm được");
+        for (int i = 0; i < 3; i++) {
+            JButton nut = cacNut.get(i);
+            String trangThai = i == 0 ? "Chờ tiếp nhận" : "Đã tiếp nhận";
+            int soDong = i == 0 ? 3 : 1;
+            var tiepNhan = edt(() -> {
+                nut.doClick(0);
+                return trang.get();
+            });
+            var bangNgay = (JTable) get(tiepNhan, "tblNgay");
+            waitFor(() -> bangNgay.getRowCount() == soDong);
+            edt(() -> {
+                ok(trangThai.equals(((JComboBox<?>) get(tiepNhan, "cboLocTrangThai")).getSelectedItem())
+                        && ThoiGian.homNay().equals(((BoChonNgay) get(tiepNhan, "txtNgayXem")).getNgay()),
+                        "Ô Dashboard mở lịch hôm nay đúng bộ lọc " + trangThai);
+                return null;
+            });
+        }
+        edt(() -> {
+            cacNut.get(3).doClick(0);
+            ok(dichDen.equals(List.of("Thu ngân")), "Bấm ô Chờ lập hóa đơn mở trang Thu ngân kể cả khi đếm bằng 0");
+            JTable bang = children(p).stream().filter(JTable.class::isInstance).map(JTable.class::cast).findFirst().orElseThrow();
+            bang.setAutoCreateRowSorter(true);
+            bang.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(0, SortOrder.DESCENDING)));
+            int dong = bang.convertRowIndexToView(0);
+            var viTri = bang.getCellRect(dong, 0, false);
+            f.lich.getFirst().setTrangThai(TrangThaiLichHen.DA_HUY);
+            bang.dispatchEvent(new MouseEvent(bang, MouseEvent.MOUSE_CLICKED, 0, 0,
+                    viTri.x + 5, viTri.y + 5, 1, false, MouseEvent.BUTTON1));
+            return null;
+        });
+        var chiTiet = trang.get();
+        waitFor(() -> get(chiTiet, "lichDangChon") != null);
+        edt(() -> {
+            ok(get(chiTiet, "lichDangChon") == f.lich.getFirst()
+                    && f.lich.getFirst().getHoTen().equals(text(chiTiet, "txtHoTen").getText())
+                    && ((JComboBox<?>) get(chiTiet, "cboLocTrangThai")).getSelectedItem().equals("Đã hủy")
+                    && !button(chiTiet, "btnTiepNhan").isEnabled(),
+                    "Một lần bấm dòng đã sắp xếp mở đúng chi tiết theo mã và dùng trạng thái vừa tải");
+            return null;
+        });
+    }
+
     private static int caoVungQuanLy(int caoCuaSo) {
         return caoCuaSo - 32 - GiaoDienChung.kichThuoc(52);
     }
@@ -1207,8 +2117,10 @@ public class KiemThuRedesignLichHen {
         System.setOut(new PrintStream(System.out,true,StandardCharsets.UTF_8));Files.createDirectories(OUT);
         if(Arrays.asList(args).contains("--preview")){auto=false;preview();return;}
         try {
-            styles(); checkPage(); hoSoVaTiepNhan(); doHoaQuanLy();
+            styles(); boChonNgay(); thuTuLichNgay(); checkPage(); goiVuotMotCa(); gioiHanNhapSDT(); xoaSDTSauKhiGoDu(); goiYLichTaiKham(); hoSoVaTiepNhan();
+            lichTreBiHuyKhiTaoPhieu(); hoSoLeTan(); traCuuTuVan(); dieuHuongDashboardLeTan(); doHoaQuanLy();
             if (Arrays.asList(args).contains("--native")) {
+                boChonNgayNative();
                 nativeDialog();
                 kiemTraGoiYSDT();
             }

@@ -10,7 +10,7 @@ public class PhieuKham {
     private BenhNhan benhNhan;
     private NhanVien nhaSi;
     private PhongKham phong;
-    private String maLH;
+    private LichHen lichHen;
     private int soThuTu;
     private LocalDate ngayCapSo;
     private TrangThaiKham trangThaiKham;
@@ -23,7 +23,7 @@ public class PhieuKham {
     private int phienBanNhap;
     private String ghiChu;
     private List<ChiTietPhieuKham> danhSachDichVu = new ArrayList<>();
-    private String maPC;
+    private PhanCong phanCong;
     private LocalDateTime thoiDiemBatDau;
     private LocalDateTime thoiDiemHoanTat;
 
@@ -39,7 +39,7 @@ public class PhieuKham {
 		this.benhNhan = benhNhan;
 		this.nhaSi = nhaSi;
 		this.phong = phong;
-		this.maLH = maLH;
+		setMaLH(maLH);
 		this.soThuTu = soThuTu;
 		this.ngayCapSo = ngayCapSo;
 		this.trangThaiKham = trangThaiKham;
@@ -49,8 +49,8 @@ public class PhieuKham {
 		this.tinhTrangLamSan = tinhTrangLamSan;
 		this.chanDoan = chanDoan;
 		this.ghiChu = ghiChu;
-		this.danhSachDichVu = danhSachDichVu;
-		this.maPC = maPC;
+		setDanhSachDichVu(danhSachDichVu);
+		setMaPC(maPC);
 		this.thoiDiemBatDau = thoiDiemBatDau;
 		this.thoiDiemHoanTat = thoiDiemHoanTat;
 	}
@@ -87,13 +87,10 @@ public class PhieuKham {
         this.phong = phong;
     }
 
-    public String getMaLH() {
-        return maLH;
-    }
-
-    public void setMaLH(String maLH) {
-        this.maLH = maLH;
-    }
+    public LichHen getLichHen() { return lichHen; }
+    public void setLichHen(LichHen lichHen) { this.lichHen = lichHen; }
+    public String getMaLH() { return ThamChieu.ma(lichHen, LichHen::getMaLH); }
+    public void setMaLH(String maLH) { lichHen = ThamChieu.tuMa(maLH, LichHen::new, LichHen::setMaLH); }
 
     public int getSoThuTu() {
         return soThuTu;
@@ -176,16 +173,14 @@ public class PhieuKham {
     }
 
     public void setDanhSachDichVu(List<ChiTietPhieuKham> danhSachDichVu) {
+        danhSachDichVu.forEach(dong -> dong.setPhieuKham(this));
         this.danhSachDichVu = danhSachDichVu;
     }
 
-    public String getMaPC() {
-        return maPC;
-    }
-
-    public void setMaPC(String maPC) {
-        this.maPC = maPC;
-    }
+    public PhanCong getPhanCong() { return phanCong; }
+    public void setPhanCong(PhanCong phanCong) { this.phanCong = phanCong; }
+    public String getMaPC() { return ThamChieu.ma(phanCong, PhanCong::getMaPC); }
+    public void setMaPC(String maPC) { phanCong = ThamChieu.tuMa(maPC, PhanCong::new, PhanCong::setMaPC); }
 
     public LocalDateTime getThoiDiemBatDau() {
         return thoiDiemBatDau;

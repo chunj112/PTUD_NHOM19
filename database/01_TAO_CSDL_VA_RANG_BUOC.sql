@@ -252,6 +252,8 @@ BEGIN TRY
         maDV VARCHAR(20) NOT NULL,
         soLuong INT NOT NULL CONSTRAINT DF_CTPK_SoLuong DEFAULT (1),
         donGiaApDung DECIMAL(19,2) NOT NULL,
+        tenDichVuKhiKham NVARCHAR(150) NULL,
+        donViKhiKham NVARCHAR(30) NULL,
         ghiChu NVARCHAR(2000) NULL, -- Vị trí răng nhập tay ở đây.
         CONSTRAINT PK_ChiTietPhieuKham PRIMARY KEY (maCTPK),
         CONSTRAINT FK_CTPK_PhieuKham FOREIGN KEY (maPhieuKham) REFERENCES dbo.PhieuKham(maPhieuKham),

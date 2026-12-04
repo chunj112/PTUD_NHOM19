@@ -3,23 +3,25 @@ import java.time.*;
 import java.math.BigDecimal;
 import java.util.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
 public class DotDieuTri {
     private String maDot;
     private String lichHenHienThi;
-    private String maKHDT;
+    private KeHoachDieuTri keHoach;
     private int thuTu;
     private String ten;
     private String noiDung;
-    private String maDV;
+    private DichVu dichVuChinh;
     private int thoiLuong = 30;
     private LocalDate tuNgay;
     private LocalDate denNgay;
     private TrangThaiDot trangThai = TrangThaiDot.CHUA_LEN_LICH;
-    private String maPhieuKhamThucHien;
+    private PhieuKham phieuKhamThucHien;
     private String ghiChu;
     private BigDecimal chiPhiDuKien;
-    private List<String> cacPhieu = List.of();
-    private List<String> dichVuDuKien = List.of();
+    private List<PhieuKham> cacPhieuKham = List.of();
+    private List<DichVu> cacDichVuDuKien = List.of();
     private String phamViDieuTri;
     private int soBuoiDuKien = 1;
     private BigDecimal soTienDeXuat;
@@ -31,20 +33,20 @@ public class DotDieuTri {
     public DotDieuTri(DotDieuTri cu) {
         this.maDot=cu.maDot;
         this.lichHenHienThi=cu.lichHenHienThi;
-        this.maKHDT=cu.maKHDT;
+        this.keHoach=cu.keHoach;
         this.thuTu=cu.thuTu;
         this.ten=cu.ten;
         this.noiDung=cu.noiDung;
-        this.maDV=cu.maDV;
+        this.dichVuChinh=cu.dichVuChinh;
         this.thoiLuong=cu.thoiLuong;
         this.tuNgay=cu.tuNgay;
         this.denNgay=cu.denNgay;
         this.trangThai=cu.trangThai;
-        this.maPhieuKhamThucHien=cu.maPhieuKhamThucHien;
+        this.phieuKhamThucHien=cu.phieuKhamThucHien;
         this.ghiChu=cu.ghiChu;
         this.chiPhiDuKien=cu.chiPhiDuKien;
-        this.cacPhieu=cu.cacPhieu;
-        this.dichVuDuKien=cu.dichVuDuKien;
+        this.cacPhieuKham=cu.cacPhieuKham;
+        this.cacDichVuDuKien=cu.cacDichVuDuKien;
         this.phamViDieuTri=cu.phamViDieuTri;
         this.soBuoiDuKien=cu.soBuoiDuKien;
         this.soTienDeXuat=cu.soTienDeXuat;
@@ -58,12 +60,10 @@ public class DotDieuTri {
     public void setMaDot(String value) {
         maDot=value;
     }
-    public String getMaKHDT() {
-        return maKHDT;
-    }
-    public void setMaKHDT(String value) {
-        maKHDT=value;
-    }
+    public KeHoachDieuTri getKeHoach() { return keHoach; }
+    public void setKeHoach(KeHoachDieuTri keHoach) { this.keHoach = keHoach; }
+    public String getMaKHDT() { return ThamChieu.ma(keHoach, KeHoachDieuTri::getMaKHDT); }
+    public void setMaKHDT(String ma) { keHoach = ThamChieu.tuMa(ma, KeHoachDieuTri::new, KeHoachDieuTri::setMaKHDT); }
     public int getThuTu() {
         return thuTu;
     }
@@ -82,12 +82,10 @@ public class DotDieuTri {
     public void setNoiDung(String value) {
         noiDung=value;
     }
-    public String getMaDV() {
-        return maDV;
-    }
-    public void setMaDV(String value) {
-        maDV=value;
-    }
+    public DichVu getDichVuChinh() { return dichVuChinh; }
+    public void setDichVuChinh(DichVu dichVu) { dichVuChinh = dichVu; }
+    public String getMaDV() { return ThamChieu.ma(dichVuChinh, DichVu::getMaDV); }
+    public void setMaDV(String ma) { dichVuChinh = ThamChieu.dichVu(ma); }
     public int getThoiLuong() {
         return thoiLuong;
     }
@@ -112,11 +110,11 @@ public class DotDieuTri {
     public void setTrangThai(TrangThaiDot value) {
         trangThai=value;
     }
-    public String getMaPhieuKhamThucHien() {
-        return maPhieuKhamThucHien;
-    }
-    public void setMaPhieuKhamThucHien(String value) {
-        maPhieuKhamThucHien=value;
+    public PhieuKham getPhieuKhamThucHien() { return phieuKhamThucHien; }
+    public void setPhieuKhamThucHien(PhieuKham phieu) { phieuKhamThucHien = phieu; }
+    public String getMaPhieuKhamThucHien() { return ThamChieu.ma(phieuKhamThucHien, PhieuKham::getMaPhieuKham); }
+    public void setMaPhieuKhamThucHien(String ma) {
+        phieuKhamThucHien = ThamChieu.tuMa(ma, PhieuKham::new, PhieuKham::setMaPhieuKham);
     }
     public String getGhiChu() {
         return ghiChu;
@@ -136,14 +134,24 @@ public class DotDieuTri {
     public void setLichHenHienThi(String value) {
         lichHenHienThi=value;
     }
-    public List<String> getCacPhieu() { return cacPhieu; }
-    public void setCacPhieu(List<String> cacPhieu) { this.cacPhieu = List.copyOf(cacPhieu); }
+    public List<PhieuKham> getCacPhieuKham() { return cacPhieuKham; }
+    public void setCacPhieuKham(List<PhieuKham> cacPhieu) { this.cacPhieuKham = List.copyOf(cacPhieu); }
+    public List<String> getCacPhieu() { return cacPhieuKham.stream().map(PhieuKham::getMaPhieuKham).toList(); }
+    public void setCacPhieu(List<String> cacMa) {
+        setCacPhieuKham(cacMa.stream().map(ma -> ThamChieu.tuMa(ma, PhieuKham::new, PhieuKham::setMaPhieuKham)).toList());
+    }
+    public List<DichVu> getCacDichVuDuKien() {
+        return cacDichVuDuKien.isEmpty() && dichVuChinh != null ? List.of(dichVuChinh) : cacDichVuDuKien;
+    }
+    public void setCacDichVuDuKien(List<DichVu> dichVu) {
+        cacDichVuDuKien = List.copyOf(dichVu);
+        dichVuChinh = dichVu.isEmpty() ? null : dichVu.getFirst();
+    }
     public List<String> getDichVuDuKien() {
-        return dichVuDuKien.isEmpty() && maDV != null ? List.of(maDV) : dichVuDuKien;
+        return getCacDichVuDuKien().stream().map(DichVu::getMaDV).toList();
     }
     public void setDichVuDuKien(List<String> dichVu) {
-        this.dichVuDuKien = List.copyOf(dichVu);
-        this.maDV = dichVu.isEmpty() ? null : dichVu.getFirst();
+        setCacDichVuDuKien(dichVu.stream().map(ThamChieu::dichVu).toList());
     }
     public String getPhamViDieuTri() { return phamViDieuTri; }
     public void setPhamViDieuTri(String v) { phamViDieuTri=v; }

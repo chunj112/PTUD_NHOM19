@@ -4,6 +4,8 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.nio.file.Path;
+import java.text.Normalizer;
+import java.util.Locale;
 import javax.swing.*;
 import javax.swing.border.*;
 import javax.swing.event.DocumentEvent;
@@ -241,10 +243,14 @@ public class GiaoDienChung {
     }
 
     public static void dinhDangTab(JTabbedPane tab) {
+        dinhDangTab(tab, 14);
+    }
+
+    static void dinhDangTab(JTabbedPane tab, int demNgang) {
         tab.setUI(new javax.swing.plaf.basic.BasicTabbedPaneUI() {
             protected void installDefaults() {
                 super.installDefaults();
-                tabInsets = new Insets(kichThuoc(8), kichThuoc(14), kichThuoc(8), kichThuoc(14));
+                tabInsets = new Insets(kichThuoc(8), kichThuoc(demNgang), kichThuoc(8), kichThuoc(demNgang));
                 contentBorderInsets = new Insets(kichThuoc(10), 0, 0, 0);
             }
 
@@ -327,8 +333,13 @@ public class GiaoDienChung {
         });
     }
 
+    static String chuanHoaTimKiem(String noiDung) {
+        return Normalizer.normalize(noiDung.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").replace('đ', 'd');
+    }
+
     static void ganLocKhiTim(JTextField tim, JComboBox<String> locThai, String macDinh,
-            String trangThaiKhiTim, Runnable loc) {
+            String trangThaiKhiTim, NutHienTatCa hienTatCa, Runnable loc) {
         class TuChonTrangThai extends MouseAdapter {
             private boolean daTuChon;
             private boolean coTuKhoa;
@@ -341,6 +352,7 @@ public class GiaoDienChung {
             }
 
             void doiTrangThai() {
+                if (!hienTatCa.doiBoLoc()) return;
                 daTuChon = false;
                 loc.run();
             }
@@ -349,10 +361,12 @@ public class GiaoDienChung {
                 boolean dangCoTuKhoa = !tim.getText().isBlank();
                 boolean xoaTuKhoa = coTuKhoa && !dangCoTuKhoa;
                 coTuKhoa = dangCoTuKhoa;
+                if (!hienTatCa.doiTuKhoa()) return;
                 if (xoaTuKhoa && daTuChon) {
                     // Một lần thay từ khóa có thể phát sự kiện xóa rồi chèn trong cùng lượt nhập.
                     SwingUtilities.invokeLater(() -> {
-                        if (daTuChon && tim.getText().isBlank()) locThai.setSelectedItem(macDinh);
+                        if (daTuChon && tim.getText().isBlank() && !hienTatCa.isSelected())
+                            locThai.setSelectedItem(macDinh);
                     });
                 }
                 loc.run();
@@ -368,8 +382,9 @@ public class GiaoDienChung {
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = hang.getComponentCount();
         c.gridy = 0;
-        c.weightx = o instanceof JButton ? 0 : 1;
-        c.fill = o instanceof JButton ? GridBagConstraints.NONE : GridBagConstraints.HORIZONTAL;
+        boolean laNut = o instanceof JButton || o instanceof NutHienTatCa;
+        c.weightx = laNut ? 0 : 1;
+        c.fill = laNut ? GridBagConstraints.NONE : GridBagConstraints.HORIZONTAL;
         c.anchor = o instanceof JLabel ? GridBagConstraints.EAST : GridBagConstraints.SOUTHEAST;
         c.insets = new Insets(0, c.gridx == 0 ? 0 : 8, 0, 0);
         hang.add(o, c);

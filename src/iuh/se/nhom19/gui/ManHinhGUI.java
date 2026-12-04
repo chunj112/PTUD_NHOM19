@@ -34,7 +34,7 @@ public class ManHinhGUI extends JPanel {
         setLayout(new BorderLayout(0, 14));
         setBorder(new EmptyBorder(22, 24, 22, 24));
         setBackground(GiaoDienChung.NEN);
-        add(GiaoDienChung.chu(tieuDe, 22, true), BorderLayout.NORTH);
+        if (tieuDe != null) add(GiaoDienChung.chu(tieuDe, 22, true), BorderLayout.NORTH);
         trai.setOpaque(false);
         loc.setOpaque(false);
         trai.add(loc, BorderLayout.NORTH);
@@ -84,7 +84,7 @@ public class ManHinhGUI extends JPanel {
         luu.setEnabled(false);
     }
 
-    private static final class FormCuon extends JPanel implements Scrollable {
+    static final class FormCuon extends JPanel implements Scrollable {
         FormCuon(JPanel form) {
             super(new BorderLayout());
             add(form);

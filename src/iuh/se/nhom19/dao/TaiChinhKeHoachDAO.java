@@ -3,6 +3,8 @@ import java.sql.*;
 import java.util.*;
 import java.time.LocalDate;
 import iuh.se.nhom19.entity.*;
+import iuh.se.nhom19.entity.record.KhoanThuKeHoach;
+import iuh.se.nhom19.entity.record.SoDuKeHoach;
 public class TaiChinhKeHoachDAO {
     public String trangThaiKeHoach(Connection c,String ma)throws SQLException {
         var ds=LenhDAO.doc(c,"SELECT trangThai FROM dbo.KeHoachDieuTri WHERE maKHDT=?",r->r.getString(1),ma);
@@ -27,7 +29,7 @@ public class TaiChinhKeHoachDAO {
     public List<KhoanThuKeHoach> cacKhoan(Connection c,String ma)throws SQLException {
         return LenhDAO.doc(c,"SELECT q.*,ct.maHD,h.trangThai FROM dbo.KhoanThuKeHoach q LEFT JOIN dbo.ChiTietHoaDonKeHoach ct ON ct.maKhoanThu=q.maKhoanThu LEFT JOIN dbo.HoaDon h ON h.maHD=ct.maHD WHERE q.maKHDT=? ORDER BY q.thuTu",TaiChinhKeHoachDAO::doc,ma);
     }
-    private static KhoanThuKeHoach doc(ResultSet r)throws SQLException{
+    static KhoanThuKeHoach doc(ResultSet r)throws SQLException{
         return new KhoanThuKeHoach(r.getString("maKhoanThu"),r.getString("maKHDT"),r.getString("maDotDieuTri"),r.getInt("thuTu"),r.getString("ten"),r.getBigDecimal("soTien"),r.getObject("ngayDuKien",LocalDate.class),r.getString("ghiChu"),r.getString("maHD"),r.getString("trangThai"));
     }
     public List<KhoanThuKeHoach> denHan(Connection c,PhieuKham p,LocalDate ngay)throws SQLException {

@@ -9,6 +9,8 @@ import iuh.se.nhom19.bus.*;
 import iuh.se.nhom19.dao.DotDieuTriDAO;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.*;
 
 final class PhacDoPanel extends JPanel {

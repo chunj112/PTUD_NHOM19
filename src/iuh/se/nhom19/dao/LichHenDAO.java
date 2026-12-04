@@ -8,6 +8,21 @@ import java.util.*;
 import iuh.se.nhom19.entity.*;
 
 public class LichHenDAO {
+    private static final String PHIEU_CUA_LICH = """
+             LEFT JOIN dbo.PhieuKham pk ON pk.maLH=lh.maLH AND pk.maNhaSi=lh.maNhaSi
+                 AND lh.trangThai='DA_DEN'
+            """;
+    private static final String MOC_GIO_KHAM = """
+            CROSS APPLY (VALUES (
+                DATEDIFF(SECOND, CAST('00:00:00' AS time),lh.gioBatDau),
+                DATEDIFF(SECOND, lh.gioBatDau,lh.gioKetThuc),
+                DATEDIFF_BIG(SECOND,CAST(lh.ngayHen AS datetime2(0)),pk.thoiDiemTiepNhan)
+            )) hen(batDau,thoiLuong,tiepNhan)
+            CROSS APPLY (VALUES (
+                CASE WHEN hen.tiepNhan > hen.batDau THEN hen.tiepNhan ELSE hen.batDau END
+            )) kham(batDau)
+            """;
+
     public void ganDeXuat(Connection c,LichHen h)throws SQLException {
         if(LenhDAO.ghi(c,"UPDATE dbo.LichHen SET maDX=?,maBN=? WHERE maLH=?",h.getMaDX(),h.getMaBN(),h.getMaLH())!=1)throw new SQLException("Lịch vừa thay đổi.");
     }
@@ -22,12 +37,13 @@ public class LichHenDAO {
         boolean buoi=BuoiDieuTriDAO.coBuoi(c);
         String phong = moi ? "pc.maPhong"
                 : "(SELECT CASE WHEN COUNT(*)=1 THEN MIN(pc.maPhong) END FROM dbo.PhanCong pc WHERE pc.maNV=lh.maNhaSi AND pc.ngayLam=lh.ngayHen AND pc.gioBatDau<=lh.gioBatDau AND pc.gioKetThuc>=lh.gioKetThuc)";
-        String sql = "SELECT lh.*,nv.hoTen AS tenNhaSi," + phong + " AS phong"
+        String sql = "SELECT lh.*,nv.hoTen AS tenNhaSi,pk.thoiDiemTiepNhan,pk.thoiDiemHoanTat," + phong + " AS phong"
                 + (moi ? ",pc.caLam,pc.gioBatDau AS batDauCa,pc.gioKetThuc AS ketThucCa" : "")
                 + (taiKham ? ",kh.ten AS tenPhacDo,dd.ten AS tenDot" : "")
                 + (buoi ? ",b.ten AS tenBuoi" : "")
                 + " FROM dbo.LichHen lh JOIN dbo.NhanVien nv ON nv.maNV=lh.maNhaSi"
-                + (moi ? " LEFT JOIN dbo.PhanCong pc ON pc.maPC=lh.maPC" : "")
+                + PHIEU_CUA_LICH
+                + (moi ? " LEFT JOIN dbo.PhanCong pc ON pc.maPC=lh.maPC AND pc.maNV=lh.maNhaSi AND pc.ngayLam=lh.ngayHen" : "")
                 + (taiKham ? """
                      LEFT JOIN dbo.DeXuatTaiKham dx ON dx.maDX=lh.maDX
                      LEFT JOIN dbo.DotDieuTri dd ON dd.maDot=dx.maDotDieuTri
@@ -59,17 +75,21 @@ public class LichHenDAO {
                     h.setNgayHen(r.getDate("ngayHen").toLocalDate());
                     h.setGioBatDau(r.getTime("gioBatDau").toLocalTime());
                     h.setGioKetThuc(r.getTime("gioKetThuc").toLocalTime());
+                    h.setThoiDiemTiepNhanKham(r.getObject("thoiDiemTiepNhan", LocalDateTime.class));
+                    h.setThoiDiemHoanTatKham(r.getObject("thoiDiemHoanTat", LocalDateTime.class));
                     h.setMaPhong(r.getString("phong"));
                     NhanVien nv = new NhanVien();
                     nv.setMaNV(r.getString("maNhaSi"));
                     nv.setHoTen(r.getString("tenNhaSi"));
                     h.setNhaSi(nv);
                     if (moi && r.getString("caLam") != null) {
-                        PhanCong ca = new PhanCong();
+                        PhanCong ca = h.getPhanCong();
+                        ca.setNhanVien(nv);
+                        ca.setPhong(h.getPhong());
+                        ca.setNgayLam(h.getNgayHen());
                         ca.setCaLam(CaLam.valueOf(r.getString("caLam")));
                         ca.setGioBatDau(r.getTime("batDauCa").toLocalTime());
                         ca.setGioKetThuc(r.getTime("ketThucCa").toLocalTime());
-                        h.setPhanCong(ca);
                     }
                     ds.add(h);
                 }
@@ -127,16 +147,23 @@ public class LichHenDAO {
         return null;
     }
 
-    public boolean trungGio(Connection c, LichHen h) throws SQLException {
-        // JDBC có thể gửi java.sql.Time theo kiểu datetime; ép về time khi so sánh với
-        // cột giờ.
-        try (PreparedStatement s = c.prepareStatement(
-                "SELECT 1 FROM dbo.LichHen WITH(UPDLOCK,HOLDLOCK) WHERE maNhaSi=? AND ngayHen=? AND maLH<>? AND trangThai<>'DA_HUY' AND gioBatDau<CAST(? AS time) AND gioKetThuc>CAST(? AS time)")) {
+    public boolean trungGio(Connection c, LichHen h, int phutDem) throws SQLException {
+        // So sánh bằng giây trong ngày để cộng/trừ đệm ở biên ngày mà không quay vòng giờ.
+        try (PreparedStatement s = c.prepareStatement("SELECT 1 FROM dbo.LichHen lh WITH(UPDLOCK,HOLDLOCK)"
+                + PHIEU_CUA_LICH + MOC_GIO_KHAM + """
+                CROSS APPLY (VALUES (
+                    COALESCE(DATEDIFF_BIG(SECOND,CAST(lh.ngayHen AS datetime2(0)),pk.thoiDiemHoanTat),
+                             kham.batDau + hen.thoiLuong)
+                )) moc(ketThuc)
+                WHERE lh.maNhaSi=? AND lh.ngayHen=? AND lh.maLH<>? AND lh.trangThai<>'DA_HUY'
+                  AND (CASE WHEN kham.batDau < moc.ketThuc THEN kham.batDau ELSE moc.ketThuc END) < ?
+                  AND moc.ketThuc > ?
+                """)) {
             s.setString(1, h.getNhaSi().getMaNV());
             s.setDate(2, java.sql.Date.valueOf(h.getNgayHen()));
             s.setString(3, h.getMaLH() == null ? "" : h.getMaLH());
-            s.setTime(4, Time.valueOf(h.getGioKetThuc()));
-            s.setTime(5, Time.valueOf(h.getGioBatDau()));
+            s.setInt(4, h.getGioKetThuc().toSecondOfDay() + phutDem * 60);
+            s.setInt(5, h.getGioBatDau().toSecondOfDay() - phutDem * 60);
             try (ResultSet r = s.executeQuery()) {
                 return r.next();
             }
@@ -183,13 +210,16 @@ public class LichHenDAO {
     }
 
     public boolean trungSDT(Connection c, LichHen h) throws SQLException {
-        try (PreparedStatement s = c.prepareStatement(
-                "SELECT 1 FROM dbo.LichHen WITH(UPDLOCK,HOLDLOCK) WHERE soDienThoai=? AND ngayHen=? AND maLH<>? AND trangThai<>'DA_HUY' AND gioBatDau<CAST(? AS time) AND gioKetThuc>CAST(? AS time)")) {
+        try (PreparedStatement s = c.prepareStatement("SELECT 1 FROM dbo.LichHen lh WITH(UPDLOCK,HOLDLOCK)"
+                + PHIEU_CUA_LICH + MOC_GIO_KHAM + """
+                WHERE lh.soDienThoai=? AND lh.ngayHen=? AND lh.maLH<>? AND lh.trangThai<>'DA_HUY'
+                  AND kham.batDau < ? AND kham.batDau + hen.thoiLuong > ?
+                """)) {
             s.setString(1, h.getSoDienThoai());
             s.setDate(2, java.sql.Date.valueOf(h.getNgayHen()));
             s.setString(3, h.getMaLH() == null ? "" : h.getMaLH());
-            s.setTime(4, Time.valueOf(h.getGioKetThuc()));
-            s.setTime(5, Time.valueOf(h.getGioBatDau()));
+            s.setInt(4, h.getGioKetThuc().toSecondOfDay());
+            s.setInt(5, h.getGioBatDau().toSecondOfDay());
             try (ResultSet r = s.executeQuery()) {
                 return r.next();
             }

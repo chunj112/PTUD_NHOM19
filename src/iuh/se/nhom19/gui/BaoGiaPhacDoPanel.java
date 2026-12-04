@@ -11,6 +11,9 @@ import javax.swing.*;
 import iuh.se.nhom19.bus.KeHoachDieuTriBUS;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.NhomRang;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.*;
 
 final class BaoGiaPhacDoPanel extends JPanel {

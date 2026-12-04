@@ -8,6 +8,8 @@ import javax.swing.*;
 import iuh.se.nhom19.bus.KhamBenhBUS;
 import iuh.se.nhom19.bus.KeHoachDieuTriBUS;
 import iuh.se.nhom19.entity.*;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.ThoiGian;
 
 /** Sơ đồ dùng chung để chọn vị trí dịch vụ hoặc ghi nhận độc lập từng răng. */

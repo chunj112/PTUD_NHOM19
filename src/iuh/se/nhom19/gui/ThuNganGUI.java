@@ -24,6 +24,7 @@ public final class ThuNganGUI extends JPanel {
     }
 
     private static final DateTimeFormatter NGAY=DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final String CHUA_LAP_HOA_DON="Chưa lập hóa đơn";
     private final PhienDangNhap phien;
     private final ThuNganBUS bus;
     private final NguonAnhQR nguonAnhQR;
@@ -32,11 +33,9 @@ public final class ThuNganGUI extends JPanel {
     private final JLabel tieuDe=GiaoDienChung.chu("Thu ngân",25,true), bao=GiaoDienChung.chu(" ",13,false);
     private final JLabel tongQuan=GiaoDienChung.chu(" ",14,true);
     private final JTabbedPane nhom=new JTabbedPane();
+    private final JTabbedPane loai=new JTabbedPane(JTabbedPane.TOP,JTabbedPane.SCROLL_TAB_LAYOUT);
     private final BoChonNgay ngay=new BoChonNgay();
-    private final JTextField sdt=new JTextField();
-    private final JComboBox<String> trangThai=new JComboBox<>(new String[]{"Tất cả","Chưa lập hóa đơn",
-            "Chờ thanh toán","Chờ chốt giá","Đã thanh toán"});
-    private final JComboBox<String> loai=new JComboBox<>(new String[]{"Tất cả","Khám lẻ / ngoài gói","Theo phác đồ"});
+    private final JTextField sdt = new ONhapSoDienThoai();
     private final DefaultTableModel model=model("Phiếu khám","Bệnh nhân","SĐT","Ngày khám","Loại","Phác đồ / Đợt",
             "Số tiền","Trạng thái");
     private final JTable bang=new JTable(model);
@@ -79,18 +78,24 @@ public final class ThuNganGUI extends JPanel {
     private void taoDanhSach() {
         danhSach.setOpaque(false);
         GiaoDienChung.dinhDangTab(nhom);
-        for(String ten:List.of("Tất cả chờ thu","Khám lẻ","Theo phác đồ","Đã thanh toán")) nhom.addTab(ten,new JPanel());
+        for(String ten:List.of(CHUA_LAP_HOA_DON,"Chờ thanh toán","Đã thanh toán"))
+            nhom.addTab(ten,new JPanel());
         nhom.setPreferredSize(new Dimension(0,42));
         JPanel dau=GiaoDienChung.doc();
         JPanel thongKe=PhongCachLichHen.card();thongKe.add(tongQuan);
         GiaoDienChung.them(dau,thongKe);
         GiaoDienChung.them(dau,nhom);
         ngay.setNgay(null);
+        GiaoDienChung.dinhDangTab(loai,8);
+        loai.setOpaque(false);
+        for(String ten:List.of("Tất cả","Khám lẻ / ngoài gói","Theo phác đồ"))
+            loai.addTab(ten,new JPanel());
+        JPanel mucLoai=PhongCachLichHen.oNhap("Loại khoản thu",loai);
+        loai.setPreferredSize(new Dimension(GiaoDienChung.kichThuoc(290),loai.getPreferredSize().height));
         JButton tim=PhongCachLichHen.nut("Tìm SĐT",false), xoa=PhongCachLichHen.nut("Xóa lọc",false);
         JPanel boLoc=new JPanel(new GridBagLayout());boLoc.setOpaque(false);
         for(JComponent o:List.of(PhongCachLichHen.oNhap("SĐT bệnh nhân",sdt),tim,
-                PhongCachLichHen.oNhap("Ngày khám",ngay),PhongCachLichHen.oNhap("Trạng thái",trangThai),
-                PhongCachLichHen.oNhap("Loại khoản thu",loai),xoa)) GiaoDienChung.themBoLoc(boLoc,o);
+                PhongCachLichHen.oNhap("Ngày khám",ngay),mucLoai,xoa)) GiaoDienChung.themBoLoc(boLoc,o);
         GiaoDienChung.them(dau,boLoc);
         danhSach.add(dau,BorderLayout.NORTH);
         PhongCachLichHen.bang(bang,false);
@@ -114,16 +119,13 @@ public final class ThuNganGUI extends JPanel {
         bang.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { if(e.getClickCount()==2)xem.doClick(); }
         });
-        nhom.addChangeListener(e->{
-            datLoc=true;trangThai.setSelectedIndex(0);loai.setSelectedIndex(0);datLoc=false;
-            veBang();
-        });
+        nhom.addChangeListener(e->veBang());
+        loai.addChangeListener(e->veBang());
         ngay.addActionListener(e->veBang());
-        trangThai.addActionListener(e->veBang());loai.addActionListener(e->veBang());
         tim.addActionListener(e->veBang());sdt.addActionListener(e->veBang());
         TimSDTGUI.khiNhap(sdt,this::veBang);
         xoa.addActionListener(e->{
-            datLoc=true;sdt.setText("");ngay.setNgay(null);trangThai.setSelectedIndex(0);loai.setSelectedIndex(0);
+            datLoc=true;sdt.setText("");ngay.setNgay(null);loai.setSelectedIndex(0);
             datLoc=false;veBang();
         });
         hien(danhSach,"Thu ngân");
@@ -143,13 +145,11 @@ public final class ThuNganGUI extends JPanel {
     private void veBang() {
         if(datLoc)return;
         String so=sdt.getText().trim();
-        String tt=(String)trangThai.getSelectedItem();
-        int tab=nhom.getSelectedIndex(), lk=loai.getSelectedIndex();
-        hienThi=ds.stream().filter(x->x.daThu()==(tab==3))
-                .filter(x->(tab!=1||!x.theoDot())&&(tab!=2||x.theoDot()))
+        String trangThai=nhom.getTitleAt(nhom.getSelectedIndex());
+        int lk=loai.getSelectedIndex();
+        hienThi=ds.stream().filter(x->CHUA_LAP_HOA_DON.equals(trangThai)?x.hoaDon()==null:trangThai.equals(x.trangThai()))
                 .filter(x->(lk!=1||!x.theoDot())&&(lk!=2||x.theoDot()))
                 .filter(x->ngay.getNgay()==null||ngay.getNgay().equals(x.phieu().getNgayKham()))
-                .filter(x->Objects.equals(tt,"Tất cả")||x.trangThai().equals(tt))
                 .filter(x->TimSDTGUI.khop(x.phieu().getBenhNhan().getSoDienThoai(),so)).toList();
         model.setRowCount(0);
         for(var x:hienThi)

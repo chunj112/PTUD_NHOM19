@@ -25,6 +25,13 @@ public class DichVuBUS {
         }
     }
 
+    public List<DichVu> traCuuLeTan() throws SQLException, IOException {
+        try (Connection c = ConnectDB.layKetNoi()) {
+            QuyenBUS.kiemTra(c, phien, ChucVu.LE_TAN);
+            return dao.layDangApDung(c);
+        }
+    }
+
     public void capNhatTrangThai(String maDV, boolean dangApDung) throws SQLException, IOException {
         try (Connection c = ConnectDB.layKetNoi()) {
             c.setAutoCommit(false);

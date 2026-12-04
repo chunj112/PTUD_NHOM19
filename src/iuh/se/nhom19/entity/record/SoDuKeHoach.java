@@ -1,7 +1,14 @@
-package iuh.se.nhom19.entity;
+package iuh.se.nhom19.entity.record;
 import java.math.BigDecimal;
 import iuh.se.nhom19.utils.ThoiGian;
-public record SoDuKeHoach(String maKHDT,String ten,BigDecimal giaThoaThuan,BigDecimal daPhanBo,BigDecimal daThu) {
+import iuh.se.nhom19.entity.KeHoachDieuTri;
+import iuh.se.nhom19.entity.ThamChieu;
+public record SoDuKeHoach(KeHoachDieuTri keHoach, String ten, BigDecimal giaThoaThuan, BigDecimal daPhanBo, BigDecimal daThu) {
+    public SoDuKeHoach(String maKHDT, String ten, BigDecimal giaThoaThuan, BigDecimal daPhanBo, BigDecimal daThu) {
+        this(ThamChieu.tuMa(maKHDT, KeHoachDieuTri::new, KeHoachDieuTri::setMaKHDT), ten, giaThoaThuan, daPhanBo, daThu);
+    }
+
+    public String maKHDT() { return ThamChieu.ma(keHoach, KeHoachDieuTri::getMaKHDT); }
     public BigDecimal conLai(){
         if(giaThoaThuan==null)return null;
         ThoiGian.kiemTraTien(giaThoaThuan);

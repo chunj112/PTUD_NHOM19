@@ -7,7 +7,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import iuh.se.nhom19.entity.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
 
 public class BuoiDieuTriDAO {
     public void ganLichHen(Connection c,String maBuoi,String maLich) throws SQLException {

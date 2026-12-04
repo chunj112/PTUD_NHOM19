@@ -5,6 +5,7 @@ import java.util.List;
 import javax.swing.*;
 import iuh.se.nhom19.bus.SoDoRangBUS;
 import iuh.se.nhom19.entity.*;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.PhienDangNhap;
 public class SoDoRangPanel extends JPanel {
     private final Map<Integer,JToggleButton> nut=new LinkedHashMap<>();
@@ -54,7 +55,7 @@ public class SoDoRangPanel extends JPanel {
         ds.forEach(dichVu::addItem);
         dichVu.setRenderer(new DefaultListCellRenderer(){
             public Component getListCellRendererComponent(JList<?> l,Object v,int i,boolean s,boolean f){
-                return super.getListCellRendererComponent(l,v instanceof ChiTietPhieuKham d?d.getDichVu().getTenDV():"Không gắn dịch vụ",i,s,f);
+                return super.getListCellRendererComponent(l,v instanceof ChiTietPhieuKham d?d.getTenDichVuKhiKham():"Không gắn dịch vụ",i,s,f);
             }
         }
         );

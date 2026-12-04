@@ -30,7 +30,7 @@ final class PhongCachLichHen {
         JButton b=GiaoDienChung.nut(chu,chinh);caoNut(b);return b;
     }
 
-    static void caoNut(JButton b) {
+    static void caoNut(AbstractButton b) {
         Dimension d=b.getPreferredSize();
         int cao = kichThuoc(40);
         b.setPreferredSize(new Dimension(d.width,cao));

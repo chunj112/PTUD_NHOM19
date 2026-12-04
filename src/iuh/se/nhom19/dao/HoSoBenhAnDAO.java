@@ -1,6 +1,7 @@
 package iuh.se.nhom19.dao;
 
 import java.sql.*;
+import iuh.se.nhom19.entity.BenhNhan;
 import iuh.se.nhom19.entity.HoSoBenhAn;
 
 public class HoSoBenhAnDAO {
@@ -23,6 +24,9 @@ public class HoSoBenhAnDAO {
                     return null;
                 HoSoBenhAn hoSo = new HoSoBenhAn();
                 hoSo.setMaHSBA(ketQua.getString("maHSBA"));
+                BenhNhan benhNhan = new BenhNhan();
+                benhNhan.setMaBN(ketQua.getString("maBN"));
+                hoSo.setBenhNhan(benhNhan);
                 hoSo.setSoLanKham(ketQua.getInt("soLanKham"));
                 hoSo.setTienSuBenh(ketQua.getString("tienSuBenh"));
                 hoSo.setTienSuDiUng(ketQua.getString("tienSuDiUng"));

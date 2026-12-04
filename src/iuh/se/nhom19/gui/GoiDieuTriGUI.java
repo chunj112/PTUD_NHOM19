@@ -16,7 +16,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import iuh.se.nhom19.bus.GoiDieuTriBUS;
 import iuh.se.nhom19.entity.DichVu;
-import iuh.se.nhom19.entity.GoiDieuTri;
+import iuh.se.nhom19.entity.record.GoiDieuTri;
 import iuh.se.nhom19.utils.*;
 
 final class GoiDieuTriGUI extends ManHinhGUI {
@@ -57,13 +57,9 @@ final class GoiDieuTriGUI extends ManHinhGUI {
         bang.setRowSorter(sapXep);
         themLoc(GiaoDienChung.oNhap("Tìm mã / tên", timGoi));
         themLoc(GiaoDienChung.oNhap("Trạng thái", locThai));
-        JButton hienTatCa = PhongCachLichHen.nut("Hiển thị tất cả", false);
+        var hienTatCa = new NutHienTatCa(timGoi, locThai, TAT_CA, this::locGoi);
         themLoc(hienTatCa);
-        hienTatCa.addActionListener(e -> {
-            locThai.setSelectedItem(TAT_CA);
-            timGoi.setText("");
-        });
-        GiaoDienChung.ganLocKhiTim(timGoi, locThai, CHON_TRANG_THAI, DANG_AP_DUNG, this::locGoi);
+        GiaoDienChung.ganLocKhiTim(timGoi, locThai, CHON_TRANG_THAI, DANG_AP_DUNG, hienTatCa, this::locGoi);
 
         dong("Tên gói *", ten);
         dong("Giá duyệt (VND) · để trống nếu chờ duyệt", gia);
@@ -119,7 +115,7 @@ final class GoiDieuTriGUI extends ManHinhGUI {
         moi.addActionListener(e -> { if (boNhap()) dien(); });
         luu.addActionListener(e -> {
             try {
-                var g = new GoiDieuTri(chon == null ? null : chon.maGoi(), ten.getText().trim(),
+                var g = GoiDieuTri.tuMaDichVu(chon == null ? null : chon.maGoi(), ten.getText().trim(),
                         gia.getText().isBlank() ? null : DinhDangTienNhap.layTien(gia.getText()),
                         ghiChu.getText().trim(), apDung.isSelected(), List.copyOf(dichVuDaChon));
                 chay(() -> bus.luu(g), this::tai);
@@ -172,7 +168,7 @@ final class GoiDieuTriGUI extends ManHinhGUI {
         GoiDieuTri g = ds.get(dong);
         chay(() -> {
             bus.capNhatTrangThai(g.maGoi(), dangApDung);
-            return new GoiDieuTri(g.maGoi(), g.ten(), g.gia(), g.ghiChu(), dangApDung, g.dichVu());
+            return new GoiDieuTri(g.maGoi(), g.ten(), g.gia(), g.ghiChu(), dangApDung, g.cacDichVu());
         }, daLuu -> {
             ds.set(dong, daLuu);
             dangDien = true;

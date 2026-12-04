@@ -9,7 +9,7 @@ import iuh.se.nhom19.utils.*;
 public class TaiKhoanCaNhanGUI extends ManHinhGUI {
     private final TaiKhoanCaNhanBUS bus;
     private NhanVien nhanVien;
-    private final JTextField ma = new JTextField(), ten = new JTextField(), sdt = new JTextField(),
+    private final JTextField ma = new JTextField(), ten = new JTextField(), sdt = new ONhapSoDienThoai(),
             email = new JTextField(), diaChi = new JTextField(), vaiTro = new JTextField();
     private final BoChonNgay sinh = new BoChonNgay(LocalDate.of(1995, 1, 1));
     private final JComboBox<String> gioiTinh = new JComboBox<>(new String[] { "Nam", "Nữ", "Khác" });

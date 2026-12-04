@@ -5,6 +5,7 @@ import java.util.*;
 import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.PhienDangNhap;
 public class SoDoRangBUS {
     private final KhamBenhBUS kham;

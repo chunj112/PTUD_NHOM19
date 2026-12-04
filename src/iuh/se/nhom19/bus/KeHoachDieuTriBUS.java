@@ -8,6 +8,9 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
+import iuh.se.nhom19.entity.record.TinhTrangRang;
 import iuh.se.nhom19.utils.*;
 public class KeHoachDieuTriBUS {
     public record NguonDichVu(DongBaoGiaDieuTri baoGia,List<KhamBenhBUS.ServiceSnapshot> dongCu,
@@ -134,11 +137,11 @@ public class KeHoachDieuTriBUS {
                         k.setMaKHDT("KH"+UUID.randomUUID().toString().replace("-",""));
                         k.setNgayLap(luc);
                     }
-                    k.setMaBN(p.getBenhNhan().getMaBN());
-                    k.setMaNhaSiLap(p.getNhaSi().getMaNV());
+                    k.setBenhNhan(p.getBenhNhan());
+                    k.setNhaSiLap(p.getNhaSi());
                     boolean dungPhieuHienTai=k.getCacDot().stream().flatMap(d->d.getCacBuoi().stream())
                             .anyMatch(BuoiDieuTri::ganPhieuKhoiTao);
-                    k.setMaPhieuKhamKhoiTao(them||dungPhieuHienTai?maPhieu:cu.getMaPhieuKhamKhoiTao());
+                    k.setPhieuKhamKhoiTao(them || dungPhieuHienTai ? p : cu.getPhieuKhamKhoiTao());
                     k.setCapNhat(luc);
                     if(k.getBatDau()==null)k.setBatDau(them?LocalDate.now(dongHo):cu.getBatDau());
                     k.setChiPhiDuKien(tong);
@@ -259,7 +262,7 @@ public class KeHoachDieuTriBUS {
                 } else if(donGia.signum()<=0||donGia.stripTrailingZeros().scale()>0)
                     throw new IllegalArgumentException("Dịch vụ cần có đơn giá VND nguyên dương.");
                 tien(donGia);
-                var snapshot=new DongBaoGiaDieuTri(dv.getMaDV(),dv.getTenDV(),dv.getDonViTinh(),donGia,sl,
+                var snapshot=new DongBaoGiaDieuTri(dv,dv.getTenDV(),dv.getDonViTinh(),donGia,sl,
                         dv.getPhamVi(),r.rang(),r.ham(),giaRang,r.giaNgoaiLe(),lyDo);
                 ds.add(snapshot);
                 phut=Math.max(phut,dv.getThoiGianThucHien());
@@ -384,9 +387,9 @@ public class KeHoachDieuTriBUS {
                     k.setMaKHDT("KH"+UUID.randomUUID().toString().replace("-",""));
                     k.setNgayLap(luc);
                 }
-                k.setMaBN(p.getBenhNhan().getMaBN());
-                k.setMaNhaSiLap(p.getNhaSi().getMaNV());
-                k.setMaPhieuKhamKhoiTao(them?maPhieu:cu.getMaPhieuKhamKhoiTao());
+                k.setBenhNhan(p.getBenhNhan());
+                k.setNhaSiLap(p.getNhaSi());
+                k.setPhieuKhamKhoiTao(them ? p : cu.getPhieuKhamKhoiTao());
                 k.setChiPhiDuKien(g.gia());
                 k.setCapNhat(luc);
                 dao.luuBanNhapV4(c,k,g,them);
@@ -489,9 +492,9 @@ public class KeHoachDieuTriBUS {
                     k.setMaKHDT("KH"+UUID.randomUUID().toString().replace("-",""));
                     k.setNgayLap(ThoiGian.bayGio());
                 }
-                k.setMaBN(p.getBenhNhan().getMaBN());
-                k.setMaNhaSiLap(cu==null?p.getNhaSi().getMaNV():cu.getMaNhaSiLap());
-                k.setMaPhieuKhamKhoiTao(cu==null?maPhieu:cu.getMaPhieuKhamKhoiTao());
+                k.setBenhNhan(p.getBenhNhan());
+                k.setNhaSiLap(cu == null ? p.getNhaSi() : cu.getNhaSiLap());
+                k.setPhieuKhamKhoiTao(cu == null ? p : cu.getPhieuKhamKhoiTao());
                 k.setCapNhat(ThoiGian.bayGio());
                 dao.luu(c,k,them);
                 var out=dao.lay(c,k.getMaBN()).stream().filter(x->x.getMaKHDT().equals(k.getMaKHDT())).findFirst().orElseThrow();

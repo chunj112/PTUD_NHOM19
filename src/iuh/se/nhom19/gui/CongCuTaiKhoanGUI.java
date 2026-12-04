@@ -28,7 +28,7 @@ public class CongCuTaiKhoanGUI {
         JTextField txtHoTen = new JTextField();
         JTextField txtNgaySinh = new JTextField();
         JComboBox<String> cboGioiTinh = new JComboBox<>(new String[] { "Nam", "Nữ", "Khác" });
-        JTextField txtSoDienThoai = new JTextField();
+        JTextField txtSoDienThoai = new ONhapSoDienThoai();
         JTextField txtDiaChi = new JTextField();
         JTextField txtEmail = new JTextField();
         JPasswordField txtMatKhau = new JPasswordField();

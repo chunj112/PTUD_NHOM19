@@ -2,9 +2,11 @@ package iuh.se.nhom19.gui;
 
 import java.awt.*;
 import java.awt.event.*;
+import java.text.ParseException;
 import java.time.*;
 import java.time.format.*;
 import javax.swing.*;
+import javax.swing.text.NumberFormatter;
 import iuh.se.nhom19.utils.ThoiGian;
 
 /** Bộ chọn lịch Swing thuần; người dùng không gõ ngày thủ công. */
@@ -13,6 +15,7 @@ public class BoChonNgay extends JTextField {
             .withResolverStyle(ResolverStyle.STRICT);
     private boolean choChon = true;
     private boolean chanNgayQuaKhu;
+    private LocalDate tuNgay, denNgay;
 
     public BoChonNgay() {
         this(ThoiGian.homNay());
@@ -62,61 +65,150 @@ public class BoChonNgay extends JTextField {
         chanNgayQuaKhu = chan;
     }
 
-    private void moLich() {
-        JPopupMenu popup = new JPopupMenu();
-        JPanel noiDung = new JPanel(new BorderLayout(6, 6));
-        noiDung.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        popup.add(noiDung);
-        veThang(noiDung, YearMonth.from(getNgay() == null ? ThoiGian.homNay() : getNgay()), popup);
-        popup.show(this, 0, getHeight());
+    public void setKhoangNgay(LocalDate tuNgay, LocalDate denNgay) {
+        this.tuNgay = tuNgay;
+        this.denNgay = denNgay;
     }
 
-    private void veThang(JPanel p, YearMonth thang, JPopupMenu popup) {
-        p.removeAll();
-        JPanel dau = new JPanel(new BorderLayout());
-        JButton truoc = new JButton("‹"), sau = new JButton("›");
-        JSpinner nam = new JSpinner(new SpinnerNumberModel(thang.getYear(), 1900, 2200, 1));
-        JComboBox<Integer> chonThang = new JComboBox<>();
-        for (int i = 1; i <= 12; i++)
-            chonThang.addItem(i);
-        chonThang.setSelectedItem(thang.getMonthValue());
-        JPanel giua = new JPanel();
-        giua.add(chonThang);
-        giua.add(nam);
-        dau.add(truoc, BorderLayout.WEST);
-        dau.add(giua, BorderLayout.CENTER);
-        dau.add(sau, BorderLayout.EAST);
-        p.add(dau, BorderLayout.NORTH);
-        JPanel ngay = new JPanel(new GridLayout(0, 7, 2, 2));
-        for (String t : new String[] { "T2", "T3", "T4", "T5", "T6", "T7", "CN" })
-            ngay.add(new JLabel(t, SwingConstants.CENTER));
-        for (int i = 1; i < thang.atDay(1).getDayOfWeek().getValue(); i++)
-            ngay.add(new JLabel());
-        for (int i = 1; i <= thang.lengthOfMonth(); i++) {
-            LocalDate d = thang.atDay(i);
-            JButton b = new JButton(String.valueOf(i));
-            b.setMargin(new Insets(5, 6, 5, 6));
-            b.setEnabled(!chanNgayQuaKhu || !d.isBefore(ThoiGian.homNay()));
-            if (d.equals(getNgay()))
-                b.setBackground(Color.decode("#E7F4F6"));
-            b.addActionListener(e -> {
-                if (chanNgayQuaKhu && d.isBefore(ThoiGian.homNay()))
-                    return;
-                setNgay(d);
-                popup.setVisible(false);
-                postActionEvent();
+    private boolean ngayDuocChon(LocalDate ngay) {
+        return (!chanNgayQuaKhu || !ngay.isBefore(ThoiGian.homNay()))
+                && (tuNgay == null || !ngay.isBefore(tuNgay))
+                && (denNgay == null || !ngay.isAfter(denNgay));
+    }
+
+    private void moLich() {
+        taoLich().show(this, 0, getHeight());
+    }
+
+    JPopupMenu taoLich() {
+        LocalDate ngayDaChon = getNgay();
+        return new Lich(YearMonth.from(ngayDaChon == null ? ThoiGian.homNay() : ngayDaChon));
+    }
+
+    private final class Lich extends JPopupMenu {
+        private final JButton truoc = new JButton("‹"), sau = new JButton("›"), chonThang = new JButton();
+        private final JPanel luoiNgay = new JPanel(new GridLayout(7, 7, 2, 2));
+        private final JPanel luoiThang = new JPanel(new GridLayout(4, 3, 4, 4));
+        private final CardLayout boCuc = new CardLayout();
+        private final JPanel noiDungLich = new JPanel(boCuc);
+        private final JToggleButton[] cacThang = new JToggleButton[12];
+        private final JSpinner nam;
+        private final JFormattedTextField oNam;
+        private final int namNhoNhat, namLonNhat;
+        private YearMonth thang;
+
+        Lich(YearMonth thangBanDau) {
+            thang = thangBanDau;
+            namNhoNhat = Math.min(1900, thang.getYear());
+            namLonNhat = Math.max(2200, thang.getYear());
+            nam = new JSpinner(new SpinnerNumberModel(thang.getYear(), namNhoNhat, namLonNhat, 1));
+            var suaNam = new JSpinner.NumberEditor(nam, "0");
+            nam.setEditor(suaNam);
+            oNam = suaNam.getTextField();
+            oNam.setColumns(4);
+            oNam.setFocusLostBehavior(JFormattedTextField.PERSIST);
+            ((NumberFormatter) oNam.getFormatter()).setCommitsOnValidEdit(true);
+            oNam.getAccessibleContext().setAccessibleName("Năm");
+            nam.addChangeListener(e -> capNhatThang(thang.withYear((Integer) nam.getValue())));
+
+            JPanel giua = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
+            giua.add(chonThang);
+            giua.add(nam);
+            JPanel dau = new JPanel(new BorderLayout());
+            dau.add(truoc, BorderLayout.WEST);
+            dau.add(giua, BorderLayout.CENTER);
+            dau.add(sau, BorderLayout.EAST);
+            truoc.setToolTipText("Tháng trước");
+            sau.setToolTipText("Tháng sau");
+            chonThang.setToolTipText("Chọn tháng");
+            truoc.addActionListener(e -> doiThang(-1));
+            sau.addActionListener(e -> doiThang(1));
+            chonThang.addActionListener(e -> {
+                if (xacNhanNam()) boCuc.show(noiDungLich, luoiThang.isVisible() ? "ngay" : "thang");
             });
-            ngay.add(b);
+
+            ButtonGroup nhomThang = new ButtonGroup();
+            for (int i = 1; i <= cacThang.length; i++) {
+                int thangChon = i;
+                JToggleButton nut = new JToggleButton("Tháng " + i);
+                cacThang[i - 1] = nut;
+                nhomThang.add(nut);
+                luoiThang.add(nut);
+                nut.addActionListener(e -> {
+                    if (xacNhanNam()) hienNgay(thang.withMonth(thangChon));
+                    else cacThang[thang.getMonthValue() - 1].setSelected(true);
+                });
+            }
+            noiDungLich.add(luoiNgay, "ngay");
+            noiDungLich.add(luoiThang, "thang");
+            JPanel p = new JPanel(new BorderLayout(6, 6));
+            p.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+            p.add(dau, BorderLayout.NORTH);
+            p.add(noiDungLich, BorderLayout.CENTER);
+            add(p);
+            veNgay();
         }
-        p.add(ngay, BorderLayout.CENTER);
-        truoc.addActionListener(e -> veThang(p, thang.minusMonths(1), popup));
-        sau.addActionListener(e -> veThang(p, thang.plusMonths(1), popup));
-        chonThang.addActionListener(
-                e -> veThang(p, YearMonth.of((Integer) nam.getValue(), (Integer) chonThang.getSelectedItem()), popup));
-        nam.addChangeListener(
-                e -> veThang(p, YearMonth.of((Integer) nam.getValue(), (Integer) chonThang.getSelectedItem()), popup));
-        p.revalidate();
-        p.repaint();
-        popup.pack();
+
+        private boolean xacNhanNam() {
+            try {
+                nam.commitEdit();
+                return true;
+            } catch (ParseException e) {
+                oNam.requestFocusInWindow();
+                oNam.selectAll();
+                UIManager.getLookAndFeel().provideErrorFeedback(oNam);
+                return false;
+            }
+        }
+
+        private void doiThang(int buoc) {
+            if (!xacNhanNam()) return;
+            YearMonth moi = thang.plusMonths(buoc);
+            if (moi.getYear() >= namNhoNhat && moi.getYear() <= namLonNhat) hienNgay(moi);
+        }
+
+        private void hienNgay(YearMonth moi) {
+            capNhatThang(moi);
+            boCuc.show(noiDungLich, "ngay");
+        }
+
+        private void capNhatThang(YearMonth moi) {
+            if (moi.equals(thang)) return;
+            thang = moi;
+            if (!nam.getValue().equals(moi.getYear())) nam.setValue(moi.getYear());
+            veNgay();
+        }
+
+        private void veNgay() {
+            int thangDangXem = thang.getMonthValue();
+            truoc.setEnabled(thang.getYear() > namNhoNhat || thangDangXem > 1);
+            sau.setEnabled(thang.getYear() < namLonNhat || thangDangXem < 12);
+            chonThang.setText("Tháng " + thangDangXem + " ▾");
+            cacThang[thangDangXem - 1].setSelected(true);
+
+            luoiNgay.removeAll();
+            for (String t : new String[] { "T2", "T3", "T4", "T5", "T6", "T7", "CN" })
+                luoiNgay.add(new JLabel(t, SwingConstants.CENTER));
+            for (int i = 1; i < thang.atDay(1).getDayOfWeek().getValue(); i++)
+                luoiNgay.add(new JLabel());
+            LocalDate ngayDaChon = getNgay();
+            for (int i = 1; i <= thang.lengthOfMonth(); i++) {
+                LocalDate d = thang.atDay(i);
+                JButton b = new JButton(String.valueOf(i));
+                b.setMargin(new Insets(5, 6, 5, 6));
+                b.setEnabled(ngayDuocChon(d));
+                if (d.equals(ngayDaChon)) b.setBackground(Color.decode("#E7F4F6"));
+                b.addActionListener(e -> {
+                    if (!xacNhanNam() || !YearMonth.from(d).equals(thang) || !ngayDuocChon(d)) return;
+                    setNgay(d);
+                    setVisible(false);
+                    postActionEvent();
+                });
+                luoiNgay.add(b);
+            }
+            while (luoiNgay.getComponentCount() < 49) luoiNgay.add(new JLabel());
+            luoiNgay.revalidate();
+            luoiNgay.repaint();
+        }
     }
 }

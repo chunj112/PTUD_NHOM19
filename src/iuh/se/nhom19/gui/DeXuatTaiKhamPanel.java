@@ -13,6 +13,9 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import iuh.se.nhom19.bus.DeXuatTaiKhamBUS;
 import iuh.se.nhom19.entity.*;
+import iuh.se.nhom19.entity.record.BuoiDieuTri;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
+import iuh.se.nhom19.entity.record.DongBaoGiaDieuTri;
 import iuh.se.nhom19.utils.*;
 
 public class DeXuatTaiKhamPanel extends JPanel {
@@ -34,7 +37,8 @@ public class DeXuatTaiKhamPanel extends JPanel {
 
     public DeXuatTaiKhamPanel(PhienDangNhap phien,String soDienThoai,Consumer<DeXuatTaiKham> chon){
         this(phien);
-        var sdt=new JTextField(Objects.toString(soDienThoai,""));
+        var sdt = new ONhapSoDienThoai();
+        sdt.setText(Objects.toString(soDienThoai, ""));
         var nhaSi=new JComboBox<String>(new String[]{"Tất cả nha sĩ"});
         var trangThai=new JComboBox<>(new String[]{"Chờ xử lý","Chờ đặt lịch","Cần đặt lại lịch","Đã đặt lịch","Đã hủy","Tất cả"});
         var tu=new BoChonNgay(null);

@@ -6,12 +6,12 @@ import java.util.*;
 import javax.swing.*;
 import iuh.se.nhom19.bus.HoSoBenhNhanBUS;
 import iuh.se.nhom19.bus.TaiChinhKeHoachBUS;
-import iuh.se.nhom19.entity.SoDuKeHoach;
+import iuh.se.nhom19.entity.record.SoDuKeHoach;
 import iuh.se.nhom19.utils.*;
 
 final class TaiChinhKeHoachPanel extends JPanel {
     private final TaiChinhKeHoachBUS bus;
-    private final JTextField sdt=new JTextField();
+    private final JTextField sdt = new ONhapSoDienThoai();
     private final JComboBox<SoDuKeHoach> goi=new JComboBox<>();
     private final JLabel bao=GiaoDienChung.chu(" ",12,false);
     private final JPanel form=GiaoDienChung.doc();
@@ -96,7 +96,7 @@ final class TaiChinhKeHoachPanel extends JPanel {
             GiaoDienChung.them(form,PhongCachLichHen.oNhap(d.ten()+" · "+d.trangThai(),t));
         }
         if(chuaDu&&g.tuVanV4()) {
-            GiaoDienChung.them(form,GiaoDienChung.chu("Xác nhận giá và phân bổ ở màn Tư vấn điều trị.",13,false));
+            GiaoDienChung.them(form,GiaoDienChung.chu("Phác đồ đang chờ xác nhận chi phí và phân bổ.",13,false));
         } else if(chuaDu) {
             GiaoDienChung.them(form,GiaoDienChung.chu("Tổng phân bổ phải bằng giá thỏa thuận.",13,false));
             JButton chot=PhongCachLichHen.nut("Chốt giá & phân bổ",true);

@@ -4,6 +4,7 @@ import iuh.se.nhom19.entity.enums.*;
 
 import java.sql.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import iuh.se.nhom19.entity.*;
@@ -204,6 +205,15 @@ public class PhieuKhamDAO {
                 return r.next();
             }
         }
+    }
+
+    public boolean coPhieuChoDenGio(Connection c, String maNV, LocalDateTime luc) throws SQLException {
+        return !LenhDAO.doc(c, """
+                SELECT TOP (1) 1 FROM dbo.PhieuKham pk WITH(UPDLOCK,HOLDLOCK)
+                LEFT JOIN dbo.LichHen lh ON lh.maLH=pk.maLH
+                WHERE pk.maNhaSi=? AND pk.ngayKham=? AND pk.trangThaiKham='CHO_KHAM'
+                  AND (lh.maLH IS NULL OR lh.gioBatDau<=CAST(? AS time))
+                """, r -> r.getInt(1), maNV, luc.toLocalDate(), Timestamp.valueOf(luc)).isEmpty();
     }
 
     public boolean coPhieuChuaHoanTat(Connection c, String maBN, LocalDate ngay) throws SQLException {

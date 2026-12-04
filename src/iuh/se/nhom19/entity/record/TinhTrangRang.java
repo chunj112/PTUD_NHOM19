@@ -1,4 +1,4 @@
-package iuh.se.nhom19.entity;
+package iuh.se.nhom19.entity.record;
 /** Một ghi nhận của một răng trong đúng một lần khám; không ghi đè lần khám khác. */
 public record TinhTrangRang(int soRangFDI, String matRang, String tinhTrang, String giaiDoan, String ghiChu) {
     public static boolean hopLe(int fdi) {

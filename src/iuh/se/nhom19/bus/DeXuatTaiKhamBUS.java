@@ -6,6 +6,7 @@ import iuh.se.nhom19.connectDB.ConnectDB;
 import iuh.se.nhom19.dao.*;
 import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
+import iuh.se.nhom19.entity.record.DeXuatTaiKham;
 import iuh.se.nhom19.utils.*;
 public class DeXuatTaiKhamBUS {
     private final PhienDangNhap phien;
@@ -115,12 +116,13 @@ public class DeXuatTaiKhamBUS {
                 for(String ma:maDV){
                     var dm=new DichVuDAO().timTheoMa(c,ma);
                     if(dm==null||!dm.isDangApDung())throw new IllegalArgumentException("Dịch vụ dự kiến không còn áp dụng.");
-                    ds.add(new DichVuLichHen(dm.getMaDV(),dm.getTenDV(),dm.getThoiGianThucHien()));
+                    ds.add(new DichVuLichHen(dm,dm.getTenDV(),dm.getThoiGianThucHien()));
                 }
                 int phut=buoi==null?input.thoiLuongDuKien():Math.max(buoi.thoiLuong(),QuyTacDatLich.tongPhut(ds));
-                var d=new DeXuatTaiKham("DX"+UUID.randomUUID().toString().replace("-",""),p.getBenhNhan().getMaBN(),maPhieu,
-                        p.getNhaSi().getMaNV(),input.maDotDieuTri(),input.tuNgay(),input.denNgay(),phut,input.lyDo(),
-                        input.ghiChu(),"CHO_DAT_LICH",null,null,ds,null,null,buoi==null?null:buoi.maBuoi(),
+                var dot = buoi == null ? input.dotDieuTri() : buoi.dotDieuTri();
+                var d=new DeXuatTaiKham("DX"+UUID.randomUUID().toString().replace("-",""),p.getBenhNhan(),p,
+                        p.getNhaSi(),dot,input.tuNgay(),input.denNgay(),phut,input.lyDo(),
+                        input.ghiChu(),"CHO_DAT_LICH",null,null,ds,null,null,buoi,
                         buoi==null?null:buoi.ten(),null,ThoiGian.bayGio(),false);
                 kiemTra(d);
                 dao.them(c,d);
@@ -145,7 +147,7 @@ public class DeXuatTaiKhamBUS {
         }
         if(!d.soDienThoai().equals(h.getSoDienThoai())||!d.hoTen().equalsIgnoreCase(h.getHoTen())||!d.maNhaSi().equals(h.getNhaSi().getMaNV()))throw new IllegalArgumentException("Bệnh nhân/nha sĩ không khớp đề xuất.");
         // Khi chỉ có một ngày, tuNgay là ngày ưu tiên. Đề xuất đã lưu đủ hai đầu mút giữ giới hạn cũ.
-        if(d.denNgay()!=null&&(h.getNgayHen().isBefore(d.tuNgay())||h.getNgayHen().isAfter(d.denNgay())))
+        if (!d.trongKhoangDatLich(h.getNgayHen()))
             throw new IllegalArgumentException("Ngày hẹn ngoài khoảng đề xuất. Cần trao đổi lại với nha sĩ.");
         Set<String> goc=new HashSet<>(),chon=new HashSet<>();
         d.dichVu().forEach(x->goc.add(x.getMaDV()));
