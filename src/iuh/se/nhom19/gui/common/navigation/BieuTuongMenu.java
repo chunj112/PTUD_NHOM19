@@ -10,7 +10,8 @@ public enum BieuTuongMenu implements Icon {
     DASHBOARD, NHAN_SU, CA, LICH_HEN, LICH, DICH_VU, THUOC, PHAC_DO, BAO_CAO,
     TIEP_NHAN, THU_NGAN, DANH_SACH, KHAM, TRO_GIUP, GIOI_THIEU, CA_NHAN, KHOA, THOAT,
     THU_GON, MO_RONG, TUY_CHON, VAI_TRO, QUAY_LAI,
-    TIM_KIEM, LAM_MOI, THEM_LICH, MAT, AN_MAT;
+    TIM_KIEM, LAM_MOI, THEM_LICH, MAT, AN_MAT,
+    MUI_TEN_PHAI, TANG, GIAM, NGANG, PHONG;
 
     @Override public int getIconWidth(){return 19;}
     @Override public int getIconHeight(){return 19;}
@@ -64,6 +65,11 @@ public enum BieuTuongMenu implements Icon {
                 tron(net,12,12,3);
                 if(this==AN_MAT)noi(net,4,4,20,20);
             }
+            case MUI_TEN_PHAI -> {noi(net,4,12,20,12);noi(net,14,6,20,12,14,18);}
+            case TANG -> {noi(net,4,17,10,11,14,15,20,7);noi(net,15,7,20,7,20,12);}
+            case GIAM -> {noi(net,4,7,10,13,14,9,20,17);noi(net,15,17,20,17,20,12);}
+            case NGANG -> noi(net,5,12,19,12);
+            case PHONG -> {noi(net,3,21,21,21);noi(net,6,21,6,4,18,4,18,21);noi(net,14,12,15,12);}
             case QUAY_LAI -> noi(net,15,5,8,12,15,19);
             case VAI_TRO -> {noi(net,4,6,12,3,20,6,20,13,17,18,12,21,7,18,4,13,4,6);noi(net,8,12,11,15,16,10);}
         }

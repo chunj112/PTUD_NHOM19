@@ -4,6 +4,7 @@ import iuh.se.nhom19.entity.enums.*;
 
 import java.sql.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import iuh.se.nhom19.entity.benhnhan.BenhNhan;
@@ -248,14 +249,8 @@ public class PhieuKhamDAO {
     public List<PhieuKham> layTheoYTa(Connection c, String maYTa, LocalDate ngay) throws SQLException {
         // Quyền theo ca/phòng được áp ở truy vấn, GUI không thể mở rộng bằng đổi bộ
         // lọc.
-        boolean moi = GiaoDichDAO.coCot(c, "PhieuKham", "maPC");
-        String khung = moi
-                ? "EXISTS(SELECT 1 FROM dbo.PhanCong ns WHERE ns.maPC=pk.maPC AND ns.gioBatDau<yt.gioKetThuc AND ns.gioKetThuc>yt.gioBatDau)"
-                : "CAST(pk.thoiDiemTiepNhan AS time)>=yt.gioBatDau AND CAST(pk.thoiDiemTiepNhan AS time)<yt.gioKetThuc";
-        String sql = TRUY_VAN.formatted("")
-                + " WHERE pk.ngayKham=? AND EXISTS(SELECT 1 FROM dbo.PhanCong yt WHERE yt.maNV=? AND yt.ngayLam=pk.ngayKham AND yt.maPhong=pk.maPhong AND "
-                + khung
-                + ") ORDER BY CASE pk.trangThaiKham WHEN 'CHO_KHAM' THEN 0 WHEN 'DANG_KHAM' THEN 1 ELSE 2 END,pk.soThuTu";
+        String sql = TRUY_VAN.formatted("") + " WHERE pk.ngayKham=? AND "+phamViYTa(c)
+                + " ORDER BY CASE pk.trangThaiKham WHEN 'CHO_KHAM' THEN 0 WHEN 'DANG_KHAM' THEN 1 ELSE 2 END,pk.soThuTu";
         List<PhieuKham> ds = new ArrayList<>();
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setDate(1, Date.valueOf(ngay));
@@ -266,6 +261,30 @@ public class PhieuKhamDAO {
             }
         }
         return ds;
+    }
+
+    private String phamViYTa(Connection c)throws SQLException {
+        String khung=GiaoDichDAO.coCot(c,"PhieuKham","maPC")
+                ? "EXISTS(SELECT 1 FROM dbo.PhanCong ns WHERE ns.maPC=pk.maPC AND ns.gioBatDau<yt.gioKetThuc AND ns.gioKetThuc>yt.gioBatDau)"
+                : "CAST(pk.thoiDiemTiepNhan AS time)>=yt.gioBatDau AND CAST(pk.thoiDiemTiepNhan AS time)<yt.gioKetThuc";
+        return "EXISTS(SELECT 1 FROM dbo.PhanCong yt WHERE yt.maNV=? AND yt.ngayLam=pk.ngayKham AND yt.maPhong=pk.maPhong AND "+khung+")";
+    }
+
+    public record HoanTatTrongNgay(long denHienTai,boolean thieuMoc) {}
+
+    public HoanTatTrongNgay demHoanTat(Connection c,String ma,boolean yTa,LocalDateTime den)throws SQLException {
+        if(!GiaoDichDAO.coCot(c,"PhieuKham","thoiDiemHoanTat"))return new HoanTatTrongNgay(0,true);
+        LocalDateTime dau=den.toLocalDate().atStartOfDay();
+        String sql="""
+                SELECT COUNT_BIG(CASE WHEN pk.thoiDiemHoanTat>=? AND pk.thoiDiemHoanTat<=? THEN 1 END),
+                       COUNT_BIG(CASE WHEN pk.thoiDiemHoanTat IS NULL THEN 1 END)
+                FROM dbo.PhieuKham pk
+                WHERE pk.trangThaiKham='DA_KHAM'
+                  AND (pk.thoiDiemHoanTat BETWEEN ? AND ? OR (pk.thoiDiemHoanTat IS NULL AND pk.ngayKham=?))
+                  AND
+                """+(yTa?phamViYTa(c):"pk.maNhaSi=?");
+        return LenhDAO.doc(c,sql,r->new HoanTatTrongNgay(r.getLong(1),r.getLong(2)>0),
+                dau,den,dau,den,dau.toLocalDate(),ma).getFirst();
     }
 
     public PhieuKham layDangKham(Connection c, String maNS) throws SQLException {

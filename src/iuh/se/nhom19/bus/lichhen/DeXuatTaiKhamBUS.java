@@ -60,8 +60,12 @@ public class DeXuatTaiKhamBUS {
     public int demChoDatLich() throws SQLException,IOException {
         try(var c=ConnectDB.layKetNoi()){
             QuyenBUS.kiemTra(c,phien,ChucVu.LE_TAN);
-            return dao.demChoDatLich(c,dieuKienChoDat(c));
+            return demChoDatLich(c);
         }
+    }
+
+    public static int demChoDatLich(Connection c) throws SQLException {
+        return new DeXuatTaiKhamDAO().demChoDatLich(c,dieuKienChoDat(c));
     }
 
     private static String dieuKienChoDat(Connection c)throws SQLException {

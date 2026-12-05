@@ -48,6 +48,22 @@ public class HoaDonDAO {
         return docHoaDon(c,null,loai,true);
     }
 
+    public long demConDuNo(Connection c)throws SQLException {
+        return LenhDAO.doc(c,"""
+                SELECT COUNT_BIG(*)
+                FROM dbo.HoaDon h
+                OUTER APPLY (SELECT SUM(d.thanhTien) AS tien FROM dbo.ChiTietHoaDon d
+                    WHERE d.maHD=h.maHD AND d.maDieuChinhBo IS NULL) dichVu
+                OUTER APPLY (SELECT SUM(k.thanhTien) AS tien FROM dbo.ChiTietHoaDonKeHoach k
+                    WHERE k.maHD=h.maHD) theoDot
+                OUTER APPLY (SELECT SUM(t.soTien) AS tien FROM dbo.ThanhToan t
+                    WHERE t.maHD=h.maHD AND t.trangThaiThanhToan='DA_THANH_TOAN') daThu
+                WHERE h.trangThai IN ('CHUA_THANH_TOAN','THANH_TOAN_MOT_PHAN')
+                    AND COALESCE(dichVu.tien,0)+COALESCE(theoDot.tien,0)>
+                        CASE WHEN h.loaiHoaDon='PHAC_DO' THEN COALESCE(daThu.tien,0) ELSE 0 END
+                """,r->r.getLong(1)).getFirst();
+    }
+
     private List<HoaDon> docHoaDon(Connection c, String ma, LoaiHoaDon loai, boolean chuaThuDu) throws SQLException {
         boolean moi = coHoaDonTong(c);
         String sql = """

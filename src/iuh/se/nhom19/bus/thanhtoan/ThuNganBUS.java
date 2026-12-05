@@ -71,7 +71,7 @@ public class ThuNganBUS {
         }
     }
     private final PhienDangNhap phien;
-    private final HoaDonDAO dao = new HoaDonDAO();
+    private static final HoaDonDAO dao = new HoaDonDAO();
 
     public ThuNganBUS(PhienDangNhap phien) {
         this.phien = phien;
@@ -84,7 +84,7 @@ public class ThuNganBUS {
         }
     }
 
-    private List<PhieuKham> layChoLap(Connection c) throws SQLException {
+    private static List<PhieuKham> layChoLap(Connection c) throws SQLException {
         return layChoLap(c,null);
     }
 
@@ -116,14 +116,25 @@ public class ThuNganBUS {
     public int demChoThu() throws SQLException, IOException {
         try (Connection c=ConnectDB.layKetNoi()) {
             QuyenBUS.kiemTra(c,phien,ChucVu.LE_TAN);
-            long theoPhieu=danhSachThu(c,true).stream()
-                    .filter(KhoanTheoPhieu::choThu).count();
-            long theoPhacDo=danhSachPhacDo(c,true).stream().filter(h->h.getConLai().signum()>0).count();
-            return Math.toIntExact(theoPhieu+theoPhacDo);
+            var hang=hangChoThu(c);
+            return Math.toIntExact(hang.choLap()+hang.conDuNo());
         }
     }
 
-    private Collection<KhoanTheoPhieu> danhSachThu(Connection c, boolean chuaThuDu) throws SQLException {
+    public record HangChoThu(long choLap,long conDuNo) {}
+
+    public static HangChoThu hangChoThu(Connection c) throws SQLException {
+        if(HoaDonDAO.coHoaDonTong(c)){
+            return new HangChoThu(new TaiChinhKeHoachDAO().demChoLapHoaDon(c),dao.demConDuNo(c));
+        }
+        var theoPhieu=danhSachThu(c,true).stream().filter(KhoanTheoPhieu::choThu).toList();
+        var theoPhacDo=danhSachPhacDo(c,true).stream().filter(h->h.getConLai().signum()>0).toList();
+        long choLap=theoPhieu.stream().filter(x->x.hoaDon()==null).count()
+                +theoPhacDo.stream().filter(h->h.getMaHD()==null).count();
+        return new HangChoThu(choLap,theoPhieu.size()+theoPhacDo.size()-choLap);
+    }
+
+    private static Collection<KhoanTheoPhieu> danhSachThu(Connection c, boolean chuaThuDu) throws SQLException {
         var theoPhieu=new LinkedHashMap<String,KhoanTheoPhieu>();
         for (var p : layChoLap(c)) theoPhieu.put(p.getMaPhieuKham(),docKhoan(c,p,null));
         var hoaDon=chuaThuDu?dao.layChuaThuDu(c,LoaiHoaDon.PHIEU_KHAM):dao.layDanhSach(c,LoaiHoaDon.PHIEU_KHAM);
@@ -148,11 +159,11 @@ public class ThuNganBUS {
         }
     }
 
-    private KhoanTheoPhieu docKhoan(Connection c, PhieuKham p, HoaDon h) throws SQLException {
+    private static KhoanTheoPhieu docKhoan(Connection c, PhieuKham p, HoaDon h) throws SQLException {
         return docKhoan(c,p,h,false);
     }
 
-    private KhoanTheoPhieu docKhoan(Connection c,PhieuKham p,HoaDon h,boolean chiTiet)throws SQLException {
+    private static KhoanTheoPhieu docKhoan(Connection c,PhieuKham p,HoaDon h,boolean chiTiet)throws SQLException {
         var taiChinh = new TaiChinhKeHoachDAO();
         var lienKet=new DotDieuTriDAO().theoPhieu(c,p.getMaPhieuKham());
         String maGoi=lienKet==null?null:lienKet.maKHDT();
@@ -303,7 +314,7 @@ public class ThuNganBUS {
         }
     }
 
-    private List<HoaDon> danhSachPhacDo(Connection c, boolean chuaThuDu) throws SQLException {
+    private static List<HoaDon> danhSachPhacDo(Connection c, boolean chuaThuDu) throws SQLException {
         if (!HoaDonDAO.coHoaDonTong(c)) return List.of();
         var ds=new ArrayList<>(chuaThuDu?dao.layChuaThuDu(c,LoaiHoaDon.PHAC_DO):dao.layDanhSach(c,LoaiHoaDon.PHAC_DO));
         var choLap=LenhDAO.doc(c,"""

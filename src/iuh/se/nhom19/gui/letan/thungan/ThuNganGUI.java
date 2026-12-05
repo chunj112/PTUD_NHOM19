@@ -52,7 +52,7 @@ public final class ThuNganGUI extends JPanel {
     private final BoChonNgay ngay=new BoChonNgay();
     private final JTextField sdt=new JTextField();
     private final JComboBox<String> trangThai=new JComboBox<>(new String[]{"Chờ thu","Chưa lập hóa đơn",
-            "Chưa thanh toán","Đã thanh toán","Tất cả","Thanh toán một phần"});
+            "Chưa thanh toán","Đã thanh toán","Tất cả","Thanh toán một phần","Còn dư nợ"});
     private final JComboBox<String> loai=new JComboBox<>(new String[]{"Tất cả","Theo lượt khám","Theo phác đồ","Khoản phác đồ cũ"});
     private final DefaultTableModel model=model("Bệnh nhân / SĐT","Phiếu / Hóa đơn","Ngày","Nguồn thu","Tổng giá trị","Còn phải trả","Trạng thái");
     private final JTable bang=new JTable(model);
@@ -231,6 +231,10 @@ public final class ThuNganGUI extends JPanel {
         firePropertyChange(THAY_DOI_CHO_THU,-1,soChoThu);
     }
 
+    public void locTuDashboard(boolean duNo) {
+        trangThai.setSelectedIndex(duNo?6:1);
+    }
+
     private void veBang() {
         if(datLoc)return;
         String so=sdt.getText().trim();
@@ -244,6 +248,7 @@ public final class ThuNganGUI extends JPanel {
                     case 2 -> x.hoaDon()!=null&&x.hoaDon().getTrangThai()==TrangThaiHoaDon.CHUA_THANH_TOAN;
                     case 3 -> x.daThu();
                     case 5 -> x.hoaDon()!=null&&x.hoaDon().getTrangThai()==TrangThaiHoaDon.THANH_TOAN_MOT_PHAN;
+                    case 6 -> x.hoaDon()!=null&&x.choThu();
                     default -> true;
                 })
                 .filter(x->lk==0||lk==1&&!x.laPhacDo()||lk==2&&x.laPhacDo()

@@ -11,6 +11,60 @@ import iuh.se.nhom19.dao.common.GiaoDichDAO;
 import iuh.se.nhom19.dao.common.LenhDAO;
 import iuh.se.nhom19.dao.thanhtoan.HoaDonDAO;
 public class TaiChinhKeHoachDAO {
+    /** Các ứng viên của bộ lọc Chưa lập hóa đơn, đối chiếu cùng quy tắc denHan và choChotGia. */
+    public long demChoLapHoaDon(Connection c)throws SQLException {
+        return LenhDAO.doc(c,"""
+                WITH UngVien AS (
+                    SELECT p.maPhieuKham,p.maBN,k.maKHDT,d.maDot,d.maPhieuKhamThucHien,
+                        d.trangThai AS trangThaiDot,k.thuTheoDichVu,k.thuTheoHoaDonTong,
+                        k.tinhTheoDonVi,k.tongGiaTriThoaThuan
+                    FROM dbo.PhieuKham p
+                    LEFT JOIN dbo.DotDieuTriPhieuKham x ON x.maPhieuKham=p.maPhieuKham
+                    LEFT JOIN dbo.DotDieuTri d ON d.maDot=x.maDot
+                    LEFT JOIN dbo.KeHoachDieuTri k ON k.maKHDT=d.maKHDT
+                    WHERE p.trangThaiKham='DA_KHAM'
+                        AND NOT EXISTS(SELECT 1 FROM dbo.HoaDon h WHERE h.maPhieuKham=p.maPhieuKham)
+                ), XetGia AS (
+                    SELECT p.*,CASE WHEN p.trangThaiDot='HOAN_THANH'
+                         AND p.maPhieuKhamThucHien=p.maPhieuKham
+                         AND p.thuTheoDichVu=0 AND p.thuTheoHoaDonTong=0 THEN 1 ELSE 0 END AS chotDot,
+                         CASE WHEN p.tongGiaTriThoaThuan>0
+                          AND p.tongGiaTriThoaThuan=(SELECT SUM(q.soTien) FROM dbo.KhoanThuKeHoach q WHERE q.maKHDT=p.maKHDT)
+                          AND NOT EXISTS(SELECT 1 FROM dbo.KhoanThuKeHoach q WHERE q.maKHDT=p.maKHDT
+                              AND NOT EXISTS(SELECT 1 FROM dbo.DotDieuTri d WHERE d.maKHDT=p.maKHDT AND d.maDot=q.maDotDieuTri
+                                  AND d.trangThai<>'BO_QUA' AND d.choXacNhanPhatSinh=0))
+                          AND NOT EXISTS(SELECT 1 FROM dbo.DotDieuTri d WHERE d.maKHDT=p.maKHDT
+                              AND d.trangThai<>'BO_QUA' AND d.choXacNhanPhatSinh=0
+                              AND (SELECT COUNT(*) FROM dbo.KhoanThuKeHoach q WHERE q.maKHDT=p.maKHDT
+                                      AND q.maDotDieuTri=d.maDot)<>CASE WHEN p.tinhTheoDonVi=1 AND d.chiPhiDuKien=0 THEN 0 ELSE 1 END)
+                          THEN 1 ELSE 0 END AS duGia
+                    FROM UngVien p
+                ), ChoLapLuot AS (
+                    SELECT DISTINCT p.maPhieuKham FROM XetGia p
+                    WHERE (p.chotDot=0 OR p.duGia=1)
+                      AND (EXISTS(SELECT 1 FROM dbo.ChiTietPhieuKham ct WHERE ct.maPhieuKham=p.maPhieuKham
+                              AND ct.daThucHien=1 AND ct.maKHDTBaoGom IS NULL AND ct.soLuong*ct.donGiaApDung>0)
+                        OR (p.chotDot=1 AND EXISTS(SELECT 1 FROM dbo.KhoanThuKeHoach q
+                            WHERE q.maKHDT=p.maKHDT AND q.maDotDieuTri=p.maDot AND NOT EXISTS(
+                                SELECT 1 FROM dbo.ChiTietHoaDonKeHoach h WHERE h.maKhoanThu=q.maKhoanThu)))
+                        OR (p.thuTheoHoaDonTong=0 AND p.thuTheoDichVu=1 AND EXISTS(
+                            SELECT 1 FROM dbo.KhoanThuKeHoach q JOIN dbo.DonViDieuTri u ON u.maDonVi=q.maDonVi
+                              JOIN dbo.KeHoachDieuTri k ON k.maKHDT=q.maKHDT
+                            WHERE u.maPhieuHoanThanh=p.maPhieuKham AND k.maBN=p.maBN AND k.thuTheoDichVu=1
+                              AND k.tongGiaTriThoaThuan IS NOT NULL AND NOT EXISTS(
+                                SELECT 1 FROM dbo.ChiTietHoaDonKeHoach h WHERE h.maKhoanThu=q.maKhoanThu))))
+                ), ChoLapPhacDo AS (
+                    SELECT k.maKHDT FROM dbo.KeHoachDieuTri k
+                    WHERE k.thuTheoHoaDonTong=1 AND k.tongGiaTriThoaThuan>0
+                      AND k.trangThai IN ('DANG_THUC_HIEN','TAM_DUNG','HOAN_THANH')
+                      AND NOT EXISTS(SELECT 1 FROM dbo.HoaDon h WHERE h.maKHDT=k.maKHDT)
+                      AND EXISTS(SELECT 1 FROM dbo.DonViDieuTri u JOIN dbo.DotDieuTri d ON d.maDot=u.maDot
+                              WHERE d.maKHDT=k.maKHDT AND u.soTien>0)
+                )
+                SELECT (SELECT COUNT_BIG(*) FROM ChoLapLuot)+(SELECT COUNT_BIG(*) FROM ChoLapPhacDo)
+                """,r->r.getLong(1)).getFirst();
+    }
+
     public String trangThaiKeHoach(Connection c,String ma)throws SQLException {
         var ds=LenhDAO.doc(c,"SELECT trangThai FROM dbo.KeHoachDieuTri WHERE maKHDT=?",r->r.getString(1),ma);
         return ds.isEmpty()?null:ds.get(0);

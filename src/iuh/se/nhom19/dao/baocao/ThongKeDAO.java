@@ -36,6 +36,68 @@ public class ThongKeDAO {
         return ds;
     }
 
+    public record DoanhThuNgay(LocalDate ngay,BigDecimal tong,BigDecimal cungGio) {}
+
+    public List<DoanhThuNgay> doanhThuTheoNgay(Connection c, LocalDate tu,LocalDateTime den)throws SQLException {
+        return LenhDAO.doc(c,"""
+                SELECT CAST(ngayThanhToan AS date),SUM(soTien),
+                       SUM(CASE WHEN CAST(ngayThanhToan AS time)<=CAST(? AS time) THEN soTien ELSE 0 END)
+                FROM dbo.ThanhToan
+                WHERE trangThaiThanhToan='DA_THANH_TOAN' AND ngayThanhToan>=? AND ngayThanhToan<=?
+                GROUP BY CAST(ngayThanhToan AS date)
+                ORDER BY 1
+                """,r->new DoanhThuNgay(r.getObject(1,LocalDate.class),r.getBigDecimal(2),r.getBigDecimal(3)),
+                den.toLocalTime(),tu.atStartOfDay(),den);
+    }
+
+    public long demTiepNhanDen(Connection c,LocalDateTime den)throws SQLException {
+        return LenhDAO.doc(c,"SELECT COUNT_BIG(*) FROM dbo.PhieuKham WHERE thoiDiemTiepNhan>=? AND thoiDiemTiepNhan<=?",
+                r->r.getLong(1),den.toLocalDate().atStartOfDay(),den).getFirst();
+    }
+
+    public long demLichHen(Connection c,LocalDate ngay,String maNhaSi)throws SQLException {
+        String sql="SELECT COUNT_BIG(*) FROM dbo.LichHen WHERE ngayHen=? AND trangThai<>'DA_HUY'";
+        return maNhaSi==null?LenhDAO.doc(c,sql,r->r.getLong(1),ngay).getFirst()
+                :LenhDAO.doc(c,sql+" AND maNhaSi=?",r->r.getLong(1),ngay,maNhaSi).getFirst();
+    }
+
+    public long demNhanSuCoLich(Connection c,LocalDate ngay)throws SQLException {
+        return LenhDAO.doc(c,"""
+                SELECT COUNT_BIG(DISTINCT p.maNV) FROM dbo.PhanCong p JOIN dbo.NhanVien n ON p.maNV=n.maNV
+                WHERE p.ngayLam=? AND n.chucVu<>'NHAN_VIEN_QUAN_LY'
+                """,r->r.getLong(1),ngay).getFirst();
+    }
+
+    public record HangChoPhong(String ma,long cho,long dang) {}
+
+    public List<HangChoPhong> hangChoTheoPhong(Connection c,LocalDate ngay)throws SQLException {
+        return LenhDAO.doc(c,"""
+                SELECT maPhong,COUNT_BIG(CASE WHEN trangThaiKham='CHO_KHAM' THEN 1 END),
+                       COUNT_BIG(CASE WHEN trangThaiKham='DANG_KHAM' THEN 1 END)
+                FROM dbo.PhieuKham WHERE ngayKham=? AND trangThaiKham IN ('CHO_KHAM','DANG_KHAM')
+                GROUP BY maPhong
+                """,r->new HangChoPhong(r.getString(1),r.getLong(2),r.getLong(3)),ngay);
+    }
+
+    public record LichSapToi(String ma,LocalDateTime luc,String benhNhan,String lyDo,String phong) {}
+
+    public List<LichSapToi> lichSapToi(Connection c,String maNhaSi,LocalDateTime tu)throws SQLException {
+        boolean coCa=GiaoDichDAO.coCot(c,"LichHen","maPC");
+        String phong=coCa?"pc.maPhong":"""
+                (SELECT CASE WHEN COUNT(*)=1 THEN MIN(p.maPhong) END FROM dbo.PhanCong p
+                 WHERE p.maNV=h.maNhaSi AND p.ngayLam=h.ngayHen AND p.gioBatDau<=h.gioBatDau AND p.gioKetThuc>=h.gioKetThuc)
+                """;
+        String sql="SELECT TOP(5) h.maLH,h.ngayHen,h.gioBatDau,h.hoTen,h.lyDoKham,"+phong+" FROM dbo.LichHen h "
+                +(coCa?"LEFT JOIN dbo.PhanCong pc ON pc.maPC=h.maPC ":"")+"""
+                WHERE h.maNhaSi=? AND h.trangThai IN ('CHO_XAC_NHAN','DA_XAC_NHAN')
+                   AND (h.ngayHen>? OR (h.ngayHen=? AND h.gioBatDau>=CAST(? AS time)))
+                ORDER BY h.ngayHen,h.gioBatDau,h.maLH
+                """;
+        return LenhDAO.doc(c,sql,r->new LichSapToi(r.getString(1),
+                LocalDateTime.of(r.getDate(2).toLocalDate(),r.getTime(3).toLocalTime()),
+                r.getString(4),r.getString(5),r.getString(6)),maNhaSi,tu.toLocalDate(),tu.toLocalDate(),tu.toLocalTime());
+    }
+
     public record ChiSoHoaDon(BigDecimal daLapTrongKy, BigDecimal dieuChinhTrongKy, BigDecimal duNoCuoiKy) {}
 
     public ChiSoHoaDon chiSoHoaDon(Connection c, LocalDate tu, LocalDate den) throws SQLException {

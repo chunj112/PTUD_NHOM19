@@ -465,12 +465,7 @@ public class TiepNhanLichHenGUI extends JPanel {
             }
         });
         btnTiepNhan.addActionListener(e -> moTiepNhan(false));
-        khongHen.addActionListener(e -> {
-            if (dangGhi)
-                return;
-            if (!choBoNhap()) return;
-            moTiepNhan(true);
-        });
+        khongHen.addActionListener(e -> tiepNhanKhachKhongHen());
         soLoc.addActionListener(e -> {
             xoaThongBao();
             locDanhSach();
@@ -762,7 +757,7 @@ public class TiepNhanLichHenGUI extends JPanel {
         vungNutLich.repaint();
     }
 
-    private void themMoi() {
+    public void themMoi() {
         if (dangGhi || !choBoNhap())
             return;
         xoaFormLich();
@@ -875,6 +870,10 @@ public class TiepNhanLichHenGUI extends JPanel {
         cboNhaSi.addItem(h.getNhaSi().getMaNV() + " · " + h.getNhaSi().getHoTen());
         cboGio.removeAllItems();
         cboGio.addItem(h.getGioBatDau().toString());
+    }
+
+    public void tiepNhanKhachKhongHen() {
+        if(!dangGhi&&choBoNhap())moTiepNhan(true);
     }
 
     private void moTiepNhan(boolean khongHen) {

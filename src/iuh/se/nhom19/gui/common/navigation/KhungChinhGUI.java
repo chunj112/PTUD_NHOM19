@@ -72,7 +72,7 @@ public class KhungChinhGUI extends JPanel {
         workspace.add(top,BorderLayout.NORTH);workspace.add(noiDung);add(workspace);
         capNhatDongHo();
         TroGiupGUI.phim(this,KeyStroke.getKeyStroke("F1"),"troGiup",()->moTroGiup(cuaSo,null));
-        hienThi(MucSidebar.DASHBOARD,trangBanDau==null?new DashboardGUI(phien,this::moMuc):trangBanDau);
+        hienThi(MucSidebar.DASHBOARD,trangBanDau==null?new DashboardGUI(phien,this::moTuDashboard):trangBanDau);
         if(trangBanDau==null&&chucVu()==ChucVu.LE_TAN)taiBadgeLichHen();
     }
 
@@ -83,9 +83,9 @@ public class KhungChinhGUI extends JPanel {
         if(!phien.daDangNhap()||!MucSidebar.theoChucVu(chucVu()).contains(muc))return;
         if(muc==mucHienTai&&(muc!=MucSidebar.KHAM_BENH||trangHienTai() instanceof KhamBenhGUI k&&k.dangKham()))return;
         if(!coTheRoiTrang())return;
-        if(muc==MucSidebar.KHAM_BENH){moPhieuDangKham();return;}
+        if(muc==MucSidebar.KHAM_BENH){moPhieuDangKham(null);return;}
         JPanel trang=switch(muc){
-            case DASHBOARD -> new DashboardGUI(phien,this::moMuc);
+            case DASHBOARD -> new DashboardGUI(phien,this::moTuDashboard);
             case NHAN_SU -> new NhanSuGUI(phien);
             case PHAN_CONG -> new PhanCongGUI(phien);
             case DICH_VU -> new DichVuGUI(phien);
@@ -100,6 +100,39 @@ public class KhungChinhGUI extends JPanel {
             case KHAM_BENH -> throw new IllegalStateException("Cần ngữ cảnh lượt khám.");
         };
         hienThi(muc,trang);
+    }
+
+    private void moTuDashboard(DashboardGUI.Lenh lenh){
+        if(!(trangHienTai() instanceof DashboardGUI)||!phien.daDangNhap())return;
+        switch(lenh.dich()){
+            case LICH -> moMuc(MucSidebar.LICH_HEN);
+            case THU_NGAN -> moMuc(MucSidebar.THU_NGAN);
+            case HO_SO -> moMuc(MucSidebar.HO_SO);
+            case PHAN_CONG -> moMuc(MucSidebar.PHAN_CONG);
+            case CHO_KHAM -> moMuc(MucSidebar.CHO_KHAM);
+            case LICH_LAM -> moMuc(MucSidebar.LICH_LAM_VIEC);
+            case HEN_MOI,TIEP_NHAN,CHO_DAT -> {
+                if(chucVu()!=ChucVu.LE_TAN)return;
+                moMuc(MucSidebar.LICH_HEN);
+                if(trangHienTai() instanceof TiepNhanLichHenGUI trang)SwingUtilities.invokeLater(()->{
+                    if(!phien.daDangNhap()||trangHienTai()!=trang)return;
+                    switch(lenh.dich()){
+                        case HEN_MOI -> trang.themMoi();
+                        case TIEP_NHAN -> trang.tiepNhanKhachKhongHen();
+                        case CHO_DAT -> trang.moDeXuat(null,null);
+                        default -> {}
+                    }
+                });
+            }
+            case CHO_LAP,DU_NO -> {
+                if(chucVu()!=ChucVu.LE_TAN)return;
+                moMuc(MucSidebar.THU_NGAN);
+                if(trangHienTai() instanceof ThuNganGUI trang)trang.locTuDashboard(lenh.dich()==DashboardGUI.Dich.DU_NO);
+            }
+            case TIEP_TUC -> {
+                if(chucVu()==ChucVu.NHA_SI&&lenh.maPhieu()!=null)moPhieuDangKham(lenh.maPhieu());
+            }
+        }
     }
 
     private void moTaiKhoan(){
@@ -225,7 +258,7 @@ public class KhungChinhGUI extends JPanel {
         hienThi(MucSidebar.CHO_KHAM,new DanhSachChoKhamGUI(phien,this::moKhamBenh));
     }
 
-    private void moPhieuDangKham(){
+    private void moPhieuDangKham(String maPhieuMongDoi){
         if(dangMoKham)return;
         dangMoKham=true;
         int lan=lanDieuHuong;
@@ -236,7 +269,9 @@ public class KhungChinhGUI extends JPanel {
                 if(lan!=lanDieuHuong||!phien.daDangNhap())return;
                 try{
                     var phieu=get();
-                    if(phieu==null)hienDanhSachNhaSi();else moKhamBenh(phieu.getMaPhieuKham());
+                    if(phieu==null||maPhieuMongDoi!=null&&!maPhieuMongDoi.equals(phieu.getMaPhieuKham()))
+                        hienDanhSachNhaSi();
+                    else moKhamBenh(phieu.getMaPhieuKham());
                 }catch(java.util.concurrent.ExecutionException e){
                     JOptionPane.showMessageDialog(KhungChinhGUI.this,
                             "Không kiểm tra được phiếu đang khám. Vui lòng kiểm tra kết nối và thử lại.",
