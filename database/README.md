@@ -84,3 +84,23 @@ SELECT DB_NAME() AS DatabaseHienTai,
 ```
 
 `CotScript17 = 1` cho biết điều kiện để chạy 18 đã có. `CotScript17 = NULL` kèm sai tên database thì chọn lại database. Nếu đang ở đúng database và truy vấn với tài khoản quản trị vẫn trả về `NULL`, chạy script 17 trước. Sau khi chạy thành công script 18, `CotScript18` trả về `1`.
+
+## Chỉnh nha và hóa đơn phác đồ
+
+Với cài đặt mới, chạy script 01 và 02 trên database mới rồi áp dụng các migration 03–22 theo thứ tự. Với database đang sử dụng, sao lưu, đóng ứng dụng và chạy tiếp từ migration đầu tiên còn thiếu. Script 21 cần schema đến 20. Script 22 chuẩn bị danh mục chỉnh nha và chạy sau 21.
+
+1. Chạy [23 đối soát](23_DOI_SOAT_HOA_DON_PHAC_DO.sql) trước khi nâng cấp và lưu số liệu hóa đơn, giao dịch theo phiếu.
+2. Chạy [21 cấu trúc](21_CHINH_NHA_HOA_DON_PHAC_DO.sql) rồi [22 danh mục](22_SEED_DICH_VU_CHINH_NHA.sql).
+3. Chạy lại [23 đối soát](23_DOI_SOAT_HOA_DON_PHAC_DO.sql) trước khi phát sinh nghiệp vụ mới. Đối chiếu số hóa đơn, số giao dịch, tổng tiền và mốc giao dịch theo phiếu. Hai kết quả cuối phải trống. Bảng danh mục hiển thị bốn dịch vụ mặc định nếu cài mới.
+4. Mở ứng dụng, xác nhận một phác đồ mới và lập hóa đơn từ **Thu ngân → Theo phác đồ**. Có thể xác nhận nhiều giao dịch trên hóa đơn này. Tiền khám lẻ vẫn được thu đủ theo hóa đơn của lượt khám.
+
+Script 21 giữ các chứng từ và quy tắc tính phí của phác đồ đã có. Script 22 sử dụng thời lượng mặc định 30 phút cho một buổi tham khảo, tổng số buổi và ngày khám được chọn trong phác đồ. Khi gặp dịch vụ trùng tên nhưng có nhóm hoặc phạm vi khác, seed báo lỗi để người quản lý đối chiếu danh mục. Các mức giá đã được Quản lý sửa sẽ được giữ khi chạy lại seed.
+
+
+## Danh mục thuốc, đơn thuốc và ảnh X-quang
+
+Sau khi kiểm tra các migration trước đã đầy đủ, sao lưu rồi chạy [24_THUOC_DON_THUOC_XQUANG.sql](24_THUOC_DON_THUOC_XQUANG.sql). Cài đặt mới chạy tập lệnh cài đặt và các bản nâng cấp đến 22, sau đó chạy 24. Script 23 là kiểm tra đối soát, không tạo cấu trúc.
+
+Chạy [kiểm tra schema 24](checks/24_KIEM_TRA_THUOC_DON_THUOC_XQUANG.sql) trong đúng database để kiểm tra năm bảng, khóa ngoại và khóa duy nhất. Khởi tạo thuốc từ **Quản lý → Quản lý thuốc**. Hồ sơ và chứng từ trước đây vẫn dùng dữ liệu đã lưu. Thông tin cơ sở trên đơn lấy từ tệp `resources/common/phongkham.properties`.
+
+Trạng thái `PENDING_DB_VALIDATION`. Script 24 chưa được thực thi trên cơ sở dữ liệu đang dùng.

@@ -1,6 +1,6 @@
 package iuh.se.nhom19.entity.enums;
 
-import iuh.se.nhom19.entity.TinhTrangRang;
+import iuh.se.nhom19.entity.hosobenhan.TinhTrangRang;
 
 public enum NhomRang {
     CUA("Răng cửa"), NANH("Răng nanh"), TIEN_HAM("Răng tiền hàm"), HAM_LON("Răng hàm lớn");

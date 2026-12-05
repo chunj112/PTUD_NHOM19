@@ -1,6 +1,9 @@
 import java.math.BigDecimal;
-import iuh.se.nhom19.entity.*;
-import iuh.se.nhom19.bus.TaiChinhKeHoachBUS;
+import iuh.se.nhom19.bus.phacdo.TaiChinhKeHoachBUS;
+import iuh.se.nhom19.entity.khambenh.ChiTietPhieuKham;
+import iuh.se.nhom19.entity.phacdo.SoDuKeHoach;
+import iuh.se.nhom19.entity.thanhtoan.ChiTietHoaDon;
+import iuh.se.nhom19.entity.thanhtoan.HoaDon;
 public class KiemThuPrompt06 {
     static BigDecimal t(String s){return new BigDecimal(s);}
     static void chan(Runnable r){try{r.run();throw new AssertionError();}catch(IllegalArgumentException e){}}

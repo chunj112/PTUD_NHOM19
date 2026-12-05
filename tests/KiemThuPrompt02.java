@@ -1,8 +1,11 @@
 import java.time.*;
 import java.util.*;
-import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
-import iuh.se.nhom19.utils.QuyTacDatLich;
+import iuh.se.nhom19.utils.validation.QuyTacDatLich;
+import iuh.se.nhom19.entity.lichhen.DichVuLichHen;
+import iuh.se.nhom19.entity.lichhen.LichHen;
+import iuh.se.nhom19.entity.nhansu.NhanVien;
+import iuh.se.nhom19.entity.nhansu.PhanCong;
 public class KiemThuPrompt02 {
     static int n;
     static void ok(boolean b,String s) { if(!b)throw new AssertionError(s);System.out.println("PASS "+(++n)+" "+s); }

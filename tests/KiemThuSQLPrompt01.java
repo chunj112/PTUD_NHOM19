@@ -10,12 +10,27 @@ import java.util.*;
 import java.util.logging.Logger;
 import java.util.regex.*;
 
-import iuh.se.nhom19.bus.*;
 import iuh.se.nhom19.connectDB.ConnectDB;
-import iuh.se.nhom19.dao.*;
-import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
-import iuh.se.nhom19.utils.*;
+import iuh.se.nhom19.entity.benhnhan.BenhNhan;
+import iuh.se.nhom19.entity.khambenh.ChiTietPhieuKham;
+import iuh.se.nhom19.entity.khambenh.PhieuKham;
+import iuh.se.nhom19.entity.lichhen.DichVuLichHen;
+import iuh.se.nhom19.entity.lichhen.LichHen;
+import iuh.se.nhom19.entity.nhansu.NhanVien;
+import iuh.se.nhom19.entity.nhansu.PhanCong;
+import iuh.se.nhom19.entity.taikhoan.TaiKhoan;
+import iuh.se.nhom19.entity.thanhtoan.HoaDon;
+import iuh.se.nhom19.dao.nhansu.PhanCongDAO;
+import iuh.se.nhom19.bus.hosobenhan.HoSoBenhNhanBUS;
+import iuh.se.nhom19.bus.khambenh.KhamBenhBUS;
+import iuh.se.nhom19.bus.thanhtoan.ThuNganBUS;
+import iuh.se.nhom19.bus.tiepnhan.DanhSachChoKhamBUS;
+import iuh.se.nhom19.bus.tiepnhan.TiepNhanBUS;
+import iuh.se.nhom19.bus.tiepnhan.YTaBUS;
+import iuh.se.nhom19.utils.security.PhienDangNhap;
+import iuh.se.nhom19.utils.time.ThoiGian;
+import iuh.se.nhom19.utils.validation.QuyTacDatLich;
 
 /**
  * Kiểm thử BUS/DAO trên SQL Server bằng các bảng # cục bộ của một kết nối.

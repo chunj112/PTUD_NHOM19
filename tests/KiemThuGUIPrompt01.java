@@ -10,11 +10,26 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import javax.swing.*;
 
-import iuh.se.nhom19.bus.*;
-import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
-import iuh.se.nhom19.gui.*;
-import iuh.se.nhom19.utils.ThoiGian;
+import iuh.se.nhom19.utils.time.ThoiGian;
+import iuh.se.nhom19.entity.benhnhan.BenhNhan;
+import iuh.se.nhom19.entity.lichhen.DichVuLichHen;
+import iuh.se.nhom19.entity.lichhen.LichHen;
+import iuh.se.nhom19.entity.nhansu.NhanVien;
+import iuh.se.nhom19.entity.nhansu.PhanCong;
+import iuh.se.nhom19.entity.nhansu.PhongKham;
+import iuh.se.nhom19.bus.hosobenhan.HoSoBenhNhanBUS;
+import iuh.se.nhom19.bus.tiepnhan.TiepNhanBUS;
+import iuh.se.nhom19.gui.common.components.BoChonNgay;
+import iuh.se.nhom19.bus.phacdo.TaiChinhKeHoachBUS;
+import iuh.se.nhom19.bus.phacdo.TaiChinhKeHoachBUS.*;
+import iuh.se.nhom19.entity.phacdo.SoDuKeHoach;
+import iuh.se.nhom19.entity.thanhtoan.ThanhToan;
+import java.math.BigDecimal;
+import static iuh.se.nhom19.gui.letan.lichhen.KiemThuRedesignLichHen.children;
+import static iuh.se.nhom19.gui.letan.lichhen.KiemThuRedesignLichHen.render;
+import iuh.se.nhom19.gui.letan.hosobenhnhan.HoSoBenhNhanGUI;
+import iuh.se.nhom19.gui.letan.lichhen.TiepNhanLichHenGUI;
 
 /** Kiểm tra sự kiện Swing và phản hồi chậm bằng BUS giả lập, không ghi SQL. */
 public class KiemThuGUIPrompt01 {
@@ -101,46 +116,120 @@ public class KiemThuGUIPrompt01 {
     }
 
     private static void hoSo() throws Exception {
+        edt(iuh.se.nhom19.gui.common.theme.GiaoDienChung::caiDat);
         HoSoBenhNhanGUI[] g = new HoSoBenhNhanGUI[1];
         NguonHoSo bus = new NguonHoSo();
         edt(() -> g[0] = new HoSoBenhNhanGUI(null));
         gan(g[0], "bus", bus);
-        JTable bang = (JTable) doc(g[0], "bang");
+        @SuppressWarnings("unchecked")
+        JList<BenhNhan> bang = (JList<BenhNhan>) doc(g[0], "dsBenhNhan");
         JTextField tim = oNhap(g[0], "tim");
         edt(() -> {
-            can(bang.getRowCount() == 0 && bus.soLan.get() == 0, "C-GUI1 Mở trang không truy vấn toàn bộ");
+            can(bang.getModel().getSize() == 0 && bus.soLan.get() == 0, "C-GUI1 Mở trang không truy vấn toàn bộ");
             for (String sai : List.of("Nguyễn Văn A", "BN26110001", "090-12", "01234567890")) {
                 tim.setText(sai); tim.postActionEvent();
             }
             can(bus.soLan.get() == 0, "C-GUI2 Sai SĐT bị chặn trước BUS");
             tim.setText("09");
         });
-        doi(() -> bang.getRowCount() == 2);
+        doi(() -> bang.getModel().getSize() == 2);
         edt(() -> {
-            can(bang.getValueAt(0, 2).toString().startsWith("09") && bang.getValueAt(1, 2).toString().startsWith("09"),
+            can(bang.getModel().getElementAt(0).getSoDienThoai().startsWith("09") && bang.getModel().getElementAt(1).getSoDienThoai().startsWith("09"),
                     "C-GUI2b Gõ 09 tự hiện các hồ sơ đúng đầu số");
             tim.setText("0900000011"); tim.postActionEvent();
         });
-        doi(() -> bang.getRowCount() == 1);
+        doi(() -> bang.getModel().getSize() == 1);
         edt(() -> {
-            bang.setRowSelectionInterval(0, 0);
+            can(bang.getSelectedIndex() == 0, "C-GUI3a Một kết quả được chọn tự động");
             can(oNhap(g[0], "ten").getText().equals("Bệnh nhân xem trước"), "C-GUI3 Chọn đúng thông tin tìm thấy");
             tim.setText("");
-            can(bang.getRowCount() == 0 && oNhap(g[0], "ten").getText().isEmpty(), "C-GUI4 Xóa ô tìm xóa kết quả ngay");
+            can(bang.getModel().getSize() == 0 && oNhap(g[0], "ten").getText().isEmpty(), "C-GUI4 Xóa ô tìm xóa kết quả ngay");
             tim.setText("0900000099"); tim.postActionEvent();
         });
         doi(() -> ((JLabel) doc(g[0], "ketQuaTim")).getText().contains("Không tìm thấy"));
-        edt(() -> can(bang.getRowCount() == 0, "C-GUI5 SĐT chưa tồn tại trả bảng trống"));
+        edt(() -> can(bang.getModel().getSize() == 0, "C-GUI5 SĐT chưa tồn tại trả bảng trống"));
         bus.cho = new CountDownLatch(1);
         edt(() -> { tim.setText("0900000011"); tim.postActionEvent(); });
         doi(() -> bus.soLan.get() == 4);
         edt(() -> tim.setText(""));
         bus.cho.countDown();
         Thread.sleep(100);
-        edt(() -> can(bang.getRowCount() == 0 && doc(g[0], "chon") == null, "C-GUI6 Phản hồi chậm không khôi phục hồ sơ đã bỏ"));
+        edt(() -> can(bang.getModel().getSize() == 0 && doc(g[0], "chon") == null, "C-GUI6 Phản hồi chậm không khôi phục hồ sơ đã bỏ"));
         edt(() -> tim.setText("1"));
-        doi(() -> bang.getRowCount() == 1);
-        edt(() -> can(bang.getValueAt(0,2).equals("0900000011"), "C-GUI7 Một chữ số ở cuối SĐT cũng có gợi ý"));
+        doi(() -> bang.getModel().getSize() == 1);
+        edt(() -> can(bang.getModel().getElementAt(0).getSoDienThoai().equals("0900000011"), "C-GUI7 Một chữ số ở cuối SĐT cũng có gợi ý"));
+        kiemTraTabHoSo(g[0]);
+    }
+
+    private static void kiemTraTabHoSo(HoSoBenhNhanGUI g)throws Exception{
+        java.nio.file.Files.createDirectories(java.nio.file.Path.of("build-kiem-tra/redesign"));
+        var the=doc(g,"phacDo");
+        String ma=((BenhNhan)doc(g,"chon")).getMaBN();
+        var du=new SoDuKeHoach("KH-QA","Phác đồ kiểm thử",new BigDecimal("2000000"),new BigDecimal("2000000"),new BigDecimal("900000"));
+        var tomTat=new TomTatTraCuu(du,"Đang điều trị",1,2);
+        var tt=new ThanhToan("TT-QA","HD-QA",LocalDateTime.of(2026,12,1,9,30),
+                PhuongThucThanhToan.TIEN_MAT,TrangThaiThanhToan.DA_THANH_TOAN,new BigDecimal("1200000"),null);
+        gan(the,"bus",new TaiChinhKeHoachBUS(null){
+            @Override public List<TomTatTraCuu> traCuuTheoBenhNhan(String maBN){
+                can(ma.equals(maBN),"Tra cứu phác đồ theo mã bệnh nhân đã chọn");
+                return List.of(tomTat);
+            }
+            @Override public ChiTietTraCuu traCuuChiTiet(String maBN,String maKHDT){
+                can(ma.equals(maBN)&&du.maKHDT().equals(maKHDT),"Chi tiết đúng bệnh nhân và phác đồ");
+                var hd=new HoaDonTraCuu("HD-QA",new BigDecimal("900000"),new BigDecimal("900000"),BigDecimal.ZERO,
+                        "Đã thanh toán",new BigDecimal("1200000"),List.of(tt));
+                return new ChiTietTraCuu(tomTat,"Nha sĩ kiểm thử",BigDecimal.ZERO,
+                        List.of(new DotTraCuu("Đợt 1","Đang thực hiện",List.of())),List.of(hd));
+            }
+        });
+        render(g,1050,620,"ho-so-benh-nhan.png");
+        var tabs=(JButton[])doc(g,"tab");
+        edt(()->tabs[1].doClick(0));
+        doi(()->((JLabel)doc(g,"baoLichSu")).getText().contains("Chưa có lịch sử"));
+        render(g,1050,620,"ho-so-lich-su.png");
+        edt(()->tabs[2].doClick(0));
+        doi(()->children(g).stream().anyMatch(x->x instanceof JButton b&&"Xem chi tiết".equals(b.getText())));
+        render(g,1050,620,"ho-so-phac-do.png");
+        edt(()->children(g).stream().filter(x->x instanceof JButton b&&"Xem chi tiết".equals(b.getText()))
+                .map(JButton.class::cast).findFirst().orElseThrow().doClick(0));
+        doi(()->children(g).stream().anyMatch(x->x instanceof JToggleButton b&&"Hóa đơn và lịch sử thanh toán".equals(b.getText())));
+        render(g,1050,620,"ho-so-phac-do-chi-tiet.png");
+        edt(()->{
+            var mo=children(g).stream().filter(x->x instanceof JToggleButton b&&"Hóa đơn và lịch sử thanh toán".equals(b.getText()))
+                    .map(JToggleButton.class::cast).findFirst().orElseThrow();
+            mo.doClick(0);
+            can(children(g).stream().filter(JTable.class::isInstance).map(JTable.class::cast)
+                    .anyMatch(b->b.getColumnCount()==3&&b.getRowCount()==1&&b.getValueAt(0,2).toString().contains("1.200.000")),
+                    "Tra cứu giữ số giao dịch thực tế của hóa đơn gộp");
+            can(children(g).stream().noneMatch(x->x instanceof JButton b&&List.of("Thanh toán","Lập hóa đơn","Chỉnh sửa phác đồ").contains(b.getText())),
+                    "Hồ sơ chỉ tra cứu, giữ ranh giới Thu ngân và nha sĩ");
+        });
+        render(g,1050,850,"ho-so-thanh-toan.png");
+        edt(()->children(g).stream().filter(x->x instanceof JButton b&&"Về danh sách phác đồ".equals(b.getText()))
+                .map(JButton.class::cast).findFirst().orElseThrow().doClick(0));
+        var soLuot=new AtomicInteger();
+        gan(g,"bus",new HoSoBenhNhanBUS(null){
+            @Override public void luu(BenhNhan b){
+                if(soLuot.getAndIncrement()==0)throw new IllegalArgumentException("SĐT thuộc bệnh nhân khác.");
+            }
+        });
+        edt(()->{
+            tabs[0].doClick(0);
+            children(g).stream().filter(x->x instanceof JButton b&&"Sửa thông tin".equals(b.getText()))
+                    .map(JButton.class::cast).findFirst().orElseThrow().doClick(0);
+            try{oNhap(g,"sdt").setText("0922345678");}catch(Exception loi){throw new RuntimeException(loi);}
+            children(g).stream().filter(x->x instanceof JButton b&&"Lưu".equals(b.getText()))
+                    .map(JButton.class::cast).findFirst().orElseThrow().doClick(0);
+        });
+        doi(()->((JLabel)doc(g,"bao")).getText().contains("SĐT thuộc bệnh nhân khác."));
+        edt(()->{
+            can(oNhap(g,"sdt").getText().equals("0922345678"),"Lỗi lưu hồ sơ giữ bản nháp");
+            children(g).stream().filter(x->x instanceof JButton b&&"Lưu".equals(b.getText()))
+                    .map(JButton.class::cast).findFirst().orElseThrow().doClick(0);
+        });
+        doi(()->((JLabel)doc(g,"bao")).getText().contains("Đã lưu thông tin bệnh nhân"));
+        edt(()->can(((BenhNhan)doc(g,"chon")).getMaBN().equals(ma)&&oNhap(g,"tim").getText().equals("0922345678"),
+                "Đổi SĐT giữ đúng bệnh nhân đang xem"));
     }
 
     private static class NguonLich extends TiepNhanBUS {

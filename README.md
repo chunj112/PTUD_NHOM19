@@ -2,15 +2,33 @@
 
 Java 21 · Swing · JDBC · SQL Server. Project Eclipse Java thuần, không có Maven/JavaFX.
 
-1. Import **Existing Projects into Workspace**, chọn thư mục `DentaFlowSwing` và JDK 21.
-2. Cài mới: đọc `database/README.md`, chạy 01 rồi 02. Máy đã có database bản trước: xem nâng cấp **03** (schema cũ), **04** (đặt lịch theo dịch vụ) và **05** (mã bệnh nhân theo tháng), không chạy lại 01.
-3. Copy `database.properties.example` thành `database.properties`, điền SQL login local. Không đưa file cấu hình thật lên Git.
+1. Trong Eclipse, chọn **File → Import → Existing Projects into Workspace** và trỏ đến thư mục DentaFlowGit vừa clone. Chọn JDK 21 trong Java Build Path.
+2. Khi cài database cho máy mới, đọc [hướng dẫn SQL](database/README.md).
+3. Đặt database.properties tại thư mục gốc project với ba khóa url, user và password của SQL Server local. Dùng thông tin kết nối của bạn.
 4. DB trống: chạy `iuh.se.nhom19.main.TaoTaiKhoanQuanLy` một lần. Các nhân viên tiếp theo tạo tại **Nhân sự & tài khoản**.
 5. Chạy `iuh.se.nhom19.main.KhoiDong` bằng **Run As → Java Application**.
 
 Bàn giao, phạm vi đã triển khai, cách test và giới hạn xác minh: [docs/BAN_GIAO_HOAN_THIEN.md](docs/BAN_GIAO_HOAN_THIEN.md).
 
-Cấu trúc: `gui → bus → dao → connectDB → SQL`; `entity` và `utils` dùng chung. Các GUI Java nằm trực tiếp trong **một package `iuh.se.nhom19.gui`**. Không có package riêng theo Role; tài nguyên chia trong `resources`.
+## Tìm source theo nghiệp vụ
+
+Các đường dẫn trong bảng nằm dưới `src/iuh/se/nhom19/`. Luồng phụ thuộc chính là GUI → BUS → DAO → SQL Server.
+
+| Nghiệp vụ | GUI | BUS | DAO và entity chính |
+|---|---|---|---|
+| Đăng nhập và tài khoản | `gui/auth`, `gui/canhan/taikhoan` | `bus/taikhoan` | `dao/taikhoan`, `entity/taikhoan` |
+| Nhân sự, phòng và ca làm | `gui/quanly/nhansu`, `gui/quanly/phancong`, `gui/canhan/lichlamviec` | `bus/nhansu` | `dao/nhansu`, `entity/nhansu` |
+| Lịch hẹn, tiếp nhận và tái khám | `gui/letan/lichhen`, `gui/letan/hosobenhnhan` | `bus/tiepnhan`, `bus/lichhen` | `dao/tiepnhan`, `dao/lichhen`, `entity/benhnhan`, `entity/lichhen` |
+| Khám bệnh và danh sách chờ | `gui/nhasi/khambenh`, `gui/nhasi/danhsachcho`, `gui/yta/danhsachcho` | `bus/khambenh`, `bus/tiepnhan` | `dao/khambenh`, `entity/khambenh` |
+| Phác đồ điều trị | `gui/nhasi/phacdo` | `bus/phacdo` | `dao/phacdo`, `entity/phacdo` |
+| Hồ sơ bệnh án, đơn thuốc và X-quang | `gui/nhasi/hosobenhan`, `gui/nhasi/donthuoc`, `gui/nhasi/xquang` | `bus/hosobenhan`, `bus/khambenh` | `dao/hosobenhan`, `dao/khambenh`, `entity/hosobenhan` |
+| Dịch vụ và thuốc | `gui/quanly/dichvu`, `gui/quanly/thuoc` | `bus/danhmuc` | `dao/danhmuc`, `entity/danhmuc` |
+| Thu ngân và hóa đơn | `gui/letan/thungan` | `bus/thanhtoan` | `dao/thanhtoan`, `entity/thanhtoan` |
+| Dashboard và báo cáo | `gui/common/navigation`, `gui/quanly/baocao` | `bus/baocao` | `dao/baocao` |
+
+Component dùng chung nằm trong `gui/common`. Trợ giúp và giới thiệu ở `gui/support`, quy tắc kiểm tra ở `utils/validation` và tiện ích in PDF ở `utils/printing`.
+
+Sau khi cập nhật source trong Eclipse, chọn project rồi nhấn **F5 (Refresh)**, chọn **Project → Clean**, sau đó chạy lại `iuh.se.nhom19.main.KhoiDong` từ thư mục gốc project. Nếu có cấu hình chạy cũ, kiểm tra trường **Project**, **Main class** và **Working directory** trước khi chạy. Các bài kiểm thử riêng chạy theo [hướng dẫn trong tests](tests/README.md).
 
 ## Kiểm tra luồng trực tiếp trên ứng dụng
 

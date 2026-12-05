@@ -34,3 +34,14 @@ SQL Server bỏ qua FK bảng tạm. Các test này không chứng minh FK bản
 `./tests/ChayRedesignLichHen.ps1`: 27 assertion UI/FlatLaf/layout và luồng GUI qua BUS fixture. `-Native`: tổng 32 assertion, thêm mở/đóng dialog thật, bounds màn hình và footer; cần Windows desktop. `-Preview`: chỉ cửa sổ fixture để kiểm tra thủ công, không SQL.
 
 Ảnh và log ở build-kiem-tra/redesign. Kiểm tra màu thực trong FlatButtonUI khi hover/pressed/focus/disabled và sau updateComponentTreeUI; không chỉ kiểm tra thuộc tính foreground. Các fixture nằm ngoài src, không thay dữ liệu SQL trong GUI production.
+
+
+## Package bộ kiểm thử hiện hành
+
+- Lịch hẹn, tiếp nhận và phân công dùng script `ChayRedesignLichHen.ps1`. Main là `iuh.se.nhom19.gui.letan.lichhen.KiemThuRedesignLichHen`.
+- Khám, phác đồ và thu ngân dùng `iuh.se.nhom19.gui.nhasi.khambenh.KiemThuGiaoDienLamSang`.
+- Đơn thuốc và X-quang dùng `iuh.se.nhom19.gui.nhasi.donthuoc.KiemThuDonThuocXQuang`.
+- Điều hướng bốn vai trò, Help và About dùng `iuh.se.nhom19.gui.common.navigation.KiemThuSidebar`.
+- Quy tắc tài chính dùng `iuh.se.nhom19.bus.thanhtoan.KiemThuThanhToanPhacDo`.
+
+Biên dịch cả `src` và `tests` khi chạy các main kiểm thử trực tiếp. Classpath chạy gồm thư mục kết quả biên dịch, `lib/*` và `resources`. Các bộ Swing trên chấp nhận `--native` để mở cửa sổ thử. Bộ Prompt 01–06 tiếp tục sử dụng các script PowerShell hiện có.

@@ -1,8 +1,9 @@
 import java.time.*;
 import java.util.*;
-import iuh.se.nhom19.entity.*;
 import iuh.se.nhom19.entity.enums.*;
-import iuh.se.nhom19.bus.KeHoachDieuTriBUS;
+import iuh.se.nhom19.bus.phacdo.KeHoachDieuTriBUS;
+import iuh.se.nhom19.entity.phacdo.DotDieuTri;
+import iuh.se.nhom19.entity.phacdo.KeHoachDieuTri;
 public class KiemThuPrompt04 {
     static void chan(Runnable r){try{r.run();throw new AssertionError("Expected validation");}catch(IllegalArgumentException e){}}
     public static void main(String[]args){

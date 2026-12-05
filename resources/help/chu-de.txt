@@ -1,0 +1,133 @@
+@start|*|Bắt đầu sử dụng|dashboard đăng nhập sidebar
+Đăng nhập bằng mã nhân viên và mật khẩu đã được cấp.
+## Điều hướng trong DentaFlow
+1. Dashboard hiển thị thông tin theo chức vụ đang đăng nhập.
+2. Chọn mục nghiệp vụ trong sidebar để mở màn hình tương ứng.
+3. Dùng nút cạnh logo để thu gọn hoặc mở rộng sidebar. Ở chế độ thu gọn, rê chuột lên biểu tượng để đọc tên chức năng.
+4. Nhấn F1 để mở hướng dẫn của màn hình hiện tại.
+## Khi có nội dung chưa lưu
+Lưu bản nháp nếu màn hình hỗ trợ. Nếu muốn ở lại, chọn Hủy hoặc Không khi xuất hiện hộp xác nhận rời màn hình.
+
+@account|*|Tài khoản cá nhân|profile đổi mật khẩu đăng xuất
+Mở menu từ avatar ở cuối sidebar.
+1. Chọn Thông tin cá nhân, sau đó dùng Sửa và Lưu để cập nhật thông tin của bạn.
+2. Chọn Đổi mật khẩu. Nhập mật khẩu hiện tại, mật khẩu mới và nhập lại trước khi xác nhận.
+3. Chọn Đăng xuất khi hoàn tất. Xử lý bản nháp trước khi rời phiên làm việc.
+## Thông tin chỉ đọc
+Mã nhân viên, chức vụ, trạng thái và quyền truy cập do quản lý thiết lập.
+
+@schedule|*|Lịch làm việc|tuần ca phòng phân công
+Lịch làm việc ghi ca được phân công. Lịch hẹn ghi giờ bệnh nhân đến khám.
+1. Nếu sidebar có mục Lịch làm việc, mở lịch và chọn tuần cần xem.
+2. Dùng Tuần trước, Tuần này hoặc Tuần sau để di chuyển.
+3. Chọn một ca để xem ngày, giờ bắt đầu, giờ kết thúc và phòng nếu có.
+Nếu chưa có ca, kiểm tra lại tuần đang xem hoặc liên hệ người phụ trách phân công. Quản lý xem lịch phân công tại Phân công lịch làm việc.
+
+@faq|*|Câu hỏi thường gặp|không kết nối lỗi lưu mất mạng không thấy bệnh nhân quyền bản nháp
+## Không đăng nhập được
+Kiểm tra mã nhân viên, mật khẩu và trạng thái tài khoản. Nếu tài khoản bị khóa, liên hệ người quản lý.
+## Không tải hoặc không lưu được dữ liệu
+Đọc thông báo trên màn hình. Giữ nội dung đang nhập và thử lại khi kết nối ổn định. Liên hệ người quản lý nếu lỗi lặp lại.
+## Không thấy dữ liệu hoặc chức năng
+Kiểm tra ngày, tuần và bộ lọc. Nếu đang tìm bệnh nhân ở Lễ tân hoặc Thu ngân, thử tìm theo số điện thoại.
+## Cần chuyển màn hình khi đang nhập
+Lưu dữ liệu nếu màn hình hỗ trợ. Chọn Không hoặc Hủy ở hộp xác nhận để tiếp tục chỉnh sửa.
+
+@staff|NHAN_VIEN_QUAN_LY|Quản lý nhân sự|nhân viên tài khoản chức vụ trạng thái
+1. Mở Quản lý nhân sự và chọn Thêm.
+2. Nhập thông tin, chọn chức vụ và thiết lập tài khoản theo biểu mẫu.
+3. Lưu rồi kiểm tra lại thông tin trên danh sách.
+4. Chọn một nhân viên để sửa. Thay đổi trạng thái khi nhân viên ngừng hoặc trở lại làm việc.
+Lịch sử thao tác của nhân viên được giữ khi ngừng hoạt động.
+
+@assignment|NHAN_VIEN_QUAN_LY|Phân công lịch làm việc|ca nha sĩ lễ tân phòng trùng
+1. Mở Phân công lịch làm việc và chuyển đến tuần cần phân công.
+2. Chọn nhân viên, ngày, ca và khung giờ.
+3. Chọn phòng khi chức vụ hoặc ca cần phòng. Lễ tân không cần chọn phòng.
+4. Kiểm tra lịch hiện tại rồi lưu. Khi báo trùng, chọn giờ hoặc phòng phù hợp trước khi lưu lại.
+
+@services|NHAN_VIEN_QUAN_LY|Quản lý dịch vụ|giá thời lượng chỉnh nha nhóm răng
+1. Mở Quản lý dịch vụ và chọn Thêm hoặc chọn dịch vụ cần sửa.
+2. Kiểm tra đơn vị, giá, thời lượng và phạm vi áp dụng.
+3. Với dịch vụ tính theo nhóm răng hoặc chỉnh nha, đối chiếu phạm vi và giá ngay trên biểu mẫu.
+4. Lưu và dùng trạng thái áp dụng để quản lý dịch vụ được phép sử dụng.
+
+@medicine|NHAN_VIEN_QUAN_LY|Quản lý thuốc|danh mục hàm lượng hoạt chất
+1. Mở Quản lý thuốc, tìm theo tên thuốc, hoạt chất hoặc mã.
+2. Khi thêm, điền tên, hàm lượng và chọn đơn vị.
+3. Chọn Sửa thuốc để cập nhật hoặc đổi trạng thái hoạt động.
+Thuốc đang hoạt động xuất hiện trong gợi ý kê đơn. Nội dung đơn thuốc đã lưu được tra cứu từ thông tin tại thời điểm kê.
+
+@package|NHAN_VIEN_QUAN_LY|Gói điều trị|dịch vụ gói cấu hình giá
+1. Mở Gói điều trị để tra cứu và cấu hình danh mục gói đang dùng.
+2. Kiểm tra dịch vụ thuộc gói, phạm vi áp dụng và chi phí trước khi lưu.
+3. Đối chiếu cài đặt với màn hình tạo phác đồ khi cần bàn giao cho nha sĩ.
+
+@reports|NHAN_VIEN_QUAN_LY|Báo cáo thống kê|doanh thu tiền thực thu báo cáo
+1. Chọn loại báo cáo và khoảng thời gian.
+2. Kiểm tra bộ lọc trước khi so sánh số liệu.
+3. Đọc riêng tổng tiền đã thu và số dư của hóa đơn. Một hóa đơn có thể nhận giao dịch ở nhiều thời điểm.
+4. Tổng doanh thu theo kỳ dựa trên số tiền đã thu trong kỳ.
+
+@booking|LE_TAN|Tiếp nhận & Lịch hẹn|đặt lịch chờ đặt lịch phác đồ lịch ngày lịch tuần hủy
+1. Mở Tiếp nhận & Lịch hẹn, chọn Đặt lịch mới rồi tra cứu bệnh nhân bằng số điện thoại.
+2. Chọn ngày, nha sĩ, ca và giờ còn trống theo biểu mẫu rồi lưu.
+3. Dùng Lịch ngày hoặc Lịch tuần để xem lịch. Hủy lịch khi trạng thái cho phép.
+4. Mục Chờ đặt lịch chứa yêu cầu từ nha sĩ hoặc phác đồ. Chọn yêu cầu và xác nhận giờ để tạo lịch hẹn tương ứng.
+Một yêu cầu chờ đặt lịch chưa có giờ hẹn đã xác nhận.
+
+@checkin|LE_TAN|Tiếp nhận bệnh nhân|không hẹn hồ sơ tạo phiếu khám số thứ tự
+1. Mở Tiếp nhận & Lịch hẹn. Trong bộ lọc Trạng thái, chọn Chờ tiếp nhận.
+2. Với khách có hẹn, chọn đúng lịch rồi bấm Tiếp nhận. Xác minh hồ sơ trước khi tạo phiếu khám.
+3. Với khách không hẹn, chọn Tiếp nhận không hẹn, xác minh SĐT và chọn ca, nha sĩ theo biểu mẫu.
+4. Kiểm tra hồ sơ hoặc bổ sung thông tin bắt buộc, sau đó chọn Tạo phiếu khám và xác nhận.
+5. Báo số thứ tự được cấp để bệnh nhân vào danh sách chờ khám.
+
+@patient|LE_TAN|Hồ sơ bệnh nhân|số điện thoại sđt tra cứu bệnh nhân
+1. Mở Hồ sơ bệnh nhân.
+2. Nhập số điện thoại và chọn đúng bệnh nhân trong danh sách gợi ý.
+3. Dùng tab Thông tin cá nhân để xem hoặc sửa dữ liệu hành chính.
+4. Chọn Lịch sử khám hoặc Phác đồ điều trị để tra cứu cùng bệnh nhân. Lịch sử thanh toán nằm trong chi tiết phác đồ.
+
+@payment|LE_TAN|Hóa đơn và thanh toán|thu ngân tiền mặt chuyển khoản qr nhiều lần legacy
+1. Vào Thu ngân, tìm bệnh nhân bằng SĐT rồi mở khoản cần xử lý.
+2. Đối chiếu các dịch vụ và số tiền cần thu trước khi lập hóa đơn.
+3. Chọn tiền mặt hoặc đối chiếu chuyển khoản qua QR rồi xác nhận theo màn hình hiện tại.
+4. Với phác đồ mới dùng hóa đơn tổng, có thể thu nhiều lần theo số dư còn lại. Phác đồ cũ dùng các khoản đã đến hạn theo cơ chế hiện có.
+5. Dùng lịch sử giao dịch hoặc Xuất hóa đơn PDF để tra cứu khi cần.
+
+@queue|NHA_SI,Y_TA|Danh sách chờ khám|số thứ tự bệnh nhân đang chờ
+1. Mở Danh sách chờ khám và xác định đúng bệnh nhân theo số thứ tự.
+2. Nha sĩ chọn phiếu đủ điều kiện để bắt đầu hoặc tiếp tục lượt khám đang xử lý.
+3. Y tá theo dõi danh sách và số thứ tự ở chế độ xem để hỗ trợ gọi bệnh nhân.
+Việc gọi bệnh nhân do nhân viên thực hiện theo quy trình phòng khám.
+
+@exam|NHA_SI|Khám và chẩn đoán|triệu chứng dịch vụ lẻ ghi nhận răng hoàn tất
+1. Mở phiếu khám và đọc cảnh báo y khoa ở đầu màn hình.
+2. Nhập tình trạng lâm sàng, ghi nhận răng và kiểm tra chẩn đoán tổng hợp.
+3. Thêm hoặc cập nhật dịch vụ thực hiện trong lượt khám.
+4. Lưu nháp khi cần tiếp tục sau. Chọn Kiểm tra & hoàn tất để rà soát trước khi chốt lượt khám.
+
+@plan|NHA_SI|Phác đồ điều trị|tạo đợt buổi điều trị tiến độ thanh toán
+1. Trong phiếu hiện tại, mở tab Phác đồ điều trị và chọn tạo mới hoặc mở phác đồ đang có.
+2. Chọn dịch vụ, tạo đợt và sắp xếp các buổi thực hiện.
+3. Chọn buổi thích hợp để tiếp tục điều trị hoặc sửa ngày dự kiến khi được phép.
+4. Xem tiến độ chuyên môn và tài chính. Tạm dừng, khôi phục hoặc chỉnh sửa bằng thao tác hiện có theo trạng thái.
+
+@record|NHA_SI|Hồ sơ bệnh án|tiền sử y khoa dị ứng sơ đồ răng lịch sử khám
+1. Mở tab Hồ sơ bệnh án trong phiếu đang xem.
+2. Xem cảnh báo và tiền sử. Có thể chỉnh sửa khi phiếu đang khám và đủ điều kiện ca làm.
+3. Nút chọn nhanh thêm mục vào bản nháp. Kiểm tra nội dung rồi bấm Lưu thông tin.
+4. Chọn răng để xem ghi nhận hoặc mở Lịch sử khám để tra cứu phiếu cũ.
+
+@prescription|NHA_SI|Kê và in đơn thuốc|in a5 a4 pdf hàm lượng chỉ định
+1. Trong Khám bệnh, chọn Kê đơn thuốc và nhập tên hoặc hoạt chất.
+2. Chọn đúng thuốc và hàm lượng từ gợi ý. Nhập số lượng, hướng dẫn và lời dặn.
+3. Lưu đơn, mở bản xem trước và chọn in hoặc xuất PDF.
+4. Đơn đã phát hành được khóa. Từ Lịch sử khám có thể xem và in lại đơn đã lưu.
+
+@xray|NHA_SI|Ảnh X-quang|jpg jpeg png tải ảnh phóng to
+1. Chọn Ảnh X-quang trong lần khám và mở Thêm ảnh.
+2. Chọn tệp JPG, JPEG hoặc PNG. Kiểm tra ảnh xem trước, nhập tên, loại và phạm vi.
+3. Chọn răng liên quan nếu cần, rồi lưu ảnh vào phiếu đang khám.
+4. Mở ảnh để phóng to hoặc vừa khung hình. Tra cứu ảnh của các lượt trước trong Hồ sơ bệnh án.
